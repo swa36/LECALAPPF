@@ -45,6 +45,10 @@ def _make_data(make):
     return {"name": make.name, "path": make_path(make), "logo": make.logo.url if make.logo else None}
 
 
+def visible_make_data():
+    return [{**_make_data(make), "slug": make.slug, "count": make.count} for make in visible_makes()]
+
+
 def _generation_image(generation):
     images = generation.site_images
     if not images:
@@ -60,8 +64,7 @@ def _seo(title, path):
 @extend_schema(responses=MakeListSerializer(many=True))
 @api_view(["GET"])
 def make_list(request):
-    data = [{**_make_data(make), "slug": make.slug, "count": make.count} for make in visible_makes()]
-    return Response(MakeListSerializer(data, many=True).data)
+    return Response(MakeListSerializer(visible_make_data(), many=True).data)
 
 
 @extend_schema(operation_id="cars_make_retrieve", responses={200: MakeDetailSerializer, 404: CarNotFoundSerializer})

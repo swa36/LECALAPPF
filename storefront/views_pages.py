@@ -1,11 +1,42 @@
+from types import SimpleNamespace
+
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from pages.models import StaticPage
-from storefront.paths import page_path
+from catalog.models import Category
+from pages.models import Banner, StaticPage
+from storefront.paths import category_path, generation_path, link_path, make_path, model_path, page_path, product_path
+from storefront.serializers import MakeListSerializer
+from storefront.views_cars import visible_make_data
+from storefront.visibility import visible_links, visible_products
+
+
+class BannerSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Banner
+        fields = ["title", "subtitle", "image", "link"]
+        read_only_fields = fields
+
+    def get_image(self, banner) -> str | None:
+        return banner.image.url if banner.image else None
+
+
+class HomeSerializer(serializers.Serializer):
+    banners = BannerSerializer(many=True)
+    makes = MakeListSerializer(many=True)
+
+
+class SitemapSerializer(serializers.Serializer):
+    categories = serializers.ListField(child=serializers.CharField())
+    cars = serializers.ListField(child=serializers.CharField())
+    products = serializers.ListField(child=serializers.CharField())
+    links = serializers.ListField(child=serializers.CharField())
+    pages = serializers.ListField(child=serializers.CharField())
 
 
 class PageMenuSerializer(serializers.ModelSerializer):
@@ -38,6 +69,67 @@ class PageDetailSerializer(serializers.ModelSerializer):
 
 class PageNotFoundSerializer(serializers.Serializer):
     detail = serializers.CharField()
+
+
+@extend_schema(responses=HomeSerializer)
+@api_view(["GET"])
+def home(request):
+    banners = Banner.objects.filter(is_active=True).order_by("order", "pk")
+    return Response(HomeSerializer({"banners": banners, "makes": visible_make_data()}).data)
+
+
+def _sitemap_categories(category_ids):
+    categories = list(Category.objects.order_by("tree_id", "lft", "pk").values_list(
+        "pk", "parent_id", "slug_path", named=True,
+    ))
+    # Обратный обход дерева отмечает предков категорий с видимыми товарами.
+    for category in reversed(categories):
+        if category.pk in category_ids and category.parent_id is not None:
+            category_ids.add(category.parent_id)
+    return [category_path(category) for category in categories if category.pk in category_ids and category.slug_path]
+
+
+def _sitemap_cars_and_links():
+    rows = visible_links().order_by("pk").values_list(
+        "generation__car_model__make__slug", "generation__car_model__slug", "generation__slug", "product__slug",
+    )
+    cars = {}
+    links = []
+    for make_slug, model_slug, generation_slug, product_slug in rows:
+        make = SimpleNamespace(slug=make_slug)
+        car_model = SimpleNamespace(slug=model_slug, make=make)
+        generation = SimpleNamespace(slug=generation_slug, car_model=car_model)
+        cars[make_path(make)] = None
+        cars[model_path(car_model)] = None
+        cars[generation_path(generation)] = None
+        if product_slug:
+            product = SimpleNamespace(slug=product_slug)
+            links.append(link_path(SimpleNamespace(generation=generation, product=product)))
+    return list(cars), links
+
+
+@extend_schema(responses=SitemapSerializer)
+@api_view(["GET"])
+def sitemap(request):
+    products = visible_products().order_by("pk").values_list("slug", "category_id", named=True)
+    product_paths = []
+    category_ids = set()
+    for product in products:
+        if product.slug:
+            product_paths.append(product_path(product))
+        if product.category_id is not None:
+            category_ids.add(product.category_id)
+
+    cars, links = _sitemap_cars_and_links()
+    pages = StaticPage.objects.filter(is_published=True).order_by("pk").values_list("slug", named=True)
+    data = {
+        "categories": _sitemap_categories(category_ids),
+        "cars": cars,
+        "products": product_paths,
+        "links": links,
+        "pages": [page_path(page) for page in pages],
+    }
+    return Response(SitemapSerializer(data).data)
 
 
 @extend_schema(responses=PageMenuSerializer(many=True))

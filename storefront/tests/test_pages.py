@@ -1,9 +1,12 @@
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework.test import APIClient
 
-from pages.models import SiteSettings, StaticPage
+from pages.models import Banner, SiteSettings, StaticPage
+from storefront.tests.factories import category, link, product
 
 
 class StaticPageTests(TestCase):
@@ -61,6 +64,92 @@ class StaticPageTests(TestCase):
             {"slug": "payment", "title": "Оплата", "path": "/info/payment/"},
             {"slug": "about", "title": "Компания", "path": "/info/about/"},
         ])
+
+
+class HomeAndSitemapTests(TestCase):
+    def test_home_banners_and_makes(self):
+        Banner.objects.create(title="Каталог", image="pages/banners/catalog.webp", link="/catalog/", order=20)
+        Banner.objects.create(title="Подбор", subtitle="По марке", image="pages/banners/cars.webp", order=10)
+        Banner.objects.create(title="Оплата", image="pages/banners/payment.webp", link="/info/pay/", order=10)
+        Banner.objects.create(title="Черновик", image="pages/banners/draft.webp", order=1, is_active=False)
+        link(product("Пленка на фары"), make="AITO")
+        fitment = link(product("Пленка на пороги"), make="Chery", model="Tiggo")
+        make = fitment.generation.car_model.make
+        make.sort_order = 1
+        make.logo = "vehicles/makes/chery.webp"
+        make.save(update_fields=["sort_order", "logo"])
+        link(product("Архив", archive=True), make="Lada")
+        client = APIClient()
+
+        response = client.get("/api/v1/home/")
+
+        self.assertEqual(response.status_code, 200)
+        makes = client.get("/api/v1/cars/").json()
+        self.assertEqual([make["name"] for make in makes], ["Chery", "AITO"])
+        self.assertEqual(response.json(), {
+            "banners": [
+                {"title": "Подбор", "subtitle": "По марке", "image": "/media/pages/banners/cars.webp", "link": ""},
+                {"title": "Оплата", "subtitle": "", "image": "/media/pages/banners/payment.webp",
+                 "link": "/info/pay/"},
+                {"title": "Каталог", "subtitle": "", "image": "/media/pages/banners/catalog.webp", "link": "/catalog/"},
+            ],
+            "makes": makes,
+        })
+
+    @override_settings(DEBUG=True)
+    def test_schema_describes_relative_banner_image(self):
+        response = APIClient().get("/api/v1/schema/")
+
+        self.assertEqual(response.status_code, 200)
+        banner = response.json()["components"]["schemas"]["Banner"]
+        image = banner["properties"]["image"]
+        self.assertEqual(image["type"], "string")
+        self.assertNotIn("format", image)
+        self.assertTrue(image["nullable"])
+        self.assertCountEqual(banner["required"], ["title", "subtitle", "image", "link"])
+
+    def test_sitemap_contains_visible_only(self):
+        root = category("Kits")
+        lamps = category("Lamps", parent=root)
+        category("Empty", parent=root)
+        archived_category = category("Archived")
+        hidden = category("Hidden", parent=root, show=False)
+        hidden_child = category("Child", parent=hidden)
+        link(product("Front", lamps, price=None))
+        link(product("Rear", lamps, price=None))
+        product("Screen", price=None)
+        archived = product("Old", archived_category, price=None, archive=True)
+        link(archived, make="Lada")
+        link(archived, generation="II")
+        link(product("Hidden item", hidden_child, price=None), model="M7")
+        StaticPage.objects.create(slug="delivery", title="Доставка", show_in_menu=False)
+        StaticPage.objects.create(slug="draft", title="Черновик", is_published=False)
+
+        response = APIClient().get("/api/v1/sitemap/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "categories": ["/catalog/kits/", "/catalog/kits/lamps/"],
+            "cars": ["/cars/aito/", "/cars/aito/m5/", "/cars/aito/m5/i/"],
+            "products": ["/product/front/", "/product/rear/", "/product/screen/"],
+            "links": ["/cars/aito/m5/i/front/", "/cars/aito/m5/i/rear/"],
+            "pages": ["/info/delivery/"],
+        })
+
+    def test_sitemap_query_count(self):
+        lamps = category("Lamps")
+        client = APIClient()
+        for first, count in ((0, 1), (1, 25)):
+            with self.subTest(count=count):
+                for index in range(first, count):
+                    link(product(f"Item {index}", lamps, price=None))
+
+                with CaptureQueriesContext(connection) as queries:
+                    response = client.get("/api/v1/sitemap/")
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(len(response.json()["links"]), count)
+                self.assertLessEqual(len(queries), 10, queries.captured_queries)
 
 
 class SiteSettingsTests(TestCase):

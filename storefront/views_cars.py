@@ -1,0 +1,148 @@
+from django.db.models import Count, Prefetch, Q
+from django.shortcuts import get_object_or_404
+from drf_spectacular.utils import extend_schema
+from rest_framework.decorators import api_view
+from rest_framework.exceptions import NotFound
+from rest_framework.response import Response
+
+from storefront.paths import generation_path, make_path, model_path
+from storefront.serializers import (
+    CarModelDetailSerializer,
+    CarNotFoundSerializer,
+    GenerationDetailSerializer,
+    MakeDetailSerializer,
+    MakeListSerializer,
+    generation_title,
+    vehicle_title,
+)
+from storefront.visibility import visible_links
+from vehicles.models import Generation, GenerationImage, Make
+
+
+def visible_makes():
+    return (
+        Make.objects.annotate(count=Count(
+            "car_models__generations__applicability",
+            filter=Q(car_models__generations__applicability__in=visible_links()),
+        ))
+        .filter(count__gt=0)
+        .order_by("sort_order", "name", "pk")
+    )
+
+
+def _visible_generations():
+    images = GenerationImage.objects.exclude(image="").order_by("order", "pk")
+    return (
+        Generation.objects.annotate(count=Count("applicability", filter=Q(applicability__in=visible_links())))
+        .filter(count__gt=0)
+        .select_related("car_model__make")
+        .prefetch_related(Prefetch("images", queryset=images, to_attr="site_images"))
+        .order_by("-year_from", "pk")
+    )
+
+
+def _make_data(make):
+    return {"name": make.name, "path": make_path(make), "logo": make.logo.url if make.logo else None}
+
+
+def _generation_image(generation):
+    images = generation.site_images
+    if not images:
+        return None
+    main = next((image for image in images if image.is_main), images[0])
+    return main.image.url
+
+
+def _seo(title, path):
+    return {"title": title, "description": title, "canonical": path}
+
+
+@extend_schema(responses=MakeListSerializer(many=True))
+@api_view(["GET"])
+def make_list(request):
+    data = [{**_make_data(make), "slug": make.slug, "count": make.count} for make in visible_makes()]
+    return Response(MakeListSerializer(data, many=True).data)
+
+
+@extend_schema(operation_id="cars_make_retrieve", responses={200: MakeDetailSerializer, 404: CarNotFoundSerializer})
+@api_view(["GET"])
+def make_detail(request, make):
+    car_make = get_object_or_404(Make, slug=make)
+    generations = _visible_generations().filter(car_model__make=car_make).order_by(
+        "car_model__name", "car_model_id", "-year_from", "pk",
+    )
+    models = {}
+    for generation in generations:
+        model = generation.car_model
+        summary = models.setdefault(model.pk, {
+            "name": model.name, "path": model_path(model), "image": None, "count": 0,
+        })
+        summary["count"] += generation.count
+        if summary["image"] is None:
+            summary["image"] = _generation_image(generation)
+    if not models:
+        raise NotFound()
+
+    data = _make_data(car_make)
+    data.update(
+        breadcrumbs=[{"name": car_make.name, "path": data["path"]}],
+        models=list(models.values()),
+        seo=_seo(car_make.name, data["path"]),
+    )
+    return Response(MakeDetailSerializer(data).data)
+
+
+@extend_schema(operation_id="cars_model_retrieve", responses={200: CarModelDetailSerializer, 404: CarNotFoundSerializer})
+@api_view(["GET"])
+def model_detail(request, make, model):
+    generations = list(_visible_generations().filter(car_model__make__slug=make, car_model__slug=model))
+    if not generations:
+        raise NotFound()
+
+    car_model = generations[0].car_model
+    parent = car_model.make
+    path = model_path(car_model)
+    data = {
+        "name": car_model.name,
+        "path": path,
+        "breadcrumbs": [{"name": parent.name, "path": make_path(parent)}, {"name": car_model.name, "path": path}],
+        "generations": [
+            {
+                "title": generation_title(gen),
+                "years": gen.years,
+                "path": generation_path(gen),
+                "image": _generation_image(gen),
+                "count": gen.count,
+            }
+            for gen in generations
+        ],
+        "seo": _seo(f"{parent.name} {car_model.name}", path),
+    }
+    return Response(CarModelDetailSerializer(data).data)
+
+
+@extend_schema(
+    operation_id="cars_generation_retrieve", responses={200: GenerationDetailSerializer, 404: CarNotFoundSerializer},
+)
+@api_view(["GET"])
+def generation_detail(request, make, model, generation):
+    gen = get_object_or_404(
+        _visible_generations(), car_model__make__slug=make, car_model__slug=model, slug=generation,
+    )
+    car_model = gen.car_model
+    parent = car_model.make
+    title = generation_title(gen)
+    path = generation_path(gen)
+    data = {
+        "title": title,
+        "years": gen.years,
+        "path": path,
+        "images": [image.image.url for image in gen.site_images],
+        "breadcrumbs": [
+            {"name": parent.name, "path": make_path(parent)},
+            {"name": car_model.name, "path": model_path(car_model)},
+            {"name": title, "path": path},
+        ],
+        "seo": _seo(vehicle_title(gen), path),
+    }
+    return Response(GenerationDetailSerializer(data).data)

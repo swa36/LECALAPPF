@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'avito.apps.AvitoConfig',
     'aliexpress.apps.AliexpressConfig',
     'yamarket.apps.YamarketConfig',
+    'vehicles.apps.VehiclesConfig',
 ]
 
 MIDDLEWARE = [
@@ -165,6 +166,9 @@ CELERY_TASK_SERIALIZER = 'json'
 # неидемпотентных задач (например, order_change → риск дублей заказов в 1С).
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CATALOG_CHUNK_SIZE = 100
+
+# Заглушка HTTP-сервиса 1С (onec_stub). На проде не включать.
+ONEC_STUB_ENABLED = env.bool('ONEC_STUB_ENABLED', default=False)
 CELERY_TASK_ROUTES = {
     "catalog.tasks.get_data_1C": {"queue": "catalog"},
     "catalog.tasks.process_catalog_chunk": {"queue": "catalog"},

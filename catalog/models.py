@@ -35,6 +35,22 @@ class Category(MPTTModel):
 
 
 
+class Zone(models.Model):
+    """Зона оклейки — куда клеится плёнка (справочник 1С «Зоны оклейки»)."""
+    uuid_1C = models.UUIDField(unique=True, verbose_name='UUID 1С')
+    name = models.CharField(max_length=150, verbose_name='Название для сайта')
+    order = models.PositiveIntegerField(default=1000, verbose_name='Порядок')
+    slug = models.SlugField(max_length=160, unique=True)
+
+    class Meta:
+        ordering = ['order', 'name']
+        verbose_name = 'Зона оклейки'
+        verbose_name_plural = 'Зоны оклейки'
+
+    def __str__(self):
+        return self.name
+
+
 class Product(models.Model):
     uuid_1C = models.UUIDField(unique=True, editable=False, verbose_name='UUUID 1C')
     main_img_uuid = models.UUIDField(null=True, editable=False, verbose_name='UUUID main img')
@@ -48,6 +64,9 @@ class Product(models.Model):
                                      verbose_name='Архив (нет в выгрузке 1С)')
     category = TreeForeignKey(Category, null=True, on_delete=models.PROTECT, related_name='category',
                               verbose_name='Категория')
+    zones = models.ManyToManyField(Zone, blank=True, related_name='products', verbose_name='Зоны оклейки')
+    site_name_template = models.TextField(blank=True, default='',
+                                          verbose_name='Шаблон наименования для сайта')
 
 
 

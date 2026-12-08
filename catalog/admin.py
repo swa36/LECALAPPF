@@ -8,7 +8,7 @@ from .models import (
     TypePrices,
     Prices,
     Images,
-    MarkUpItems, Category,
+    MarkUpItems, Category, Zone,
 )
 from django.utils.safestring import mark_safe
 
@@ -84,3 +84,17 @@ class MarkUpItemsAdmin(admin.ModelAdmin):
         if MarkUpItems.objects.exists():
             return False
         return super().has_add_permission(request)
+
+@admin.register(Zone)
+class ZoneAdmin(admin.ModelAdmin):
+    """Зоны приходят из 1С: только просмотр."""
+    list_display = ['name', 'order', 'slug']
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

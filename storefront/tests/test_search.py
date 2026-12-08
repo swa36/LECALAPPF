@@ -1,0 +1,140 @@
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from storefront.paths import link_path, make_path, model_path, product_path
+from storefront.tests.factories import category, link, product
+
+
+class SearchTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def search(self, **params):
+        response = self.client.get("/api/v1/search/", params)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_normalize_and_stem(self):
+        from storefront.search import normalize_query, stem, word_regex
+
+        for query, words in (
+            ("Плёнку на фары AITO M5", ["пленку", "фары", "aito", "m5"]),
+            ("ДЛЯ НА В ВО И С СО ПО К ОТ ПОД А X 5", ["5"]),
+            ("aa,bb.cc/dd+ee=ff:gg;hh ii", ["aa", "bb", "cc", "dd", "ee", "ff", "gg", "hh"]),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(normalize_query(query), words)
+        for word, root in (
+            ("пленку", "пленк"), ("фары", "фар"), ("края", "кра"), ("синяя", "син"),
+            ("далеее", "дале"), ("m5", "m5"), ("р2д2а", "р2д2а"), ("camera", "camera"),
+        ):
+            with self.subTest(word=word):
+                self.assertEqual(stem(word), root)
+        self.assertEqual(word_regex("пленку"), "пл[её]нк")
+        self.assertEqual(word_regex("m.5"), r"m\.5")
+
+    def test_search_yo_case_and_endings(self):
+        products = [product("Плёнка для фар"), product("Пленка для фонарей")]
+        data = self.search(q="пленку")
+        self.assertCountEqual([row["path"] for row in data["results"]], map(product_path, products))
+
+    def test_search_returns_link_for_car_query(self):
+        item = product("Рабочее наименование")
+        m5 = link(item, model="M5", site_name="Бронеплёнка для фар")
+        link(item, model="M7", site_name="Бронеплёнка для фар")
+        data = self.search(q="фары aito m5")
+        self.assertEqual([(row["kind"], row["path"]) for row in data["results"]], [("link", link_path(m5))])
+
+    def test_search_finds_product_without_links(self):
+        item = product("Стекло экрана", category=category("Аксессуары"))
+        item.code_1C = "ABC789"
+        item.save(update_fields=["code_1C"])
+        link(product("Стекло экрана"), site_name="Накладки")
+        for query in ("стекло экрана", "аксессуары ABC789"):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(q=query)["results"], [{
+                    "kind": "product",
+                    "path": product_path(item),
+                    "name": item.name,
+                    "article": item.article_1C,
+                    "price": 1000,
+                    "image": None,
+                    "vehicle": None,
+                }])
+
+    def test_exact_article_first(self):
+        first_by_name = product("AAA LK-42")
+        loose_article = product("BBB")
+        loose_article.article_1C = "LK 42"
+        loose_article.save(update_fields=["article_1C"])
+        exact_item = product("Товар")
+        exact_item.article_1C = "LK-42"
+        exact_item.save(update_fields=["article_1C"])
+        exact = link(exact_item, site_name="ZZZ")
+        data = self.search(q="lK-42")
+        self.assertEqual([row["path"] for row in data["results"]], [
+            link_path(exact), product_path(first_by_name), product_path(loose_article),
+        ])
+
+    def test_search_skips_hidden(self):
+        hidden = category("Удалено", show=False)
+        child = category("Фары", parent=hidden)
+        link(product("Фары", category=child), make="ArchiveOnly", site_name="Фары")
+        product("Фары", category=child)
+        link(product("Фары", archive=True), make="ArchiveOnly", site_name="Фары")
+        product("Фары", archive=True)
+        visible = product("Фары")
+        self.assertEqual([row["path"] for row in self.search(q="фары")["results"]], [product_path(visible)])
+        self.assertEqual(self.search(q="archiveonly")["vehicles"], [])
+
+    def test_vehicle_suggestions(self):
+        m5 = link(product("Фары"), model="M5").generation.car_model
+        link(product("Фары"), model="M7")
+        link(product("Фары", archive=True), model="M55")
+        link(product("Фары"), make="Другой бренд", model="M5")
+        for query, expected in (
+            ("ait m5", [{"kind": "model", "name": "M5", "path": model_path(m5)}]),
+            ("aito m5", [{"kind": "model", "name": "M5", "path": model_path(m5)}]),
+            ("aito", [{"kind": "make", "name": "AITO", "path": make_path(m5.make)}]),
+            ("фары", []),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(q=query)["vehicles"], expected)
+
+    def test_vehicle_suggestions_are_limited(self):
+        item = product("Плёнка")
+        models = [link(item, model=f"M5{number:02}").generation.car_model for number in range(11)]
+        self.assertEqual(self.search(q="aito m5")["vehicles"], [
+            {"kind": "model", "name": model.name, "path": model_path(model)} for model in models[:10]
+        ])
+
+    def test_search_finds_generation_by_title(self):
+        item = product("Фары")
+        first = link(item, generation="Дорестайлинг", year_from=2022, site_name="Фары")
+        second = link(item, generation="Рестайлинг", year_from=2025, site_name="Фары")
+        for query, fitment in (("дорестайлинг", first), ("рестайлинг 2025", second)):
+            with self.subTest(query=query):
+                self.assertEqual([row["path"] for row in self.search(q=query)["results"]], [link_path(fitment)])
+
+    def test_search_paginates_mixed_cards_with_equal_names(self):
+        first = product("Фары")
+        fitment = link(product("Для автомобиля"), site_name="Фары")
+        second = product("Фары")
+        paths = []
+        for number in range(1, 4):
+            page = self.search(q="ФАРЫ", page_size=1, page=number)
+            self.assertEqual(page["query"], "ФАРЫ")
+            self.assertEqual((page["count"], page["page"], page["pages"]), (3, number, 3))
+            paths.extend(row["path"] for row in page["results"])
+        self.assertCountEqual(paths, [product_path(first), product_path(second), link_path(fitment)])
+        self.assertLess(paths.index(product_path(first)), paths.index(product_path(second)))
+        response = self.client.get("/api/v1/search/", {"q": "фары", "page_size": 1, "page": 4})
+        self.assertEqual(response.status_code, 404)
+
+    def test_empty_query(self):
+        link(product("Фары"))
+        for params in ({}, {"q": ""}, {"q": "В и на !", "page": 2}):
+            with self.subTest(params=params):
+                self.assertEqual(self.search(**params), {
+                    "query": params.get("q", ""), "count": 0, "page": 1, "pages": 1, "results": [], "vehicles": [],
+                })

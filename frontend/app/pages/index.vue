@@ -1,10 +1,9 @@
 <script setup lang="ts">
+import { SITE } from '~/utils/site'
+
 useSeoMeta({ title: 'Главная' })
 </script>
 
 <template>
-  <div class="d-flex flex-wrap align-center ga-4 pa-4">
-    <h1><LogoLekala /></h1>
-    <ThemeSwitch />
-  </div>
+  <h1>{{ SITE.name }}</h1>
 </template>

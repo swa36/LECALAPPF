@@ -1,0 +1,281 @@
+<script setup lang="ts">
+import type { components } from '~/types/api'
+import { SITE } from '~/utils/site'
+
+defineProps<{
+  pages: components['schemas']['PageMenu'][]
+  categories: components['schemas']['CategoryTree'][]
+  categoriesStatus: 'idle' | 'pending' | 'success' | 'error'
+}>()
+
+const emit = defineEmits<{ loadCategories: [] }>()
+const headerRef = useTemplateRef<HTMLElement>('headerRef')
+const catalogButton = useTemplateRef<HTMLButtonElement>('catalogButton')
+const headerHidden = ref(false)
+const catalogOpen = ref(false)
+const route = useRoute()
+
+let lastScrollY = 0
+let headerResizeObserver: ResizeObserver | undefined
+const SHOW_TOP_OFFSET = 80
+const HIDE_SCROLL_DELTA = 8
+
+function onScroll() {
+  const currentY = Math.max(0, window.scrollY)
+  if (currentY < SHOW_TOP_OFFSET || currentY < lastScrollY) {
+    headerHidden.value = false
+    lastScrollY = currentY
+  } else if (currentY - lastScrollY > HIDE_SCROLL_DELTA) {
+    headerHidden.value = true
+    lastScrollY = currentY
+  }
+}
+
+function updateHeaderOffset() {
+  if (!headerRef.value) return
+  document.documentElement.style.setProperty('--app-header-height', `${headerRef.value.offsetHeight}px`)
+}
+
+function openCatalog() {
+  catalogOpen.value = true
+  emit('loadCategories')
+}
+
+watch(catalogOpen, (open) => {
+  if (open) return
+  headerHidden.value = false
+  catalogButton.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
+
+watch(() => route.fullPath, () => { headerHidden.value = false })
+
+onMounted(() => {
+  updateHeaderOffset()
+  if (headerRef.value && 'ResizeObserver' in window) {
+    headerResizeObserver = new ResizeObserver(updateHeaderOffset)
+    headerResizeObserver.observe(headerRef.value)
+  }
+  lastScrollY = window.scrollY
+  window.addEventListener('resize', updateHeaderOffset, { passive: true })
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  headerResizeObserver?.disconnect()
+  window.removeEventListener('resize', updateHeaderOffset)
+  window.removeEventListener('scroll', onScroll)
+  document.documentElement.style.removeProperty('--app-header-height')
+})
+</script>
+
+<template>
+  <header
+    ref="headerRef"
+    class="storefront-header"
+    :class="{ 'header-hidden': headerHidden && !catalogOpen }"
+  >
+    <div class="top-row">
+      <div class="storefront-container top-container">
+        <nav class="top-menu" aria-label="Информация о магазине">
+          <NuxtLink v-for="page in pages" :key="page.path" :to="page.path" class="top-link">
+            {{ page.title }}
+          </NuxtLink>
+        </nav>
+        <ThemeSwitch />
+        <div class="phone-section">
+          <a :href="SITE.phoneHref">{{ SITE.phone }}</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="main-row">
+      <div class="storefront-container main-container">
+        <div class="brand-block">
+          <NuxtLink to="/" class="logo-image-wrapper v-theme--light">
+            <LogoLekala :height="30" />
+          </NuxtLink>
+          <button
+            ref="catalogButton"
+            type="button"
+            class="catalog-button"
+            aria-haspopup="dialog"
+            aria-controls="storefront-catalog"
+            :aria-expanded="catalogOpen"
+            @click="openCatalog"
+          >
+            <v-icon icon="mdi-menu" size="20" aria-hidden="true" />
+            Каталог
+          </button>
+        </div>
+
+        <SearchBox class="search-wrapper" />
+        <HeaderIconLink class="car-link" to="/cars/" icon="mdi-car-side" label="Подбор по авто" />
+      </div>
+    </div>
+  </header>
+
+  <CatalogMenu
+    v-model="catalogOpen"
+    :categories="categories"
+    :status="categoriesStatus"
+    :pages="pages"
+    @retry="emit('loadCategories')"
+  />
+</template>
+
+<style scoped>
+.storefront-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1000;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+  transform: translateY(0);
+  transition: transform 0.3s ease;
+}
+
+.storefront-header.header-hidden:not(:focus-within) {
+  transform: translateY(-100%);
+}
+
+.top-row {
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.top-container {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 37px;
+  font-size: 13px;
+}
+
+.top-menu {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  align-items: center;
+  padding-block: 4px;
+}
+
+.top-link {
+  color: rgb(var(--v-theme-muted));
+  text-decoration: none;
+}
+
+.phone-section {
+  white-space: nowrap;
+  font-weight: 700;
+}
+
+.phone-section a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.top-link:hover,
+.phone-section a:hover {
+  color: rgb(var(--v-theme-primary-darken));
+}
+
+.main-row {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.main-container {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding-block: 8px;
+}
+
+.brand-block {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+}
+
+.logo-image-wrapper {
+  display: flex;
+  align-items: center;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-on-surface));
+}
+
+.catalog-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding-inline: 5px;
+  border-radius: 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.catalog-button:hover {
+  background: rgba(var(--v-theme-on-primary), 0.12);
+}
+
+@media (max-width: 767px) {
+  .top-container {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 6px;
+    padding-block: 3px;
+    font-size: 12px;
+  }
+
+  .top-menu {
+    display: none;
+  }
+
+  .main-container {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 6px;
+  }
+
+  .brand-block {
+    justify-self: start;
+    gap: 4px;
+    padding-right: 6px;
+  }
+
+  .logo-image-wrapper {
+    padding-inline: 5px;
+  }
+
+  .logo-image-wrapper :deep(.logo-lekala) {
+    width: clamp(76px, 26vw, 125px);
+    height: auto;
+  }
+
+  .catalog-button {
+    gap: 2px;
+    font-size: 13px;
+  }
+
+  .search-wrapper {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .car-link {
+    grid-area: 1 / 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storefront-header {
+    transition: none;
+  }
+}
+</style>

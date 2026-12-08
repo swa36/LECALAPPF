@@ -27,6 +27,7 @@ export default defineNuxtPlugin({
               'on-background': '#1d2433',
               'on-surface': '#1d2433',
               muted: '#6b7385',
+              footer: '#0f1830',
             },
             variables: {
               'border-color': '#e3e7ef',
@@ -44,6 +45,7 @@ export default defineNuxtPlugin({
               'on-background': '#e7ebf3',
               'on-surface': '#e7ebf3',
               muted: '#98a2b6',
+              footer: '#0b0f17',
             },
             variables: {
               'border-color': '#2a3242',

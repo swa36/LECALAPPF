@@ -10,6 +10,7 @@ from catalog.models import (
     TypePrices,
     ValueAdditionalAttributes,
 )
+from catalog.site_slugs import refresh_category_paths
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from src.lekala_class.class_1C.ExChange1C import ExChange1C
@@ -72,6 +73,7 @@ class GetData1C(ExChange1C):
             )
         else:
             print(f"Категории обновлены: {processed}")
+        refresh_category_paths()
 
     def set_zones(self):
         """Справочник зон необязателен: его сбой не должен останавливать импорт каталога."""

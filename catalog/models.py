@@ -19,6 +19,9 @@ class Category(MPTTModel):
     )
     file = models.FilePathField(max_length=255, path='media/video', null=True, blank=True,
                                 verbose_name='Видео инструкции')
+    slug = models.SlugField(max_length=160, blank=True, default='')
+    slug_path = models.CharField(max_length=500, null=True, blank=True, unique=True)
+    show_on_site = models.BooleanField(default=True, verbose_name='Показывать на сайте')
 
 
     class MPTTMeta:
@@ -32,6 +35,20 @@ class Category(MPTTModel):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        from .site_slugs import category_slug
+
+        update_fields = kwargs.get('update_fields')
+        if update_fields is None or {'parent', 'parent_id', 'slug'}.intersection(update_fields):
+            siblings = type(self).objects.filter(parent_id=self.parent_id, slug=self.slug)
+            if not self.slug or siblings.exclude(pk=self.pk).exists():
+                self.slug = category_slug(self)
+            parent_path = self.parent.slug_path if self.parent_id else None
+            self.slug_path = f'{parent_path}/{self.slug}' if parent_path else self.slug
+            if update_fields is not None:
+                kwargs['update_fields'] = set(update_fields) | {'slug', 'slug_path'}
+        return super().save(*args, **kwargs)
 
 
 
@@ -67,11 +84,22 @@ class Product(models.Model):
     zones = models.ManyToManyField(Zone, blank=True, related_name='products', verbose_name='Зоны оклейки')
     site_name_template = models.TextField(blank=True, default='',
                                           verbose_name='Шаблон наименования для сайта')
+    slug = models.SlugField(max_length=100, null=True, blank=True, unique=True)
 
 
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        from .site_slugs import product_slug
+
+        update_fields = kwargs.get('update_fields')
+        if not self.slug and (update_fields is None or update_fields):
+            self.slug = product_slug(self)
+            if update_fields is not None:
+                kwargs['update_fields'] = set(update_fields) | {'slug'}
+        return super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = 'Товар'
@@ -81,6 +109,7 @@ class NameAdditionalAttributes(models.Model):
     uuid_1C = models.UUIDField(unique=True, editable=False, verbose_name='UUID class_1C')
     name_attribute = models.CharField(max_length=50, verbose_name='Название атрибута')
     slug_name = models.CharField(max_length=50, verbose_name='suffix', null=True, unique=True)
+    show_on_site = models.BooleanField(default=False, verbose_name='Показывать в карточке на сайте')
 
     def __str__(self):
         return self.name_attribute

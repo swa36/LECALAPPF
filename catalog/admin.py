@@ -45,9 +45,9 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ['is_archive']
     search_fields = ['name', 'code_1C', 'article_1C']
     fields = ['uuid_1C', 'name', 'category', ('code_1C', 'article_1C', 'stock'),
-              'is_archive', 'description']
+              'is_archive', 'description', 'slug']
     inlines = [ValueAdditionalAttributesInline, ImagesInline]
-    readonly_fields = ['uuid_1C', 'code_1C', 'article_1C', 'stock']
+    readonly_fields = ['uuid_1C', 'code_1C', 'article_1C', 'stock', 'slug']
 
     def cost_price(self, obj):
         return obj.prices.cost_price if hasattr(obj, 'prices') else '-'
@@ -70,9 +70,15 @@ class ProductAdmin(admin.ModelAdmin):
     retail_price.short_description = "Розница"
 
 class CategoryAdmin(DjangoMpttAdmin):
-    readonly_fields = ('id',)
+    readonly_fields = ('id', 'slug', 'slug_path')
 
 admin.site.register(Category, CategoryAdmin)
+
+
+@admin.register(NameAdditionalAttributes)
+class NameAdditionalAttributesAdmin(admin.ModelAdmin):
+    list_display = ['name_attribute', 'slug_name', 'show_on_site']
+    list_editable = ['show_on_site']
 
 
 @admin.register(MarkUpItems)

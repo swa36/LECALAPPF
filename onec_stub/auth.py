@@ -31,3 +31,7 @@ def stub_endpoint(view):
         return view(request, *args, **kwargs)
 
     return wrapper
+
+
+def json_response(data, status=200):
+    return JsonResponse(data, status=status, json_dumps_params={"ensure_ascii": False})

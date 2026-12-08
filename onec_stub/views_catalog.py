@@ -5,25 +5,17 @@ import math
 import uuid
 
 from django.db.models import Prefetch
-from django.http import JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from catalog.models import Category, NameAdditionalAttributes, Product, TypePrices, ValueAdditionalAttributes
 from onec_stub import NS
-from onec_stub.auth import stub_endpoint
+from onec_stub.auth import json_response, stub_endpoint
+from onec_stub.cars import product_zones, stub_applicability, stub_zones
 from onec_stub.models import StubOrder
 
 ROOT = "00000000-0000-0000-0000-000000000000"
 
-# Дополнительные поля товара (машины, зоны). Заполняет views_vehicles.
-PRODUCT_EXTENSIONS = []
-
-
-def _json(data, status=200):
-    return JsonResponse(data, status=status, json_dumps_params={"ensure_ascii": False})
-
-
-def _product_item(product: Product, type_prices) -> dict:
+def _product_item(product: Product, type_prices, zones: list[dict]) -> dict:
     prices = getattr(product, "prices", None)
     item = {
         "ref_key": str(product.uuid_1C),
@@ -49,8 +41,9 @@ def _product_item(product: Product, type_prices) -> dict:
         "in_stock": product.stock,
         "deletion_mark": product.is_archive,
     }
-    for extend in PRODUCT_EXTENSIONS:
-        item.update(extend(product))
+    # Новые поля по ТЗ «справочник автомобилей» (раздел 8.5) и зоны оклейки.
+    item["site_name_template"], item["applicability"] = stub_applicability(product)
+    item["zones"] = product_zones(product, zones)
     return item
 
 
@@ -59,23 +52,24 @@ def _product_item(product: Product, type_prices) -> dict:
 def products(request):
     page = max(int(request.GET.get("page") or 1), 1)
     page_size = min(max(int(request.GET.get("page_size") or 200), 1), 500)
-    queryset = (Product.objects.order_by("id").select_related("category", "prices")
+    queryset = (Product.objects.order_by("id").select_related("category__parent", "prices")
                 .prefetch_related(Prefetch("additional_attributes",
                                            ValueAdditionalAttributes.objects.select_related("attribute_name"))))
     total = queryset.count()
     type_prices = list(TypePrices.objects.all())
+    zones = stub_zones()
     chunk = queryset[(page - 1) * page_size: page * page_size]
-    return _json({
+    return json_response({
         "total": total, "page": page, "page_size": page_size,
         "pages": max(math.ceil(total / page_size), 1),
-        "items": [_product_item(p, type_prices) for p in chunk],
+        "items": [_product_item(p, type_prices, zones) for p in chunk],
     })
 
 
 @stub_endpoint
 @require_GET
 def categories(request):
-    return _json({"value": [
+    return json_response({"value": [
         {"ref_key": str(c.uuid_1C), "parent_key": str(c.parent.uuid_1C) if c.parent else ROOT,
          "description": c.name}
         for c in Category.objects.select_related("parent")
@@ -85,21 +79,21 @@ def categories(request):
 @stub_endpoint
 @require_GET
 def attributes(request):
-    return _json({"value": [{"ref_key": str(a.uuid_1C), "description": a.name_attribute}
+    return json_response({"value": [{"ref_key": str(a.uuid_1C), "description": a.name_attribute}
                             for a in NameAdditionalAttributes.objects.all()]})
 
 
 @stub_endpoint
 @require_GET
 def pricetypes(request):
-    return _json({"value": [{"ref_key": str(t.uuid_1C), "description": t.type_price}
+    return json_response({"value": [{"ref_key": str(t.uuid_1C), "description": t.type_price}
                             for t in TypePrices.objects.all()]})
 
 
 @stub_endpoint
 @require_GET
 def orders_in_shipping(request):
-    return _json({"value": []})
+    return json_response({"value": []})
 
 
 def general_images(product: Product) -> list[dict]:
@@ -117,26 +111,24 @@ def general_images(product: Product) -> list[dict]:
     return images
 
 
-# Фото связки по ?applicability=; заполняет views_vehicles.
-APPLICABILITY_IMAGES = []
-
-
 @stub_endpoint
 @require_GET
 def product_images(request, product_id):
     try:
         key = uuid.UUID(product_id)
     except ValueError:
-        return _json({"error": "Некорректный UUID товара", "code": "INVALID_UUID"}, status=400)
+        return json_response({"error": "Некорректный UUID товара", "code": "INVALID_UUID"}, status=400)
     product = Product.objects.filter(uuid_1C=key).first()
     applicability = request.GET.get("applicability")
     if product is None:
         images = []
-    elif applicability and APPLICABILITY_IMAGES:
-        images = APPLICABILITY_IMAGES[0](product, applicability)
+    elif applicability:
+        from onec_stub.views_vehicles import applicability_images
+
+        images = applicability_images(product, applicability)
     else:
         images = general_images(product)
-    return _json({"nomenclature_key": str(key), "images": images})
+    return json_response({"nomenclature_key": str(key), "images": images})
 
 
 @stub_endpoint
@@ -145,11 +137,11 @@ def order(request):
     try:
         body = json.loads(request.body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        return _json({"error": "Тело не JSON в UTF-8", "code": "BAD_REQUEST"}, status=400)
+        return json_response({"error": "Тело не JSON в UTF-8", "code": "BAD_REQUEST"}, status=400)
     if not body.get("Покупатель") or not body.get("Товары"):
-        return _json({"error": "Нужны Покупатель и непустые Товары", "code": "BAD_REQUEST"}, status=400)
+        return json_response({"error": "Нужны Покупатель и непустые Товары", "code": "BAD_REQUEST"}, status=400)
     number = str(body.get("Номер") or "")
     if number and StubOrder.objects.filter(number=number).exists():
-        return _json({"error": f'Номер "{number}" не уникально', "code": "DUPLICATE"}, status=400)
+        return json_response({"error": f'Номер "{number}" не уникально', "code": "DUPLICATE"}, status=400)
     stored = StubOrder.objects.create(ref_key=uuid.uuid4(), number=number, body=body)
-    return _json({"ref_key": str(stored.ref_key)})
+    return json_response({"ref_key": str(stored.ref_key)})

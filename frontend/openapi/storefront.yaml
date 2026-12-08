@@ -1,0 +1,1222 @@
+openapi: 3.0.3
+info:
+  title: LEKALA PPF — API витрины
+  version: '1'
+paths:
+  /api/v1/cars/:
+    get:
+      operationId: cars_list
+      tags:
+      - cars
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MakeList'
+          description: ''
+  /api/v1/cars/{make}/:
+    get:
+      operationId: cars_make_retrieve
+      parameters:
+      - in: path
+        name: make
+        schema:
+          type: string
+        required: true
+      tags:
+      - cars
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MakeDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarNotFound'
+          description: ''
+  /api/v1/cars/{make}/{model}/:
+    get:
+      operationId: cars_model_retrieve
+      parameters:
+      - in: path
+        name: make
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: model
+        schema:
+          type: string
+        required: true
+      tags:
+      - cars
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarModelDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarNotFound'
+          description: ''
+  /api/v1/cars/{make}/{model}/{generation}/:
+    get:
+      operationId: cars_generation_retrieve
+      parameters:
+      - in: path
+        name: generation
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: make
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: model
+        schema:
+          type: string
+        required: true
+      tags:
+      - cars
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerationDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarNotFound'
+          description: ''
+  /api/v1/cars/{make}/{model}/{generation}/{product_slug}/:
+    get:
+      operationId: cars_product_retrieve
+      parameters:
+      - in: path
+        name: generation
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: make
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: model
+        schema:
+          type: string
+        required: true
+      - in: path
+        name: product_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - cars
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkDetailNotFound'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailError'
+          description: ''
+  /api/v1/categories/:
+    get:
+      operationId: categories_list
+      tags:
+      - categories
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryTree'
+          description: ''
+  /api/v1/categories/{slug_path}/:
+    get:
+      operationId: categories_retrieve
+      parameters:
+      - in: path
+        name: slug_path
+        schema:
+          type: string
+        required: true
+      tags:
+      - categories
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryNotFound'
+          description: ''
+  /api/v1/home/:
+    get:
+      operationId: home_retrieve
+      tags:
+      - home
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Home'
+          description: ''
+  /api/v1/pages/:
+    get:
+      operationId: pages_list
+      tags:
+      - pages
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PageMenu'
+          description: ''
+  /api/v1/pages/{slug}/:
+    get:
+      operationId: pages_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - pages
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageNotFound'
+          description: ''
+  /api/v1/products/:
+    get:
+      operationId: products_retrieve
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+        description: Путь категории со всеми родительскими slug.
+      - in: query
+        name: generation
+        schema:
+          type: string
+        description: Slug поколения. Требует model.
+      - in: query
+        name: make
+        schema:
+          type: string
+        description: Slug марки.
+      - in: query
+        name: model
+        schema:
+          type: string
+        description: Slug модели. Требует make.
+      - in: query
+        name: ordering
+        schema:
+          type: string
+          enum:
+          - -price
+          - name
+          - price
+          default: name
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Номер страницы.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          default: 24
+        description: Размер страницы. Максимум 96.
+      - in: query
+        name: zone
+        schema:
+          type: string
+        description: Slug зоны оклейки.
+      tags:
+      - products
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductList'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListError'
+          description: ''
+  /api/v1/products/{slug}/:
+    get:
+      operationId: products_detail_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - products
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailError'
+          description: ''
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailError'
+          description: ''
+  /api/v1/search/:
+    get:
+      operationId: search_retrieve
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Номер страницы.
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          default: 24
+        description: Размер страницы. Максимум 96.
+      - in: query
+        name: q
+        schema:
+          type: string
+        description: Поисковый запрос.
+      tags:
+      - search
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListError'
+          description: ''
+  /api/v1/sitemap/:
+    get:
+      operationId: sitemap_retrieve
+      tags:
+      - sitemap
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Sitemap'
+          description: ''
+components:
+  schemas:
+    Banner:
+      type: object
+      properties:
+        title:
+          type: string
+          readOnly: true
+          title: Заголовок
+        subtitle:
+          type: string
+          readOnly: true
+          title: Подзаголовок
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+        link:
+          type: string
+          readOnly: true
+          title: Ссылка
+      required:
+      - image
+      - link
+      - subtitle
+      - title
+    CarModelDetail:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crumb'
+        generations:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenerationSummary'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - breadcrumbs
+      - generations
+      - name
+      - path
+      - seo
+    CarModelSummary:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        image:
+          type: string
+          nullable: true
+        count:
+          type: integer
+      required:
+      - count
+      - image
+      - name
+      - path
+    CarNotFound:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    Card:
+      oneOf:
+      - $ref: '#/components/schemas/ProductCard'
+      - $ref: '#/components/schemas/LinkCard'
+      discriminator:
+        propertyName: kind
+        mapping:
+          product: '#/components/schemas/ProductCard'
+          link: '#/components/schemas/LinkCard'
+    CategoryDetail:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        count:
+          type: integer
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crumb'
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategorySummary'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - breadcrumbs
+      - children
+      - count
+      - name
+      - path
+      - seo
+    CategoryNotFound:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    CategorySummary:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - name
+      - path
+    CategoryTree:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        count:
+          type: integer
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryTree'
+          readOnly: true
+      required:
+      - children
+      - count
+      - name
+      - path
+      - slug
+    Crumb:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+      required:
+      - name
+      - path
+    GenerationDetail:
+      type: object
+      properties:
+        title:
+          type: string
+        years:
+          type: string
+        path:
+          type: string
+        images:
+          type: array
+          items:
+            type: string
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crumb'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - breadcrumbs
+      - images
+      - path
+      - seo
+      - title
+      - years
+    GenerationSummary:
+      type: object
+      properties:
+        title:
+          type: string
+        years:
+          type: string
+        path:
+          type: string
+        image:
+          type: string
+          nullable: true
+        count:
+          type: integer
+      required:
+      - count
+      - image
+      - path
+      - title
+      - years
+    Home:
+      type: object
+      properties:
+        banners:
+          type: array
+          items:
+            $ref: '#/components/schemas/Banner'
+        makes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MakeList'
+      required:
+      - banners
+      - makes
+    LinkCard:
+      type: object
+      properties:
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/LinkCardKindEnum'
+          readOnly: true
+          default: link
+        path:
+          type: string
+          readOnly: true
+        name:
+          type: string
+        article:
+          type: string
+        price:
+          type: number
+          format: double
+          maximum: 100000000
+          minimum: -100000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+        vehicle:
+          allOf:
+          - $ref: '#/components/schemas/VehicleSummary'
+          readOnly: true
+      required:
+      - article
+      - image
+      - kind
+      - name
+      - path
+      - price
+      - vehicle
+    LinkCardKindEnum:
+      enum:
+      - link
+      type: string
+      description: '* `link` - link'
+    LinkDetail:
+      type: object
+      properties:
+        kind:
+          type: string
+          allOf:
+          - enum:
+            - link
+          readOnly: true
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        path:
+          type: string
+        name:
+          type: string
+        article:
+          type: string
+        price:
+          type: number
+          format: double
+          maximum: 100000000
+          minimum: -100000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        description:
+          type: string
+        production_time:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        category:
+          allOf:
+          - $ref: '#/components/schemas/Crumb'
+          nullable: true
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crumb'
+        zones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductZone'
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductAttribute'
+        video_url:
+          type: string
+          format: uri
+          nullable: true
+        vehicles:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleSummary'
+        vehicle:
+          $ref: '#/components/schemas/ProductVehicle'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - article
+      - attributes
+      - breadcrumbs
+      - category
+      - description
+      - images
+      - kind
+      - name
+      - path
+      - price
+      - production_time
+      - seo
+      - slug
+      - vehicle
+      - vehicles
+      - video_url
+      - zones
+    LinkDetailNotFound:
+      type: object
+      properties:
+        detail:
+          type: string
+        product_path:
+          type: string
+      required:
+      - detail
+    MakeDetail:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        logo:
+          type: string
+          nullable: true
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crumb'
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/CarModelSummary'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - breadcrumbs
+      - logo
+      - models
+      - name
+      - path
+      - seo
+    MakeList:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        logo:
+          type: string
+          nullable: true
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        count:
+          type: integer
+      required:
+      - count
+      - logo
+      - name
+      - path
+      - slug
+    PageDetail:
+      type: object
+      properties:
+        slug:
+          type: string
+          title: Адрес
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+          title: Заголовок
+          maxLength: 255
+        content:
+          type: string
+          title: Содержимое (HTML)
+        seo:
+          allOf:
+          - $ref: '#/components/schemas/PageSeo'
+          readOnly: true
+      required:
+      - content
+      - seo
+      - slug
+      - title
+    PageMenu:
+      type: object
+      properties:
+        slug:
+          type: string
+          title: Адрес
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+          title: Заголовок
+          maxLength: 255
+        path:
+          type: string
+          readOnly: true
+      required:
+      - path
+      - slug
+      - title
+    PageNotFound:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    PageSeo:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        canonical:
+          type: string
+          readOnly: true
+        noindex:
+          type: boolean
+          readOnly: true
+          default: false
+      required:
+      - canonical
+      - description
+      - noindex
+      - title
+    ProductAttribute:
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+      required:
+      - name
+      - value
+    ProductCard:
+      type: object
+      properties:
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/ProductCardKindEnum'
+          readOnly: true
+          default: product
+        path:
+          type: string
+          readOnly: true
+        name:
+          type: string
+        article:
+          type: string
+        price:
+          type: number
+          format: double
+          maximum: 100000000
+          minimum: -100000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        image:
+          type: string
+          nullable: true
+          readOnly: true
+        vehicle:
+          type: object
+          nullable: true
+          allOf:
+          - enum:
+            - null
+          readOnly: true
+      required:
+      - article
+      - image
+      - kind
+      - name
+      - path
+      - price
+      - vehicle
+    ProductCardKindEnum:
+      enum:
+      - product
+      type: string
+      description: '* `product` - product'
+    ProductDetail:
+      type: object
+      properties:
+        kind:
+          type: string
+          allOf:
+          - enum:
+            - product
+          readOnly: true
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        path:
+          type: string
+        name:
+          type: string
+        article:
+          type: string
+        price:
+          type: number
+          format: double
+          maximum: 100000000
+          minimum: -100000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        description:
+          type: string
+        production_time:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImage'
+        category:
+          allOf:
+          - $ref: '#/components/schemas/Crumb'
+          nullable: true
+        breadcrumbs:
+          type: array
+          items:
+            $ref: '#/components/schemas/Crumb'
+        zones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductZone'
+        attributes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductAttribute'
+        video_url:
+          type: string
+          format: uri
+          nullable: true
+        vehicles:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleSummary'
+        vehicle:
+          type: object
+          nullable: true
+          allOf:
+          - enum:
+            - null
+          readOnly: true
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - article
+      - attributes
+      - breadcrumbs
+      - category
+      - description
+      - images
+      - kind
+      - name
+      - path
+      - price
+      - production_time
+      - seo
+      - slug
+      - vehicle
+      - vehicles
+      - video_url
+      - zones
+    ProductDetailError:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    ProductFacets:
+      type: object
+      properties:
+        zones:
+          type: array
+          items:
+            $ref: '#/components/schemas/ZoneFacet'
+      required:
+      - zones
+    ProductImage:
+      type: object
+      properties:
+        url:
+          type: string
+        alt:
+          type: string
+      required:
+      - alt
+      - url
+    ProductList:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+        facets:
+          $ref: '#/components/schemas/ProductFacets'
+      required:
+      - count
+      - facets
+      - page
+      - pages
+      - results
+    ProductListError:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    ProductVehicle:
+      type: object
+      properties:
+        make:
+          $ref: '#/components/schemas/Crumb'
+        model:
+          $ref: '#/components/schemas/Crumb'
+        generation:
+          $ref: '#/components/schemas/VehicleSummary'
+      required:
+      - generation
+      - make
+      - model
+    ProductZone:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+      required:
+      - name
+      - slug
+    SearchResults:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Card'
+        query:
+          type: string
+        vehicles:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleSuggestion'
+      required:
+      - count
+      - page
+      - pages
+      - query
+      - results
+      - vehicles
+    Seo:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        canonical:
+          type: string
+        noindex:
+          type: boolean
+          readOnly: true
+          default: false
+      required:
+      - canonical
+      - description
+      - noindex
+      - title
+    Sitemap:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            type: string
+        cars:
+          type: array
+          items:
+            type: string
+        products:
+          type: array
+          items:
+            type: string
+        links:
+          type: array
+          items:
+            type: string
+        pages:
+          type: array
+          items:
+            type: string
+      required:
+      - cars
+      - categories
+      - links
+      - pages
+      - products
+    VehicleSuggestion:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+        kind:
+          type: string
+          allOf:
+          - enum:
+            - make
+            - model
+          readOnly: true
+      required:
+      - kind
+      - name
+      - path
+    VehicleSummary:
+      type: object
+      properties:
+        title:
+          type: string
+        path:
+          type: string
+      required:
+      - path
+      - title
+    ZoneFacet:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - name
+      - slug

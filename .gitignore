@@ -191,3 +191,9 @@ media/
 *.sh
 *.txt
 backup/
+
+/frontend/node_modules/
+/frontend/.nuxt/
+/frontend/.output/
+!/frontend/package.json
+!/frontend/tsconfig.json

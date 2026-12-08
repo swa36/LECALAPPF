@@ -1,0 +1,78 @@
+from operator import attrgetter
+
+from django.db.models import Count
+from drf_spectacular.utils import extend_schema
+from rest_framework.decorators import api_view
+from rest_framework.exceptions import NotFound
+from rest_framework.response import Response
+
+from catalog.models import Category
+from storefront.paths import category_path
+from storefront.serializers import CategoryDetailSerializer, CategoryNotFoundSerializer, CategoryTreeSerializer
+from storefront.visibility import visible_products
+
+
+def _category_nodes():
+    counts = dict(
+        visible_products()
+        .filter(category_id__isnull=False)
+        .order_by()
+        .values_list("category_id")
+        .annotate(count=Count("pk"))
+    )
+    categories = list(Category.objects.order_by("name", "pk").only("name", "slug", "slug_path", "parent_id", "lft"))
+
+    # В каждом дереве lft потомка больше lft предка.
+    for category in sorted(categories, key=attrgetter("lft"), reverse=True):
+        count = counts.get(category.pk, 0)
+        if count and category.parent_id is not None:
+            counts[category.parent_id] = counts.get(category.parent_id, 0) + count
+
+    nodes = {
+        category.pk: {
+            "name": category.name,
+            "slug": category.slug,
+            "slug_path": category.slug_path,
+            "path": category_path(category),
+            "count": counts[category.pk],
+            "parent_id": category.parent_id,
+            "children": [],
+        }
+        for category in categories
+        if counts.get(category.pk)
+    }
+    for node in nodes.values():
+        if node["parent_id"] is not None:
+            nodes[node["parent_id"]]["children"].append(node)
+    return nodes
+
+
+@extend_schema(responses=CategoryTreeSerializer(many=True))
+@api_view(["GET"])
+def category_tree(request):
+    roots = [node for node in _category_nodes().values() if node["parent_id"] is None]
+    return Response(CategoryTreeSerializer(roots, many=True).data)
+
+
+@extend_schema(responses={200: CategoryDetailSerializer, 404: CategoryNotFoundSerializer})
+@api_view(["GET"])
+def category_detail(request, slug_path):
+    nodes = _category_nodes()
+    category = next((node for node in nodes.values() if node["slug_path"] == slug_path), None)
+    if category is None:
+        raise NotFound()
+
+    breadcrumbs = [category]
+    parent_id = category["parent_id"]
+    while parent_id is not None:
+        parent = nodes[parent_id]
+        breadcrumbs.append(parent)
+        parent_id = parent["parent_id"]
+    breadcrumbs.reverse()
+
+    data = {
+        **category,
+        "breadcrumbs": breadcrumbs,
+        "seo": {"title": category["name"], "description": category["name"], "canonical": category["path"]},
+    }
+    return Response(CategoryDetailSerializer(data).data)

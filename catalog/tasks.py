@@ -90,6 +90,7 @@ def get_data_1C():
     data1C.set_name_attribute()
     data1C.set_type_price()
     data1C.set_category_catalog()
+    data1C.set_zones()
     items = data1C.get_all_products()
     if not items:
         return

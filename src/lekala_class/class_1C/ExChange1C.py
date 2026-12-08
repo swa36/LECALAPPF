@@ -78,6 +78,10 @@ class ExChange1C:
     def get_type_price(self):
         return self._make_request("GET", "pricetypes")
 
+    def get_zones(self):
+        """Справочник «Зоны оклейки» (дополнение к ТЗ 1С)."""
+        return self._make_request("GET", "zones")
+
     def get_orders_in_shipping(self):
         return self._make_request("GET", "orders-in-shipping")
 

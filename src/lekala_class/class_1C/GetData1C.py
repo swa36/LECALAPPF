@@ -73,6 +73,11 @@ class GetData1C(ExChange1C):
         else:
             print(f"Категории обновлены: {processed}")
 
+    def set_zones(self):
+        from catalog.zones import sync_zones
+
+        sync_zones(self.get_zones().get("value", []))
+
     def set_type_price(self):
         suffix_type_price = {
             "Закупочная": "cost_price",

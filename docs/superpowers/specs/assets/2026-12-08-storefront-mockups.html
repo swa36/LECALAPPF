@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>LekalaPPF — шаблоны страниц</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--brand:#365edc;--brand-d:#2747b3;--brand-soft:#365edc1a;--bg:#f4f6fb;--surface:#fff;--text:#1d2433;--muted:#6b7385;--line:#e3e7ef;--chip:#eef1f8;--logo-bg:transparent;--ok:#1e9e5a;--warn:#d9822b}
+[data-theme=dark]{--brand:#5b7ff0;--brand-d:#7d9bff;--brand-soft:#5b7ff026;--bg:#10141c;--surface:#181e29;--text:#e7ebf3;--muted:#98a2b6;--line:#2a3242;--chip:#222a38;--logo-bg:#fff}
+*{box-sizing:border-box}body{margin:0;font-family:Montserrat,Arial,sans-serif;background:var(--bg);color:var(--text);font-size:14px;transition:background .2s,color .2s}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+/* панель шаблонов (не часть сайта) */
+.demo{position:sticky;top:0;z-index:50;background:#0b0f17;color:#fff;font-size:13px}
+.demo .wrap{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 20px}
+.demo b{margin-right:8px;color:#9fb3ff}
+.demo button{background:#1f2633;color:#cfd6e4;border:0;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+.demo button.on{background:var(--brand);color:#fff}
+.demo .sp{flex:1}
+/* шапка как у VDF */
+.top{background:var(--surface);border-bottom:1px solid var(--line);font-size:13px}
+.top .wrap{display:flex;align-items:center;gap:22px;height:38px}
+.top nav{display:flex;gap:20px;flex:1}.top nav a{color:var(--muted)}.top nav a:hover{color:var(--brand)}
+.top .phone{font-weight:700}.top .call{color:var(--brand);font-weight:600}
+.theme{display:flex;background:var(--chip);border-radius:20px;padding:2px}
+.theme button{border:0;background:none;color:var(--muted);border-radius:18px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
+.theme button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px #0002}
+.main{background:var(--surface);box-shadow:0 2px 10px #0000000d}
+.main .wrap{display:flex;align-items:center;gap:18px;height:76px}
+.brandblock{display:flex;align-items:center;gap:14px;background:var(--brand);border-radius:12px;padding:8px 14px 8px 8px}
+.logo{background:#fff;border-radius:8px;padding:6px 8px;display:flex}.logo img{height:34px;display:block}
+.catbtn{color:#fff;font-weight:700;border:0;background:none;font:inherit;font-weight:700;font-size:15px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.burger{width:18px;height:12px;border-top:2px solid #fff;border-bottom:2px solid #fff;position:relative}.burger:after{content:"";position:absolute;left:0;right:0;top:3px;border-top:2px solid #fff}
+.search{flex:1;display:flex;border:2px solid var(--brand);border-radius:10px;overflow:hidden;background:var(--surface)}
+.search input{flex:1;border:0;padding:12px 14px;font:inherit;background:none;color:var(--text);outline:none}
+.search button{background:var(--brand);color:#fff;border:0;padding:0 18px;font:inherit;font-weight:600}
+.icons{display:flex;gap:18px}.ic{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);position:relative}
+.ic i{font-style:normal;font-size:22px;line-height:24px;color:var(--text)}
+.ic em{position:absolute;top:-4px;right:2px;background:var(--brand);color:#fff;font-style:normal;font-size:10px;border-radius:9px;padding:0 5px}
+/* общие блоки */
+section{margin:28px 0}h1{font-size:28px;margin:18px 0 6px}h2{font-size:22px;margin:0 0 14px}
+.crumbs{color:var(--muted);font-size:12px;margin-top:18px}.crumbs a{color:var(--brand)}
+.muted{color:var(--muted)}
+.banner{border-radius:16px;overflow:hidden;position:relative;height:300px;background:linear-gradient(110deg,#1b2a5e 0%,#365edc 55%,#7aa0ff 100%);color:#fff;display:flex;align-items:center;padding:0 48px}
+.banner h1{font-size:36px;max-width:520px;margin:0 0 12px}.banner p{max-width:460px;opacity:.9;margin:0 0 20px}
+.banner .car{position:absolute;right:40px;bottom:30px;width:420px;opacity:.95}
+.dots{position:absolute;bottom:14px;left:48px;display:flex;gap:6px}.dots span{width:24px;height:4px;border-radius:2px;background:#fff6}.dots span:first-child{background:#fff}
+.btn{display:inline-block;background:var(--brand);color:#fff;border-radius:10px;padding:12px 22px;font-weight:700;border:0;font:inherit;font-weight:700;cursor:pointer}
+.btn.w{background:#fff;color:var(--brand)}.btn.o{background:none;border:2px solid var(--brand);color:var(--brand)}
+.panel{background:var(--surface);border-radius:16px;padding:22px;box-shadow:0 1px 4px #0000000a}
+.finder-h{display:flex;align-items:center;gap:14px;margin-bottom:16px}.finder-h h2{margin:0;flex:1}
+.steps{display:flex;gap:8px;font-size:13px}.steps span{background:var(--chip);border-radius:20px;padding:6px 12px;color:var(--muted)}.steps span.on{background:var(--brand);color:#fff}
+.brands{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}
+.brand{background:var(--chip);border-radius:10px;height:64px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;cursor:pointer;border:2px solid transparent;text-align:center;padding:4px}
+.brand:hover,.brand.on{border-color:var(--brand);color:var(--brand)}
+.more{text-align:center;margin-top:14px}.more a{color:var(--brand);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tile{background:var(--surface);border-radius:14px;overflow:hidden;border:2px solid var(--line);cursor:pointer}
+.tile:hover{border-color:var(--brand)}
+.tile .ph{height:120px;background:linear-gradient(180deg,var(--chip),var(--surface));display:flex;align-items:center;justify-content:center}
+.tile .ph svg{width:78%}
+.tile .t{padding:10px 12px}.tile .t b{display:block;font-size:15px}.tile .t span{color:var(--muted);font-size:12px}
+.tag{display:inline-block;font-size:11px;border-radius:6px;padding:2px 6px;background:var(--brand-soft);color:var(--brand);font-weight:600;margin-left:4px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.card{background:var(--surface);border-radius:14px;padding:12px;display:flex;flex-direction:column;box-shadow:0 1px 4px #0000000a}
+.card .img{height:170px;border-radius:10px;background:var(--chip);display:flex;align-items:center;justify-content:center;position:relative}
+.card .img svg{width:70%}.card .img .fav{position:absolute;top:8px;right:10px;font-size:18px;color:var(--muted)}
+.card .name{font-weight:600;font-size:13px;margin:10px 0 6px;min-height:52px;line-height:1.35}
+.card .art{font-size:11px;color:var(--muted)}
+.card .row{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:10px}
+.price{font-size:18px;font-weight:800}.old{font-size:12px;color:var(--muted);text-decoration:line-through;margin-left:6px}
+.stock{font-size:11px;color:var(--ok);font-weight:600}.stock.no{color:var(--muted)}
+.cart{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cat{border-radius:14px;padding:22px;background:var(--surface);display:flex;justify-content:space-between;align-items:flex-end;min-height:130px;border:2px solid var(--line)}
+.cat b{font-size:17px;display:block;margin-bottom:4px}.cat:hover{border-color:var(--brand)}
+.cat .big{font-size:44px;opacity:.85}
+.adv{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.adv div{background:var(--surface);border-radius:14px;padding:18px}.adv b{display:block;margin:6px 0 4px}.adv i{font-style:normal;font-size:24px}
+.seo{column-count:2;column-gap:32px;color:var(--muted);line-height:1.6}
+.layout{display:grid;grid-template-columns:250px 1fr;gap:20px;align-items:start}
+.filters{background:var(--surface);border-radius:14px;padding:16px;position:sticky;top:60px}
+.filters h4{margin:14px 0 8px;font-size:13px}.filters h4:first-child{margin-top:0}
+.filters label{display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0;color:var(--muted)}
+.cars-chip{display:flex;align-items:center;gap:14px;background:var(--brand-soft);border:1px solid var(--brand);border-radius:12px;padding:10px 14px;margin:10px 0 18px}
+.cars-chip svg{width:110px}.cars-chip b{font-size:16px}.cars-chip a{margin-left:auto;color:var(--brand);font-weight:600;font-size:13px}
+.sortbar{display:flex;gap:10px;align-items:center;margin-bottom:14px;font-size:13px}.sortbar span{padding:6px 10px;border-radius:8px;background:var(--surface);color:var(--muted)}.sortbar span.on{color:var(--brand);font-weight:600}
+.pager{display:flex;gap:6px;justify-content:center;margin-top:20px}.pager span{width:34px;height:34px;border-radius:8px;background:var(--surface);display:flex;align-items:center;justify-content:center}.pager span.on{background:var(--brand);color:#fff}
+.product{display:grid;grid-template-columns:1.1fr 1fr;gap:28px}
+.gallery .big{height:380px;border-radius:16px;background:var(--surface);display:flex;align-items:center;justify-content:center;position:relative}
+.gallery .big svg{width:75%}.gallery .lbl{position:absolute;top:12px;left:12px;font-size:11px}
+.thumbs{display:flex;gap:10px;margin-top:10px}.thumbs div{width:76px;height:60px;border-radius:10px;background:var(--surface);border:2px solid var(--line);font-size:10px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted)}
+.thumbs div.on{border-color:var(--brand)}
+.buy{background:var(--surface);border-radius:16px;padding:22px}
+.buy .price{font-size:30px}.qty{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px}.qty span{padding:10px 14px}
+.fits{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.fits a{display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;font-size:13px}.fits a:hover,.fits a.on{background:var(--brand-soft);color:var(--brand)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:26px 0 16px}.tabs span{padding:10px 16px;color:var(--muted);font-weight:600}.tabs span.on{color:var(--brand);border-bottom:3px solid var(--brand)}
+table.props{border-collapse:collapse;width:100%;max-width:640px}table.props td{padding:8px 0;border-bottom:1px dashed var(--line)}table.props td:first-child{color:var(--muted);width:45%}
+footer{background:#0f1830;color:#c9d2e6;margin-top:50px;padding:36px 0 20px;font-size:13px}
+[data-theme=dark] footer{background:#0b0f17}
+footer .cols{display:grid;grid-template-columns:1.3fr 1fr 1fr 1.3fr;gap:24px}
+footer h5{color:#fff;font-size:14px;margin:0 0 12px}footer a{display:block;margin:7px 0;color:#c9d2e6}footer a:hover{color:#fff}
+footer .flogo{background:#fff;border-radius:8px;display:inline-flex;padding:6px 8px;margin-bottom:10px}footer .flogo img{height:30px}
+footer .soc{display:flex;gap:8px;margin-top:10px}footer .soc span{width:34px;height:34px;border-radius:8px;background:#ffffff14;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+footer .bottom{border-top:1px solid #ffffff1a;margin-top:24px;padding-top:14px;display:flex;justify-content:space-between;color:#8a95ad;font-size:12px}
+.note{background:#fff7e0;color:#6b5200;border-radius:10px;padding:10px 14px;font-size:12px;margin:14px 0}[data-theme=dark] .note{background:#3a3115;color:#f3dc95}
+.page{display:none}.page.on{display:block}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="car" viewBox="0 0 300 110"><path d="M18 78c0-10 6-16 16-18l46-8 34-26c8-6 18-9 28-9h64c12 0 22 4 30 12l26 24 26 5c8 2 13 8 13 16v10c0 4-3 7-7 7H25c-4 0-7-3-7-7z" fill="var(--brand)" opacity=".85"/><path d="M118 30c6-5 13-7 21-7h28v30H94zM176 23h24c9 0 17 3 23 9l20 21h-67z" fill="#ffffffcc"/><circle cx="78" cy="92" r="17" fill="#1d2433"/><circle cx="78" cy="92" r="7" fill="#c9d2e6"/><circle cx="228" cy="92" r="17" fill="#1d2433"/><circle cx="228" cy="92" r="7" fill="#c9d2e6"/><rect x="262" y="62" width="18" height="7" rx="3" fill="#ffe08a"/></symbol>
+ <symbol id="film" viewBox="0 0 200 120"><rect x="20" y="25" width="160" height="70" rx="14" fill="var(--brand)" opacity=".18"/><path d="M40 70c20-30 60-40 120-30l-6 34c-40-8-80 0-108 12z" fill="var(--brand)" opacity=".7"/><path d="M48 66c22-24 58-32 104-26" stroke="#fff" stroke-width="3" fill="none" stroke-dasharray="6 5"/></symbol>
+ <symbol id="moto" viewBox="0 0 300 110"><circle cx="70" cy="80" r="26" fill="none" stroke="var(--text)" stroke-width="8"/><circle cx="230" cy="80" r="26" fill="none" stroke="var(--text)" stroke-width="8"/><path d="M70 80l50-40h60l50 40M120 40l-10-14h30M180 40l20-18" stroke="var(--brand)" stroke-width="10" fill="none" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="demo"><div class="wrap">
+ <b>Шаблоны LekalaPPF</b>
+ <button data-p="home" class="on">1. Главная</button>
+ <button data-p="make">2. Марка → модели</button>
+ <button data-p="model">3. Модель → поколения</button>
+ <button data-p="gen">4. Каталог под машину</button>
+ <button data-p="card">5. Карточка товара</button>
+ <button data-p="cat">6. Категория (мото)</button>
+ <span class="sp"></span><span style="color:#8a95ad">тема переключается в шапке сайта →</span>
+</div></div>
+
+<!-- ШАПКА (как у VDF) -->
+<header>
+ <div class="top"><div class="wrap">
+  <nav><a href="#">Главная</a><a href="#">Услуги</a><a href="#">Как купить ▾</a><a href="#">Оптовикам</a><a href="#">Компания ▾</a><a href="#">Контакты</a></nav>
+  <div class="theme" id="theme"><button data-t="light" class="on">☀ Светлая</button><button data-t="dark">☾ Тёмная</button><button data-t="system">◐ Авто</button></div>
+  <a class="call" href="#">Заказать звонок</a>
+  <a class="phone" href="#">+7 (900) 572-92-29</a>
+ </div></div>
+ <div class="main"><div class="wrap">
+  <div class="brandblock">
+   <a class="logo" href="#" data-go="home"><img src="https://lekalappf.ru/upload/CMax/fe0/fm3a0l27rz3v79x38ebu3o6wvineiupi.png" alt="LekalaPPF"></a>
+   <button class="catbtn"><span class="burger"></span>Каталог</button>
+  </div>
+  <div class="search"><input placeholder="Марка, модель, артикул или товар — например, «AITO M5 фары»"><button>Найти</button></div>
+  <div class="icons"><span class="ic"><i>♡</i>Избранное</span><span class="ic"><i>☺</i>Войти</span><span class="ic"><i>🛒</i><em>2</em>Корзина</span></div>
+ </div></div>
+</header>
+
+<div class="wrap">
+
+<!-- 1. ГЛАВНАЯ (структура JooToon) -->
+<div class="page on" id="p-home">
+ <section class="banner">
+  <div><h1>Бронирование авто плёнкой — это просто!</h1><p>Готовые лекала PPF под вашу машину: вырезаны по точному шаблону, клеятся без ножа на кузове.</p><a class="btn w" data-go="make">Подобрать по авто</a></div>
+  <svg class="car"><use href="#car"/></svg>
+  <div class="dots"><span></span><span></span><span></span></div>
+ </section>
+
+ <section class="panel">
+  <div class="finder-h"><h2>Подбор по автомобилю</h2><div class="steps"><span class="on">1. Марка</span><span>2. Модель</span><span>3. Поколение</span></div></div>
+  <div class="brands" id="brands"></div>
+  <div class="more"><a href="#">Показать все 424 марки ▾</a></div>
+ </section>
+
+ <section>
+  <h2>Каталог</h2>
+  <div class="cats">
+   <a class="cat" data-go="make"><div><b>Готовые лекала для авто</b><span class="muted">фары, фонари, пороги, салон</span></div><svg style="width:120px"><use href="#car"/></svg></a>
+   <a class="cat" data-go="cat"><div><b>Лекала для мотоцикла</b><span class="muted">бак, обтекатели, приборка</span></div><svg style="width:110px"><use href="#moto"/></svg></a>
+   <a class="cat" data-go="cat"><div><b>Защита экранов</b><span class="muted">мультимедиа, приборы, климат</span></div><span class="big">▭</span></a>
+  </div>
+ </section>
+
+ <section>
+  <h2>Новинки</h2>
+  <div class="cards" id="cards-home"></div>
+ </section>
+
+ <section class="adv">
+  <div><i>✂</i><b>Точный крой</b><span class="muted">лекала по оцифровке кузова</span></div>
+  <div><i>🚚</i><b>Доставка по России</b><span class="muted">СДЭК, Почта, Деловые линии</span></div>
+  <div><i>💳</i><b>Оплата онлайн</b><span class="muted">картой или счёт для юрлиц</span></div>
+  <div><i>%</i><b>Опт для студий</b><span class="muted">цены для детейлинг-центров</span></div>
+ </section>
+
+ <section><h2>О магазине</h2><div class="seo">LekalaPPF — производитель готовых лекал полиуретановой плёнки для автомобилей и мотоциклов из Калуги. Здесь SEO-текст главной: что такое лекала, как подобрать под свою машину, чем готовый комплект лучше раскроя на месте. Текст правится в админке. Второй абзац продолжает рассказ о доставке, гарантии и работе с детейлинг-студиями.</div></section>
+</div>
+
+<!-- 2. МАРКА → МОДЕЛИ -->
+<div class="page" id="p-make">
+ <div class="crumbs"><a data-go="home">Главная</a> / <a>Подбор по авто</a> / AITO</div>
+ <h1>Лекала PPF для AITO</h1><p class="muted">Выберите модель — 3 модели, 18 товаров</p>
+ <div class="finder-h" style="margin-top:14px"><div class="steps"><span>1. Марка: AITO ✕</span><span class="on">2. Модель</span><span>3. Поколение</span></div></div>
+ <div class="tiles">
+  <a class="tile" data-go="model"><div class="ph"><svg><use href="#car"/></svg></div><div class="t"><b>AITO M5</b><span>2 поколения · 11 товаров</span></div></a>
+  <a class="tile"><div class="ph"><svg><use href="#car"/></svg></div><div class="t"><b>AITO M7</b><span>1 поколение · 5 товаров</span></div></a>
+  <a class="tile"><div class="ph"><svg><use href="#car"/></svg></div><div class="t"><b>AITO M9</b><span>1 поколение · 2 товара</span></div></a>
+ </div>
+ <div class="note">Фото на плитке модели — главное фото её последнего поколения из 1С (generation-images). Если фото нет — силуэт.</div>
+</div>
+
+<!-- 3. МОДЕЛЬ → ПОКОЛЕНИЯ -->
+<div class="page" id="p-model">
+ <div class="crumbs"><a data-go="home">Главная</a> / <a data-go="make">AITO</a> / M5</div>
+ <h1>Лекала PPF для AITO M5</h1><p class="muted">Выберите поколение — годы выпуска подскажут</p>
+ <div class="finder-h" style="margin-top:14px"><div class="steps"><span>1. AITO ✕</span><span>2. M5 ✕</span><span class="on">3. Поколение</span></div></div>
+ <div class="tiles">
+  <a class="tile" data-go="gen"><div class="ph"><svg><use href="#car"/></svg></div><div class="t"><b>I рестайлинг <span class="tag">выпускается</span></b><span>2024- · 7 товаров</span></div></a>
+  <a class="tile" data-go="gen"><div class="ph"><svg><use href="#car"/></svg></div><div class="t"><b>I</b><span>2021-2024 · 4 товара</span></div></a>
+ </div>
+</div>
+
+<!-- 4. КАТАЛОГ ПОД МАШИНУ -->
+<div class="page" id="p-gen">
+ <div class="crumbs"><a data-go="home">Главная</a> / <a data-go="make">AITO</a> / <a data-go="model">M5</a> / I рестайлинг</div>
+ <h1>Лекала PPF для AITO M5 (I рестайлинг) (2024-)</h1>
+ <div class="cars-chip"><svg><use href="#car"/></svg><div><span class="muted" style="font-size:12px">Ваш автомобиль</span><br><b>AITO M5 · I рестайлинг · 2024-</b></div><a data-go="model">Сменить авто</a></div>
+ <div class="layout">
+  <aside class="filters">
+   <h4>Зона оклейки</h4><label><input type="checkbox" checked> Фары</label><label><input type="checkbox"> Фонари</label><label><input type="checkbox"> Пороги</label><label><input type="checkbox"> Салон и экраны</label><label><input type="checkbox"> Кузов полностью</label>
+   <h4>Плёнка</h4><label><input type="checkbox"> Глянцевая</label><label><input type="checkbox"> Матовая</label>
+   
+   <h4>Цена, ₽</h4><div style="display:flex;gap:6px"><input class="mock" placeholder="от" style="width:50%;padding:6px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--text)"><input placeholder="до" style="width:50%;padding:6px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--text)"></div>
+  </aside>
+  <div>
+   <div class="sortbar">Сортировка: <span class="on">популярные</span><span>дешевле</span><span>дороже</span><span>новинки</span><span class="sp" style="margin-left:auto;background:none">7 товаров</span></div>
+   <div class="cards" id="cards-gen" style="grid-template-columns:repeat(3,1fr)"></div>
+   <div class="pager"><span class="on">1</span><span>2</span><span>→</span></div>
+  </div>
+ </div>
+</div>
+
+<!-- 5. КАРТОЧКА ТОВАРА ПОД МАШИНУ -->
+<div class="page" id="p-card">
+ <div class="crumbs"><a data-go="home">Главная</a> / <a data-go="make">AITO</a> / <a data-go="model">M5</a> / <a data-go="gen">I рестайлинг</a> / Фары</div>
+ <h1>Бронеплёнка для оклейки фар AITO M5 (I рестайлинг) (2024-)</h1>
+ <p class="muted" style="margin:0 0 16px">Артикул AIM5FL24F · название и фото — для этой машины (site_name из 1С)</p>
+ <div class="product">
+  <div class="gallery">
+   <div class="big"><span class="tag lbl">фото для AITO M5 I рестайлинг</span><svg><use href="#film"/></svg></div>
+   <div class="thumbs"><div class="on">своё 1</div><div>своё 2</div><div>общее 1</div><div>общее 2</div><div>общее 3</div></div>
+  </div>
+  <div class="buy">
+   <div><span class="price">2 490 ₽</span><span class="old">2 990 ₽</span></div>
+   <div class="stock" style="margin:6px 0 16px">● Под заказ · изготовим за 1–2 дня</div>
+   <div style="display:flex;gap:10px;align-items:center"><div class="qty"><span>−</span><span>1</span><span>+</span></div><button class="btn" style="flex:1">В корзину</button><span class="ic"><i>♡</i></span></div>
+   <p class="muted" style="font-size:12px">Оптовым покупателям цена показывается после входа.</p>
+   <div class="fits"><b>Этот комплект подходит также к:</b>
+    <a class="on">AITO M5 · I рестайлинг · 2024- <span>вы здесь</span></a>
+    <a>AITO M5 · I · 2021-2024 <span>→</span></a>
+    <a>AITO M7 · I рестайлинг · 2023- <span>→</span></a>
+   </div>
+  </div>
+ </div>
+ <div class="tabs"><span class="on">Описание</span><span>Характеристики</span><span>Доставка и оплата</span><span>Инструкция по оклейке</span></div>
+ <table class="props"><tr><td>Зона</td><td>Фары, комплект L+R</td></tr><tr><td>Плёнка</td><td>Полиуретан, глянец, 190 мкм</td></tr><tr><td>Автомобиль</td><td>AITO M5, I рестайлинг, 2024-</td></tr><tr><td>Артикул</td><td>AIM5FL24F</td></tr></table>
+ <section><h2>С этим покупают для AITO M5</h2><div class="cards" id="cards-rel"></div></section>
+</div>
+
+<!-- 6. КАТЕГОРИЯ (без подбора по авто) -->
+<div class="page" id="p-cat">
+ <div class="crumbs"><a data-go="home">Главная</a> / Каталог / Лекала для мотоцикла</div>
+ <h1>Готовые лекала для мотоцикла</h1>
+ <div class="layout" style="margin-top:16px">
+  <aside class="filters"><h4>Подкатегории</h4><label>Бак (42)</label><label>Обтекатели (31)</label><label>Приборная панель (18)</label></aside>
+  <div><div class="sortbar">Сортировка: <span class="on">популярные</span><span>дешевле</span><span>дороже</span></div><div class="cards" id="cards-cat" style="grid-template-columns:repeat(3,1fr)"></div></div>
+ </div>
+ <div class="note">Товары без привязки к машине (мото, экраны, пока не привязанные в 1С) живут в обычных категориях с рабочим названием.</div>
+</div>
+
+</div>
+
+<!-- ПОДВАЛ (как у VDF) -->
+<footer><div class="wrap">
+ <div class="cols">
+  <div><span class="flogo"><img src="https://lekalappf.ru/upload/CMax/fe0/fm3a0l27rz3v79x38ebu3o6wvineiupi.png" alt="LekalaPPF"></span><div>Интернет-магазин готовых лекал PPF для авто и мото</div><div class="soc"><span>VK</span><span>TG</span><span>YT</span><span>WA</span></div></div>
+  <div><h5>Каталог</h5><a>Лекала для авто</a><a>Лекала для мотоцикла</a><a>Защита экранов</a><a>Подбор по авто</a></div>
+  <div><h5>Покупателям</h5><a>Заказ и оплата</a><a>Доставка</a><a>Гарантия и возврат</a><a>Оптовикам</a><a>Услуги</a></div>
+  <div><h5>Контакты</h5><a>+7 (900) 572-92-29</a><a>lekalappf@mail.ru</a><a>248008, Калуга, ул. Механизаторов, 40</a><a>Пн–Пт 9:00–18:00</a></div>
+ </div>
+ <div class="bottom"><span>© 2026 LekalaPPF</span><span>Политика конфиденциальности · Публичная оферта</span></div>
+</div></footer>
+
+<script>
+const brands=["AITO","Audi","BMW","Cadillac","Changan","Chery","Exeed","Geely","Haval","Hyundai","Kia","LADA","Li Auto","Mercedes-Benz","Tank","Toyota","Volga","Volkswagen","WEY","Zeekr"];
+document.getElementById('brands').innerHTML=brands.map(b=>`<a class="brand${b==='AITO'?' on':''}" data-go="make">${b}</a>`).join('');
+const P=[["Бронеплёнка для оклейки фар AITO M5 (I рестайлинг) (2024-)","AIM5FL24F","2 490",1],["Плёнка на задние фонари AITO M5 (I рестайлинг) (2024-)","AIM5FL24R","1 990",1],["Защита порогов AITO M5 (I рестайлинг) (2024-)","AIM5FL24P","3 450",1],["Защитное стекло мультимедиа AITO M5 (I рестайлинг) (2024-)","AIM5FL24S","1 290",1],["Бронеплёнка на камеры AITO M5 (I рестайлинг) (2024-)","AIM5FL24C","690",1],["Плёнка на зону погрузки AITO M5 (I рестайлинг) (2024-)","AIM5FL24B","1 790",1],["Плёнка на ручки дверей AITO M5 (I рестайлинг) (2024-)","AIM5FL24D","890",1]];
+const H=[["Бронеплёнка на камеры Volga K50 (I) (2026-)","VK50I26C","690",1],["Плёнка для задних фонарей Cadillac Escalade (FL 2024-)","CEVFL24ZF","2 190",1],["Плёнка для оклейки фар LADA XRAY (I) (2015-2022)","LXRI15F","1 490",1],["Бронеплёнка для оклейки фар AITO M5 (I рестайлинг) (2024-)","AIM5FL24F","2 490",1]];
+const M=[["Лекало на бак Honda CB650R (2019-)","HCB650T","1 890",1],["Плёнка на приборную панель BMW R 1250 GS","BR1250D","790",1],["Лекало обтекателя Yamaha MT-07 (2021-)","YMT07F","1 590",1]];
+const card=(p,ico)=>`<div class="card"><a class="img" data-go="card"><svg><use href="#${ico||'film'}"/></svg><span class="fav">♡</span></a><a class="name" data-go="card">${p[0]}</a><span class="art">Арт. ${p[1]}</span><div class="row"><div><div class="price">${p[2]} ₽</div><div class="stock ${p[3]?'':'no'}">${p[3]?'● Изготовим за 1–2 дня':'Нет в наличии'}</div></div>${p[3]?'<button class="cart">В корзину</button>':'<button class="cart" style="background:var(--chip);color:var(--text)">Уведомить</button>'}</div></div>`;
+document.getElementById('cards-home').innerHTML=H.map(p=>card(p)).join('');
+document.getElementById('cards-gen').innerHTML=P.slice(0,6).map(p=>card(p)).join('');
+document.getElementById('cards-rel').innerHTML=P.slice(1,5).map(p=>card(p)).join('');
+document.getElementById('cards-cat').innerHTML=M.map(p=>card(p,'moto')).join('');
+function go(p){document.querySelectorAll('.page').forEach(e=>e.classList.toggle('on',e.id==='p-'+p));document.querySelectorAll('.demo button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));window.scrollTo(0,0)}
+document.addEventListener('click',e=>{const d=e.target.closest('[data-p]');if(d){go(d.dataset.p);return}const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go)}
+ const t=e.target.closest('[data-t]');if(t){document.querySelectorAll('#theme button').forEach(b=>b.classList.toggle('on',b===t));const v=t.dataset.t;document.documentElement.dataset.theme=v==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):v}});
+</script>
+</body>
+</html>

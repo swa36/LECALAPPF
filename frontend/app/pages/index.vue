@@ -3,5 +3,8 @@ useSeoMeta({ title: 'Главная' })
 </script>
 
 <template>
-  <h1>LEKALA PPF</h1>
+  <div class="d-flex flex-wrap align-center ga-4 pa-4">
+    <h1><LogoLekala /></h1>
+    <ThemeSwitch />
+  </div>
 </template>

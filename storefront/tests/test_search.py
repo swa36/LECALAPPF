@@ -1,8 +1,14 @@
+from unittest.mock import patch
+
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from catalog.models import Product
 from storefront.paths import link_path, make_path, model_path, product_path
 from storefront.tests.factories import category, link, product
+from vehicles.models import Applicability
 
 
 class SearchTests(TestCase):
@@ -130,6 +136,41 @@ class SearchTests(TestCase):
         self.assertLess(paths.index(product_path(first)), paths.index(product_path(second)))
         response = self.client.get("/api/v1/search/", {"q": "фары", "page_size": 1, "page": 4})
         self.assertEqual(response.status_code, 404)
+
+    def test_search_builds_cards_only_for_page(self):
+        fitment = link(product("Товар"), site_name="Плёнка 00")
+        products = [product(f"Плёнка {number:02}") for number in range(1, 5)]
+        with CaptureQueriesContext(connection) as few_queries:
+            few = self.search(q="пленка", page_size=5)
+
+        for number in range(5, 59):
+            product(f"Плёнка {number:02}")
+        link(product("Другой товар"), site_name="Плёнка 59")
+        with (
+            patch.object(Product, "from_db", wraps=Product.from_db) as loaded_products,
+            patch.object(Applicability, "from_db", wraps=Applicability.from_db) as loaded_links,
+            CaptureQueriesContext(connection) as many_queries,
+        ):
+            many = self.search(q="пленка", page_size=5)
+
+        self.assertEqual((few["count"], many["count"]), (5, 60))
+        self.assertEqual(many["results"], few["results"])
+        self.assertEqual([row["path"] for row in many["results"]], [
+            link_path(fitment), *map(product_path, products),
+        ])
+        self.assertLessEqual(len(many_queries), len(few_queries))
+        self.assertLessEqual(len(many_queries), 10)
+        self.assertEqual(loaded_products.call_count, 5)
+        self.assertEqual(loaded_links.call_count, 1)
+
+    def test_search_long_query_truncated(self):
+        query = "а" * 200
+        item = product(query)
+
+        data = self.search(q=query + "б" * 800)
+
+        self.assertEqual(data["query"], query)
+        self.assertEqual([row["path"] for row in data["results"]], [product_path(item)])
 
     def test_empty_query(self):
         link(product("Фары"))

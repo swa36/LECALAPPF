@@ -81,7 +81,7 @@ class CarTests(MediaMixin, TestCase):
                 {"name": "M5", "path": "/cars/aito/m5/", "image": main_photo.image.url, "count": 4},
                 {"name": "M7", "path": "/cars/aito/m7/", "image": None, "count": 1},
             ],
-            "seo": {"title": "AITO", "description": "AITO", "canonical": "/cars/aito/"},
+            "seo": {"title": "AITO", "description": "AITO", "canonical": "/cars/aito/", "noindex": False},
         })
 
         response = self.api.get("/api/v1/cars/aito/m5/")
@@ -99,7 +99,7 @@ class CarTests(MediaMixin, TestCase):
                 {"title": "II 2024-", "years": "2024-", "path": "/cars/aito/m5/ii/", "image": main_photo.image.url, "count": 2},
                 {"title": "I 2023-", "years": "2023-", "path": "/cars/aito/m5/i/", "image": older_photo.image.url, "count": 1},
             ],
-            "seo": {"title": "AITO M5", "description": "AITO M5", "canonical": "/cars/aito/m5/"},
+            "seo": {"title": "AITO M5", "description": "AITO M5", "canonical": "/cars/aito/m5/", "noindex": False},
         })
 
     def test_generation_detail_titles(self):
@@ -121,7 +121,10 @@ class CarTests(MediaMixin, TestCase):
                 {"name": "M5", "path": "/cars/aito/m5/"},
                 {"name": "I 2023-", "path": "/cars/aito/m5/i/"},
             ],
-            "seo": {"title": "AITO M5 I 2023-", "description": "AITO M5 I 2023-", "canonical": "/cars/aito/m5/i/"},
+            "seo": {
+                "title": "AITO M5 I 2023-", "description": "AITO M5 I 2023-",
+                "canonical": "/cars/aito/m5/i/", "noindex": False,
+            },
         })
         from storefront.serializers import vehicle_title
 

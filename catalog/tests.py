@@ -1,4 +1,5 @@
 import base64
+from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
 from django.conf import settings as dj_settings
@@ -132,9 +133,10 @@ class ExChange1CCatalogEndpointsTest(TestCase):
         self.assertEqual(mr.call_args[0][1], "orders-in-shipping")
 
 
-@override_settings(MEDIA_ROOT="/tmp/lekala_test_media")
 class ExChange1CImagesTest(TestCase):
     def setUp(self):
+        media_root = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=media_root))
         self.client = ExChange1C()
         self.cat = Category.objects.create(
             uuid_1C="11111111-1111-1111-1111-111111111111", name="Cat"

@@ -48,7 +48,7 @@ def _word_matches(patterns, fields):
     return criteria
 
 
-def search_items(words: list[str], *, query: str | None = None) -> list[Applicability | Product]:
+def search_items(words: list[str], *, query: str | None = None) -> list[tuple[str, int, str, str]]:
     if not words:
         return []
 
@@ -59,20 +59,37 @@ def search_items(words: list[str], *, query: str | None = None) -> list[Applicab
         "generation__name", "generation__years",
         *(f"product__{field}" for field in product_fields),
     )
-    links = card_queryset_links(visible_links().filter(_word_matches(patterns, link_fields)).order_by())
-    products = card_queryset_products(
-        visible_products().filter(_word_matches(patterns, ("name", *product_fields)), applicability__isnull=True)
+    products = visible_products()
+    links = (
+        visible_links(products).filter(_word_matches(patterns, link_fields)).order_by()
+        .values_list("pk", "site_name", "product__article_1C")
+    )
+    standalone = (
+        products.filter(_word_matches(patterns, ("name", *product_fields)), applicability__isnull=True)
         .order_by()
+        .values_list("pk", "name", "article_1C")
     )
 
     exact_article = (" ".join(words) if query is None else query.strip()).casefold()
 
-    def sort_key(item):
-        if isinstance(item, Applicability):
-            return item.product.article_1C.casefold() != exact_article, item.site_name, item.pk
-        return item.article_1C.casefold() != exact_article, item.name, item.pk
+    def sort_key(row):
+        _, pk, name, article = row
+        return article.casefold() != exact_article, name, pk
 
-    return sorted(chain(links, products), key=sort_key)
+    return sorted(chain(
+        (("link", *row) for row in links),
+        (("product", *row) for row in standalone),
+    ), key=sort_key)
+
+
+def load_search_page(rows: list[tuple[str, int, str, str]]) -> list[Applicability | Product]:
+    link_ids = [pk for kind, pk, _, _ in rows if kind == "link"]
+    product_ids = [pk for kind, pk, _, _ in rows if kind == "product"]
+    items = {
+        "link": card_queryset_links(Applicability.objects.all()).in_bulk(link_ids),
+        "product": card_queryset_products(Product.objects.all()).in_bulk(product_ids),
+    }
+    return [items[kind][pk] for kind, pk, _, _ in rows if pk in items[kind]]
 
 
 def _prefix_regex(words):

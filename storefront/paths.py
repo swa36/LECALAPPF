@@ -1,5 +1,7 @@
-def category_path(category) -> str:
-    return f"/catalog/{category.slug_path}/"
+def category_path(category) -> str | None:
+    if category.slug_path:
+        return f"/catalog/{category.slug_path}/"
+    return None
 
 
 def make_path(make) -> str:

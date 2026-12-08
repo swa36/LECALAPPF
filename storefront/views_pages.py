@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from catalog.models import Category
 from pages.models import Banner, StaticPage
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, page_path, product_path
-from storefront.serializers import MakeListSerializer
+from storefront.serializers import MakeListSerializer, SeoSerializer
 from storefront.views_cars import visible_make_data
 from storefront.visibility import visible_links, visible_products
 
@@ -50,8 +50,7 @@ class PageMenuSerializer(serializers.ModelSerializer):
         return page_path(page)
 
 
-class PageSeoSerializer(serializers.Serializer):
-    title = serializers.CharField()
+class PageSeoSerializer(SeoSerializer):
     description = serializers.CharField(source="meta_description", allow_blank=True)
     canonical = serializers.SerializerMethodField()
 
@@ -89,12 +88,13 @@ def _sitemap_categories(category_ids):
     return [category_path(category) for category in categories if category.pk in category_ids and category.slug_path]
 
 
-def _sitemap_cars_and_links():
-    rows = visible_links().order_by("pk").values_list(
+def _sitemap_cars_and_links(visible_fitments):
+    rows = visible_fitments.order_by("pk").values_list(
         "generation__car_model__make__slug", "generation__car_model__slug", "generation__slug", "product__slug",
     )
     cars = {}
     links = []
+    linked_slugs = set()
     for make_slug, model_slug, generation_slug, product_slug in rows:
         make = SimpleNamespace(slug=make_slug)
         car_model = SimpleNamespace(slug=model_slug, make=make)
@@ -103,24 +103,25 @@ def _sitemap_cars_and_links():
         cars[model_path(car_model)] = None
         cars[generation_path(generation)] = None
         if product_slug:
+            linked_slugs.add(product_slug)
             product = SimpleNamespace(slug=product_slug)
             links.append(link_path(SimpleNamespace(generation=generation, product=product)))
-    return list(cars), links
+    return list(cars), links, linked_slugs
 
 
 @extend_schema(responses=SitemapSerializer)
 @api_view(["GET"])
 def sitemap(request):
-    products = visible_products().order_by("pk").values_list("slug", "category_id", named=True)
+    products = visible_products()
+    cars, links, linked_slugs = _sitemap_cars_and_links(visible_links(products))
     product_paths = []
     category_ids = set()
-    for product in products:
-        if product.slug:
+    for product in products.order_by("pk").values_list("slug", "category_id", named=True):
+        if product.slug and product.slug not in linked_slugs:
             product_paths.append(product_path(product))
         if product.category_id is not None:
             category_ids.add(product.category_id)
 
-    cars, links = _sitemap_cars_and_links()
     pages = StaticPage.objects.filter(is_published=True).order_by("pk").values_list("slug", named=True)
     data = {
         "categories": _sitemap_categories(category_ids),

@@ -25,8 +25,10 @@ def visible_products() -> QuerySet[Product]:
     return Product.objects.filter(is_archive=False).exclude(category_id__in=hidden_category_ids())
 
 
-def visible_links() -> QuerySet[Applicability]:
-    return Applicability.objects.filter(product__in=visible_products())
+def visible_links(products: QuerySet[Product] | None = None) -> QuerySet[Applicability]:
+    if products is None:
+        products = visible_products()
+    return Applicability.objects.filter(product__in=products)
 
 
 def is_visible(product) -> bool:

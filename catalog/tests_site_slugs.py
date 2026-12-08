@@ -92,3 +92,46 @@ class SiteSlugTests(TestCase):
 
         toyota.refresh_from_db()
         self.assertEqual(toyota.slug_path, "gotovye-lekala/fary/toyota")
+
+    def test_import_survives_stale_descendant_path(self):
+        fary = self.create_category("Фары")
+        archive = self.create_category("Удалено(архив)")
+        toyota = self.create_category("Toyota", fary)
+        camry_old = self.create_category("Camry", toyota)
+        new_toyota, new_camry = uuid4(), uuid4()
+        root = GetData1C.ROOT_UUID_1C
+        payload = {"value": [
+            {"ref_key": str(archive.uuid_1C), "parent_key": root, "description": archive.name},
+            {"ref_key": str(fary.uuid_1C), "parent_key": root, "description": fary.name},
+            {"ref_key": str(toyota.uuid_1C), "parent_key": str(archive.uuid_1C), "description": "Toyota"},
+            {"ref_key": str(new_toyota), "parent_key": str(fary.uuid_1C), "description": "Toyota"},
+            {"ref_key": str(new_camry), "parent_key": str(new_toyota), "description": "Camry"},
+        ]}
+
+        with patch.object(GetData1C, "get_category", return_value=payload):
+            GetData1C().set_category_catalog()
+
+        paths = list(Category.objects.values_list("slug_path", flat=True))
+        self.assertTrue(all(paths))
+        self.assertEqual(len(paths), len(set(paths)))
+        self.assertEqual(Category.objects.get(uuid_1C=new_camry).slug_path, "fary/toyota/camry")
+        camry_old.refresh_from_db()
+        self.assertEqual(camry_old.slug_path, f"{archive.slug_path}/toyota/camry")
+
+    def test_save_under_parent_without_path_preserves_root_path(self):
+        from catalog.site_slugs import refresh_category_paths
+
+        fary = self.create_category("Фары")
+        parent = self.create_category("Toyota")
+        Category.objects.filter(pk=parent.pk).update(slug_path=None)
+        parent.refresh_from_db()
+
+        child = self.create_category("Фары", parent)
+
+        fary.refresh_from_db()
+        self.assertEqual(fary.slug_path, "fary")
+        self.assertIsNone(child.slug_path)
+
+        refresh_category_paths()
+        child.refresh_from_db()
+        self.assertEqual(child.slug_path, "toyota/fary")

@@ -30,6 +30,7 @@ class SeoSerializer(serializers.Serializer):
     title = serializers.CharField()
     description = serializers.CharField(allow_blank=True)
     canonical = serializers.CharField()
+    noindex = serializers.BooleanField(read_only=True, default=False)
 
 
 class CategoryDetailSerializer(CategorySummarySerializer):

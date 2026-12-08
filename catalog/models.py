@@ -1,5 +1,5 @@
 import os
-from django.db import models
+from django.db import models, router, transaction
 from django.core.exceptions import ValidationError
 from mptt.fields import TreeForeignKey
 from mptt.models import MPTTModel
@@ -44,10 +44,20 @@ class Category(MPTTModel):
             siblings = type(self).objects.filter(parent_id=self.parent_id, slug=self.slug)
             if not self.slug or siblings.exclude(pk=self.pk).exists():
                 self.slug = category_slug(self)
-            parent_path = self.parent.slug_path if self.parent_id else None
-            self.slug_path = f'{parent_path}/{self.slug}' if parent_path else self.slug
+            if self.parent_id is None:
+                self.slug_path = self.slug
+            else:
+                parent_path = self.parent.slug_path
+                self.slug_path = f'{parent_path}/{self.slug}' if parent_path else None
             if update_fields is not None:
                 kwargs['update_fields'] = set(update_fields) | {'slug', 'slug_path'}
+            if self.slug_path:
+                using = kwargs.get('using') or router.db_for_write(type(self), instance=self)
+                with transaction.atomic(using=using):
+                    # После переноса ветки этот путь ещё может храниться у её потомка.
+                    occupied = type(self).objects.using(using).filter(slug_path=self.slug_path).exclude(pk=self.pk)
+                    occupied.update(slug_path=None)
+                    return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
 
 

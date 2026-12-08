@@ -3,6 +3,7 @@ from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
+from catalog.models import Category
 from storefront.tests.factories import category, product
 
 
@@ -88,7 +89,10 @@ class CategoryTests(TestCase):
                 {"name": "Camry", "path": "/catalog/gotovye-lekala/fary/toyota/camry/", "count": 1},
                 {"name": "RAV4", "path": "/catalog/gotovye-lekala/fary/toyota/rav4/", "count": 1},
             ],
-            "seo": {"title": "Toyota", "description": "Toyota", "canonical": "/catalog/gotovye-lekala/fary/toyota/"},
+            "seo": {
+                "title": "Toyota", "description": "Toyota",
+                "canonical": "/catalog/gotovye-lekala/fary/toyota/", "noindex": False,
+            },
         })
 
     def test_unknown_path_404(self):
@@ -97,6 +101,26 @@ class CategoryTests(TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.headers["Content-Type"], "application/json")
         self.assertIn("detail", response.json())
+
+    def test_category_without_path_is_omitted(self):
+        root = category("Лекала")
+        child = category("Фары", parent=root)
+        item = product("Плёнка", category=root)
+        product("Плёнка для фар", category=child)
+        Category.objects.filter(pk=root.pk).update(slug_path=None)
+
+        tree = self.api.get("/api/v1/categories/")
+        self.assertEqual(tree.status_code, 200)
+        self.assertEqual([node["path"] for node in tree.json()], ["/catalog/lekala/fary/"])
+        detail = self.api.get("/api/v1/categories/lekala/fary/")
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["breadcrumbs"], [{"name": "Фары", "path": "/catalog/lekala/fary/"}])
+        self.assertEqual(self.api.get("/api/v1/categories/lekala/").status_code, 404)
+
+        card = self.api.get(f"/api/v1/products/{item.slug}/")
+        self.assertEqual(card.status_code, 200)
+        self.assertIsNone(card.json()["category"])
+        self.assertEqual(card.json()["breadcrumbs"], [])
 
     def test_tree_query_count(self):
         root = category("Готовые лекала")

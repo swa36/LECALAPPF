@@ -207,12 +207,17 @@ def _seo_description(description, name):
 
 def _detail_response(product, links, link=None):
     category = product.category
+    section_path = category_path(category) if category is not None else None
     images = []
     vehicle = None
     if link is None:
         name, path = product.name, product_path(product)
         ancestors = category.get_ancestors(include_self=True) if category is not None else []
-        breadcrumbs = [{"name": ancestor.name, "path": category_path(ancestor)} for ancestor in ancestors]
+        breadcrumbs = [
+            {"name": ancestor.name, "path": category_path(ancestor)}
+            for ancestor in ancestors
+            if ancestor.slug_path
+        ]
         serializer = ProductDetailSerializer
     else:
         name, path = link.site_name, link_path(link)
@@ -241,7 +246,7 @@ def _detail_response(product, links, link=None):
         "description": product.description,
         "production_time": SiteSettings.load().production_time,
         "images": [{"url": image.image.url, "alt": name} for image in images],
-        "category": {"name": category.name, "path": category_path(category)} if category is not None else None,
+        "category": {"name": category.name, "path": section_path} if section_path else None,
         "breadcrumbs": breadcrumbs,
         "zones": product.zones.order_by("order", "pk"),
         "attributes": attributes,
@@ -251,7 +256,12 @@ def _detail_response(product, links, link=None):
             for fitment in links
         ],
         "vehicle": vehicle,
-        "seo": {"title": name, "description": _seo_description(product.description, name), "canonical": path},
+        "seo": {
+            "title": name,
+            "description": _seo_description(product.description, name),
+            "canonical": path,
+            "noindex": link is None and bool(links),
+        },
     }
     return Response(serializer(data).data)
 

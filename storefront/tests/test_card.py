@@ -52,7 +52,7 @@ class ProductDetailTests(MediaMixin, TestCase):
             ],
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
             "attributes": [], "video_url": None, "vehicles": [], "vehicle": None,
-            "seo": {"title": film.name, "description": film.name, "canonical": path},
+            "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False},
         })
 
     def test_link_card_name_images_order(self):
@@ -90,12 +90,35 @@ class ProductDetailTests(MediaMixin, TestCase):
             {"name": "M5", "path": "/cars/aito/m5/"},
             {"name": "I 2023-", "path": "/cars/aito/m5/i/"},
         ])
-        self.assertEqual(data["seo"], {"title": fitment.site_name, "description": fitment.site_name, "canonical": path})
+        self.assertEqual(data["seo"], {
+            "title": fitment.site_name, "description": fitment.site_name, "canonical": path, "noindex": False,
+        })
         general = self.detail(f"/api/v1/products/{film.slug}/")
         self.assertEqual(general["images"], [
             {"url": image.image.url, "alt": film.name}
             for image in (main_photo, other_photo)
         ])
+
+    def test_product_with_links_general_card_noindex(self):
+        film = product("Плёнка")
+        link(film)
+        path = f"/cars/aito/m5/i/{film.slug}/"
+
+        general = self.detail(f"/api/v1/products/{film.slug}/")["seo"]
+        fitment = self.detail(f"/api/v1{path}")["seo"]
+
+        self.assertIs(general.get("noindex"), True)
+        self.assertEqual(general["canonical"], f"/product/{film.slug}/")
+        self.assertIs(fitment.get("noindex"), False)
+        self.assertEqual(fitment["canonical"], path)
+
+    def test_product_without_links_indexable(self):
+        film = product("Плёнка")
+
+        seo = self.detail(f"/api/v1/products/{film.slug}/")["seo"]
+
+        self.assertIs(seo.get("noindex"), False)
+        self.assertEqual(seo["canonical"], f"/product/{film.slug}/")
 
     def test_vehicles_list_all_links(self):
         film = product("Плёнка")

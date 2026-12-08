@@ -29,6 +29,7 @@ class StaticPageTests(TestCase):
                 "title": "Доставка",
                 "description": "Условия доставки",
                 "canonical": "/info/dostavka/",
+                "noindex": False,
             },
         })
 
@@ -131,7 +132,7 @@ class HomeAndSitemapTests(TestCase):
         self.assertEqual(response.json(), {
             "categories": ["/catalog/kits/", "/catalog/kits/lamps/"],
             "cars": ["/cars/aito/", "/cars/aito/m5/", "/cars/aito/m5/i/"],
-            "products": ["/product/front/", "/product/rear/", "/product/screen/"],
+            "products": ["/product/screen/"],
             "links": ["/cars/aito/m5/i/front/", "/cars/aito/m5/i/rear/"],
             "pages": ["/info/delivery/"],
         })
@@ -150,6 +151,23 @@ class HomeAndSitemapTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(len(response.json()["links"]), count)
                 self.assertLessEqual(len(queries), 10, queries.captured_queries)
+
+    def test_sitemap_products_only_without_links(self):
+        linked = product("Фары")
+        link(linked)
+        link(linked, model="M7")
+        standalone = product("Экран")
+        product("Архив", archive=True)
+        product("Скрытый", category=category("Скрытая категория", show=False))
+
+        response = APIClient().get("/api/v1/sitemap/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["products"], [f"/product/{standalone.slug}/"])
+        self.assertEqual(response.json()["links"], [
+            f"/cars/aito/m5/i/{linked.slug}/",
+            f"/cars/aito/m7/i/{linked.slug}/",
+        ])
 
 
 class SiteSettingsTests(TestCase):

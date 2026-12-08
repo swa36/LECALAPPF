@@ -10,7 +10,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from storefront.pagination import StorefrontPagination
-from storefront.search import normalize_query, search_items, search_vehicles
+from storefront.search import load_search_page, normalize_query, search_items, search_vehicles
 from storefront.serializers import CrumbSerializer, LinkCardSerializer, ProductCardSerializer
 from storefront.views_products import ProductListErrorSerializer
 from vehicles.models import Applicability
@@ -55,15 +55,15 @@ class VehicleSuggestionSerializer(CrumbSerializer):
 )
 @api_view(["GET"])
 def search(request):
-    query = request.query_params.get("q", "")
+    query = request.query_params.get("q", "")[:200]
     words = normalize_query(query)
     if not words:
         return Response({"count": 0, "page": 1, "pages": 1, "results": [], "query": query, "vehicles": []})
 
     paginator = StorefrontPagination()
-    items = paginator.paginate_queryset(search_items(words, query=query), request)
+    page = paginator.paginate_queryset(search_items(words, query=query), request)
     cards = []
-    for item in items:
+    for item in load_search_page(page):
         serializer = LinkCardSerializer if isinstance(item, Applicability) else ProductCardSerializer
         cards.append(serializer(item).data)
     vehicles = VehicleSuggestionSerializer(search_vehicles(words), many=True).data

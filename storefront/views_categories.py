@@ -39,11 +39,16 @@ def _category_nodes():
             "children": [],
         }
         for category in categories
-        if counts.get(category.pk)
+        if counts.get(category.pk) and category.slug_path
     }
+    parent_ids = {category.pk: category.parent_id for category in categories}
     for node in nodes.values():
-        if node["parent_id"] is not None:
-            nodes[node["parent_id"]]["children"].append(node)
+        parent_id = node["parent_id"]
+        while parent_id is not None and parent_id not in nodes:
+            parent_id = parent_ids[parent_id]
+        node["parent_id"] = parent_id
+        if parent_id is not None:
+            nodes[parent_id]["children"].append(node)
     return nodes
 
 

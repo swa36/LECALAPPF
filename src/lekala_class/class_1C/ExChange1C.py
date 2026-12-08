@@ -81,6 +81,18 @@ class ExChange1C:
     def get_orders_in_shipping(self):
         return self._make_request("GET", "orders-in-shipping")
 
+    def get_applicability_images(self, product_uuid, applicability_uuid):
+        """Фото связки «товар — поколение» (ТЗ 1С, раздел 7)."""
+        payload = self._make_request(
+            "GET", f"product-images/{product_uuid}",
+            params={"applicability": str(applicability_uuid)},
+        )
+        return payload.get("images", [])
+
+    def get_generation_images(self, generation_uuid):
+        """Фото поколения автомобиля (ТЗ 1С, раздел 7)."""
+        return self._make_request("GET", f"generation-images/{generation_uuid}").get("images", [])
+
     def get_img(self, id_item):
         try:
             product = Product.objects.get(uuid_1C=id_item)

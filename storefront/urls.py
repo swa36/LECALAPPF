@@ -7,7 +7,7 @@ from rest_framework.renderers import JSONRenderer
 from .views_cars import generation_detail, make_detail, make_list, model_detail
 from .views_categories import category_detail, category_tree
 from .views_pages import page_detail, page_menu
-from .views_products import product_list
+from .views_products import link_detail, product_detail, product_list
 
 
 class StorefrontSchemaView(SpectacularAPIView):
@@ -28,7 +28,9 @@ urlpatterns = [
     path("cars/<slug:make>/", make_detail, name="make-detail"),
     path("cars/<slug:make>/<slug:model>/", model_detail, name="model-detail"),
     path("cars/<slug:make>/<slug:model>/<slug:generation>/", generation_detail, name="generation-detail"),
+    path("cars/<slug:make>/<slug:model>/<slug:generation>/<slug:product_slug>/", link_detail, name="link-detail"),
     path("products/", product_list, name="product-list"),
+    path("products/<slug:slug>/", product_detail, name="product-detail"),
     path("pages/", page_menu, name="page-menu"),
     path("pages/<slug:slug>/", page_detail, name="page-detail"),
 ]

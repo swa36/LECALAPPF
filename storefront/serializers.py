@@ -176,3 +176,69 @@ class LinkCardSerializer(serializers.Serializer):
     @extend_schema_field(VehicleSummarySerializer)
     def get_vehicle(self, link):
         return {"title": vehicle_title(link.generation), "path": generation_path(link.generation)}
+
+
+class ProductImageSerializer(serializers.Serializer):
+    url = serializers.CharField()
+    alt = serializers.CharField()
+
+
+class ProductZoneSerializer(serializers.Serializer):
+    slug = serializers.SlugField()
+    name = serializers.CharField()
+
+
+class ProductAttributeSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    value = serializers.CharField()
+
+
+class ProductVehicleSerializer(serializers.Serializer):
+    make = CrumbSerializer()
+    model = CrumbSerializer()
+    generation = VehicleSummarySerializer()
+
+
+class ProductDetailSerializer(serializers.Serializer):
+    kind = serializers.SerializerMethodField()
+    slug = serializers.SlugField()
+    path = serializers.CharField()
+    name = serializers.CharField()
+    article = serializers.CharField()
+    price = CardPriceField()
+    description = serializers.CharField(allow_blank=True)
+    production_time = serializers.CharField(allow_blank=True)
+    images = ProductImageSerializer(many=True)
+    category = CrumbSerializer(allow_null=True)
+    breadcrumbs = CrumbSerializer(many=True)
+    zones = ProductZoneSerializer(many=True)
+    attributes = ProductAttributeSerializer(many=True)
+    video_url = serializers.URLField(allow_null=True)
+    vehicles = VehicleSummarySerializer(many=True)
+    vehicle = serializers.SerializerMethodField()
+    seo = SeoSerializer()
+
+    # Вложенный enum сохраняет прежние имена enum-компонентов списка.
+    @extend_schema_field({"type": "string", "allOf": [{"enum": ["product"]}]})
+    def get_kind(self, data):
+        return "product"
+
+    @extend_schema_field({"type": "object", "nullable": True, "allOf": [{"enum": [None]}]})
+    def get_vehicle(self, data):
+        return None
+
+
+class LinkDetailSerializer(ProductDetailSerializer):
+    vehicle = ProductVehicleSerializer()
+
+    @extend_schema_field({"type": "string", "allOf": [{"enum": ["link"]}]})
+    def get_kind(self, data):
+        return "link"
+
+
+class ProductDetailErrorSerializer(serializers.Serializer):
+    detail = serializers.CharField()
+
+
+class LinkDetailNotFoundSerializer(ProductDetailErrorSerializer):
+    product_path = serializers.CharField(required=False)

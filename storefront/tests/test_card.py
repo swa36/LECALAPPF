@@ -1,0 +1,260 @@
+from decimal import Decimal
+from uuid import uuid4
+
+from django.db import connection
+from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
+from drf_spectacular.generators import SchemaGenerator
+from rest_framework.test import APIClient
+
+from catalog.models import NameAdditionalAttributes, Zone
+from pages.models import SiteSettings
+from storefront.tests.factories import MediaMixin, category, link, product
+
+
+class ProductDetailTests(MediaMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def detail(self, path):
+        response = self.api.get(path)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def attribute(self, item, name, value, show=False):
+        attribute_name = NameAdditionalAttributes.objects.create(
+            uuid_1C=uuid4(), name_attribute=name, show_on_site=show,
+        )
+        return item.additional_attributes.create(attribute_name=attribute_name, value_attribute=value)
+
+    def test_product_without_links(self):
+        root = category("Готовые лекала")
+        leaf = category("Фары", parent=root)
+        film = product("Рабочее наименование", category=leaf, price=Decimal("1250.50"))
+        film.site_name_template = "Наименование для машины"
+        film.stock = 5
+        film.save(update_fields=["site_name_template", "stock"])
+        film.zones.add(
+            Zone.objects.create(uuid_1C=uuid4(), slug="rear", name="Фонари", order=2),
+            Zone.objects.create(uuid_1C=uuid4(), slug="front", name="Фары", order=1),
+        )
+        path = f"/product/{film.slug}/"
+
+        self.assertEqual(self.detail(f"/api/v1/products/{film.slug}/"), {
+            "kind": "product", "slug": film.slug, "path": path, "name": film.name,
+            "article": film.article_1C, "price": 1250.50, "description": "",
+            "production_time": "Изготавливаем под заказ", "images": [],
+            "category": {"name": leaf.name, "path": f"/catalog/{leaf.slug_path}/"},
+            "breadcrumbs": [
+                {"name": root.name, "path": f"/catalog/{root.slug_path}/"},
+                {"name": leaf.name, "path": f"/catalog/{leaf.slug_path}/"},
+            ],
+            "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
+            "attributes": [], "video_url": None, "vehicles": [], "vehicle": None,
+            "seo": {"title": film.name, "description": film.name, "canonical": path},
+        })
+
+    def test_link_card_name_images_order(self):
+        film = product("Рабочее наименование", price=0, images=2)
+        fitment = link(film, site_name="Плёнка для AITO M5", images=2, generation_images=1)
+        first = fitment.images.get(order=1)
+        second = fitment.images.get(order=2)
+        fitment.images.filter(pk=first.pk).update(order=3)
+        film.images.update(main=False)
+        other_photo = film.images.get(filename="1.png")
+        main_photo = film.images.get(filename="2.png")
+        film.images.filter(pk=main_photo.pk).update(main=True)
+        film.images.create(image="", filename="empty.png")
+        path = f"/cars/aito/m5/i/{film.slug}/"
+
+        data = self.detail(f"/api/v1{path}")
+
+        self.assertEqual(data["kind"], "link")
+        self.assertEqual(data["slug"], film.slug)
+        self.assertEqual(data["path"], path)
+        self.assertEqual(data["name"], fitment.site_name)
+        self.assertIsNone(data["price"])
+        self.assertIsNone(data["category"])
+        self.assertEqual(data["images"], [
+            {"url": image.image.url, "alt": fitment.site_name}
+            for image in (second, first, main_photo, other_photo)
+        ])
+        self.assertEqual(data["vehicle"], {
+            "make": {"name": "AITO", "path": "/cars/aito/"},
+            "model": {"name": "M5", "path": "/cars/aito/m5/"},
+            "generation": {"title": "I 2023-", "path": "/cars/aito/m5/i/"},
+        })
+        self.assertEqual(data["breadcrumbs"], [
+            {"name": "AITO", "path": "/cars/aito/"},
+            {"name": "M5", "path": "/cars/aito/m5/"},
+            {"name": "I 2023-", "path": "/cars/aito/m5/i/"},
+        ])
+        self.assertEqual(data["seo"], {"title": fitment.site_name, "description": fitment.site_name, "canonical": path})
+        general = self.detail(f"/api/v1/products/{film.slug}/")
+        self.assertEqual(general["images"], [
+            {"url": image.image.url, "alt": film.name}
+            for image in (main_photo, other_photo)
+        ])
+
+    def test_vehicles_list_all_links(self):
+        film = product("Плёнка")
+        link(film, make="Geely", model="Monjaro")
+        link(film, model="M7")
+        link(film)
+        link(film, generation="II", year_from=2025)
+        link(film, generation="Другая", year_from=2025)
+        link(product("Другой товар"), model="M9")
+
+        for path in (f"/products/{film.slug}/", f"/cars/aito/m5/i/{film.slug}/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.detail(f"/api/v1{path}")["vehicles"], [
+                    {"title": "AITO M5 II 2025-", "path": "/cars/aito/m5/ii/"},
+                    {"title": "AITO M5 Другая 2025-", "path": "/cars/aito/m5/drugaya/"},
+                    {"title": "AITO M5 I 2023-", "path": "/cars/aito/m5/i/"},
+                    {"title": "AITO M7 I 2023-", "path": "/cars/aito/m7/i/"},
+                    {"title": "Geely Monjaro I 2023-", "path": "/cars/geely/monjaro/i/"},
+                ])
+
+    def test_attributes_whitelist_and_trim(self):
+        film = product("Плёнка")
+        self.attribute(film, "Место установки", "Спереди\t\t", show=True)
+        self.attribute(film, "Комплектация", " \tЛевая и правая\t ", show=True)
+        self.attribute(film, "Вес брутто", "100 г")
+        self.attribute(film, "Цвет", " \t ", show=True)
+        film.additional_attributes.create(attribute_name=None, value_attribute="Без атрибута")
+
+        data = self.detail(f"/api/v1/products/{film.slug}/")
+
+        self.assertEqual(data["attributes"], [
+            {"name": "Место установки", "value": "Спереди"},
+            {"name": "Комплектация", "value": "Левая и правая"},
+        ])
+
+    def test_video_url_from_attribute_then_category(self):
+        section = category("Фары")
+        section.video_instruction_url = "https://example.com/category-video"
+        section.save(update_fields=["video_instruction_url"])
+        film = product("Плёнка", category=section)
+        self.attribute(film, "URL", " \t ")
+        video = self.attribute(film, "URL", " https://example.com/product-video\t")
+        self.attribute(film, "URL", "https://example.com/other-video")
+        url = f"/api/v1/products/{film.slug}/"
+
+        data = self.detail(url)
+        self.assertEqual(data["video_url"], "https://example.com/product-video")
+        self.assertEqual(data["attributes"], [])
+        film.additional_attributes.filter(attribute_name=video.attribute_name).update(value_attribute=" ")
+        self.assertEqual(self.detail(url)["video_url"], "https://example.com/other-video")
+        film.additional_attributes.all().delete()
+        self.assertEqual(self.detail(url)["video_url"], section.video_instruction_url)
+        section.video_instruction_url = ""
+        section.save(update_fields=["video_instruction_url"])
+        self.assertIsNone(self.detail(url)["video_url"])
+
+    def test_production_time_from_settings(self):
+        film = product("Плёнка")
+        link(film)
+        SiteSettings.objects.create(production_time="2–3 рабочих дня")
+
+        for path in (f"/products/{film.slug}/", f"/cars/aito/m5/i/{film.slug}/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.detail(f"/api/v1{path}")["production_time"], "2–3 рабочих дня")
+
+    def test_archived_product_gone(self):
+        film = product("Плёнка", archive=True)
+        link(film)
+
+        self.assert_gone(film)
+
+    def test_hidden_category_product_gone(self):
+        hidden = category("Удалено(архив)", show=False)
+        child = category("Фары", parent=hidden)
+        for section in (hidden, child):
+            with self.subTest(category=section.name):
+                film = product("Плёнка", category=section)
+                link(film)
+
+                self.assert_gone(film)
+
+    def assert_gone(self, film):
+        for path in (f"/products/{film.slug}/", f"/cars/aito/m5/i/{film.slug}/", f"/cars/unknown/m5/i/{film.slug}/"):
+            with self.subTest(path=path):
+                response = self.api.get(f"/api/v1{path}")
+                self.assertEqual(response.status_code, 410)
+                self.assertEqual(response.json(), {"detail": "Товар снят с продажи"})
+
+    def test_removed_link_404_points_to_product(self):
+        film = product("Плёнка")
+        link(film).delete()
+        link(film, make="Geely")
+        link(product("Другой товар"))
+
+        for car in ("aito/m5/i", "unknown/m5/i", "aito/unknown/i", "aito/m5/unknown"):
+            with self.subTest(car=car):
+                response = self.api.get(f"/api/v1/cars/{car}/{film.slug}/")
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.headers["Content-Type"], "application/json")
+                self.assertEqual(response.json(), {"detail": "Не найдено", "product_path": f"/product/{film.slug}/"})
+
+    def test_unknown_product_404(self):
+        link(product("Плёнка"))
+        for path in ("/products/unknown/", "/cars/aito/m5/i/unknown/"):
+            with self.subTest(path=path):
+                response = self.api.get(f"/api/v1{path}")
+                self.assertEqual(response.status_code, 404)
+                self.assertEqual(response.headers["Content-Type"], "application/json")
+                self.assertEqual(set(response.json()), {"detail"})
+
+    def test_seo_description_ends_at_word_boundary(self):
+        film = product("Плёнка", price=None)
+        url = f"/api/v1/products/{film.slug}/"
+        prefix = ("Текст " * 26).strip()
+        for description, expected in (
+            (prefix + " описание", prefix),
+            ("а" * 160 + " конец", "а" * 160),
+            ("а" * 161, "а" * 160),
+            (" \t ", film.name),
+        ):
+            with self.subTest(description=description):
+                film.description = description
+                film.save(update_fields=["description"])
+
+                data = self.detail(url)
+
+                self.assertEqual(data["description"], description)
+                self.assertIsNone(data["price"])
+                self.assertEqual(data["seo"]["description"], expected)
+
+    def test_card_query_count(self):
+        leaf = category("Каталог")
+        for index in range(13):
+            leaf = category(f"Раздел {index}", parent=leaf)
+        film = product("Плёнка", category=leaf, images=3)
+        for index in range(16):
+            self.attribute(film, f"Атрибут {index}", str(index), show=True)
+            link(film, model=f"M{index}", images=2)
+
+        for path in (f"/products/{film.slug}/", f"/cars/aito/m0/i/{film.slug}/"):
+            with self.subTest(path=path):
+                SiteSettings.objects.all().delete()
+                with CaptureQueriesContext(connection) as queries:
+                    data = self.detail(f"/api/v1{path}")
+                self.assertEqual(len(data["vehicles"]), 16)
+                self.assertEqual(len(data["attributes"]), 16)
+                self.assertLessEqual(len(queries), 12)
+
+    def test_detail_errors_in_schema(self):
+        schema = SchemaGenerator().get_schema(public=True)
+        for path in (
+            "/api/v1/products/{slug}/",
+            "/api/v1/cars/{make}/{model}/{generation}/{product_slug}/",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(path, schema["paths"])
+                responses = schema["paths"][path]["get"]["responses"]
+                self.assertEqual(set(responses), {"200", "404", "410"})
+                component = responses["404"]["content"]["application/json"]["schema"]["$ref"].rsplit("/", 1)[-1]
+                fields = schema["components"]["schemas"][component]["properties"]
+                self.assertIn("detail", fields)
+                self.assertEqual("product_path" in fields, "/cars/" in path)

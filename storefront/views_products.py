@@ -1,20 +1,29 @@
-from django.db.models import Count, F, Value
+from django.db.models import Count, F, Q, Value
 from django.db.models.functions import NullIf
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema, inline_serializer
-from rest_framework import serializers
+from rest_framework import serializers, status
 from rest_framework.decorators import api_view
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
+from rest_framework.response import Response
 
-from catalog.models import Category, Zone
+from catalog.models import Category, Product, Zone
+from pages.models import SiteSettings
 from storefront.pagination import StorefrontPagination
+from storefront.paths import category_path, generation_path, link_path, make_path, model_path, product_path
 from storefront.serializers import (
     LinkCardSerializer,
+    LinkDetailNotFoundSerializer,
+    LinkDetailSerializer,
     ProductCardSerializer,
+    ProductDetailErrorSerializer,
+    ProductDetailSerializer,
     card_queryset_links,
     card_queryset_products,
+    generation_title,
+    vehicle_title,
 )
-from storefront.visibility import visible_links, visible_products
+from storefront.visibility import is_visible, visible_links, visible_products
 from vehicles.models import CarModel, Generation, Make
 
 
@@ -141,3 +150,135 @@ def product_list(request):
     cards = card_serializer(items, many=True).data
     facets = ProductFacetsSerializer({"zones": zones}).data
     return paginator.get_paginated_response(cards, facets=facets)
+
+
+class ProductGone(APIException):
+    status_code = status.HTTP_410_GONE
+    default_detail = "Товар снят с продажи"
+
+
+def _detail_product(slug):
+    product = get_object_or_404(Product.objects.select_related("category", "prices"), slug=slug)
+    if not is_visible(product):
+        raise ProductGone()
+    return product
+
+
+def _product_links(product):
+    return product.applicability.select_related("generation__car_model__make").order_by(
+        "generation__car_model__make__name", "generation__car_model__name", "-generation__year_from", "pk",
+    )
+
+
+def _attributes_and_video(product):
+    rows = (
+        product.additional_attributes
+        .filter(Q(attribute_name__show_on_site=True) | Q(attribute_name__name_attribute="URL"))
+        .order_by("pk")
+        .values_list("attribute_name__name_attribute", "attribute_name__show_on_site", "value_attribute")
+    )
+    attributes = []
+    video_url = None
+    for name, show, value in rows:
+        value = value.strip()
+        if not value:
+            continue
+        if show:
+            attributes.append({"name": name, "value": value})
+        if name == "URL" and video_url is None:
+            video_url = value
+    if video_url is None and product.category is not None:
+        video_url = product.category.video_instruction_url or None
+    return attributes, video_url
+
+
+def _seo_description(description, name):
+    description = description.strip()
+    if not description:
+        return name
+    limit = 160
+    if len(description) <= limit:
+        return description
+    prefix = description[:limit]
+    if prefix[-1].isspace() or description[limit].isspace():
+        return prefix.rstrip()
+    return prefix.rsplit(maxsplit=1)[0]
+
+
+def _detail_response(product, links, link=None):
+    category = product.category
+    images = []
+    vehicle = None
+    if link is None:
+        name, path = product.name, product_path(product)
+        ancestors = category.get_ancestors(include_self=True) if category is not None else []
+        breadcrumbs = [{"name": ancestor.name, "path": category_path(ancestor)} for ancestor in ancestors]
+        serializer = ProductDetailSerializer
+    else:
+        name, path = link.site_name, link_path(link)
+        generation = link.generation
+        model = generation.car_model
+        make = model.make
+        generation_crumb = {"name": generation_title(generation), "path": generation_path(generation)}
+        vehicle = {
+            "make": {"name": make.name, "path": make_path(make)},
+            "model": {"name": model.name, "path": model_path(model)},
+            "generation": {"title": generation_crumb["name"], "path": generation_crumb["path"]},
+        }
+        breadcrumbs = [vehicle["make"], vehicle["model"], generation_crumb]
+        images = list(link.images.exclude(image="").order_by("order", "pk"))
+        serializer = LinkDetailSerializer
+
+    images.extend(product.images.exclude(image="").order_by("-main", "pk"))
+    attributes, video_url = _attributes_and_video(product)
+    prices = getattr(product, "prices", None)
+    data = {
+        "slug": product.slug,
+        "path": path,
+        "name": name,
+        "article": product.article_1C,
+        "price": prices.retail_price if prices is not None else None,
+        "description": product.description,
+        "production_time": SiteSettings.load().production_time,
+        "images": [{"url": image.image.url, "alt": name} for image in images],
+        "category": {"name": category.name, "path": category_path(category)} if category is not None else None,
+        "breadcrumbs": breadcrumbs,
+        "zones": product.zones.order_by("order", "pk"),
+        "attributes": attributes,
+        "video_url": video_url,
+        "vehicles": [
+            {"title": vehicle_title(fitment.generation), "path": generation_path(fitment.generation)}
+            for fitment in links
+        ],
+        "vehicle": vehicle,
+        "seo": {"title": name, "description": _seo_description(product.description, name), "canonical": path},
+    }
+    return Response(serializer(data).data)
+
+
+@extend_schema(
+    operation_id="products_detail_retrieve",
+    responses={200: ProductDetailSerializer, 404: ProductDetailErrorSerializer, 410: ProductDetailErrorSerializer},
+)
+@api_view(["GET"])
+def product_detail(request, slug):
+    product = _detail_product(slug)
+    return _detail_response(product, _product_links(product))
+
+
+@extend_schema(
+    operation_id="cars_product_retrieve",
+    responses={200: LinkDetailSerializer, 404: LinkDetailNotFoundSerializer, 410: ProductDetailErrorSerializer},
+)
+@api_view(["GET"])
+def link_detail(request, make, model, generation, product_slug):
+    product = _detail_product(product_slug)
+    links = list(_product_links(product))
+    for link in links:
+        gen = link.generation
+        if (gen.car_model.make.slug, gen.car_model.slug, gen.slug) == (make, model, generation):
+            return _detail_response(product, links, link)
+    return Response(
+        {"detail": "Не найдено", "product_path": product_path(product)},
+        status=status.HTTP_404_NOT_FOUND,
+    )

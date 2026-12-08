@@ -4,6 +4,8 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.renderers import JSONRenderer
 
+from .views_pages import page_detail, page_menu
+
 
 class StorefrontSchemaView(SpectacularAPIView):
     renderer_classes = [JSONRenderer]
@@ -17,4 +19,6 @@ class StorefrontSchemaView(SpectacularAPIView):
 app_name = "storefront"
 urlpatterns = [
     path("schema/", StorefrontSchemaView.as_view(), name="schema"),
+    path("pages/", page_menu, name="page-menu"),
+    path("pages/<slug:slug>/", page_detail, name="page-detail"),
 ]

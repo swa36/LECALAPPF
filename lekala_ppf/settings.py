@@ -68,6 +68,7 @@ INSTALLED_APPS = [
     'vehicles.apps.VehiclesConfig',
     'onec_stub.apps.OnecStubConfig',
     'storefront.apps.StorefrontConfig',
+    'pages.apps.PagesConfig',
 ]
 
 REST_FRAMEWORK = {

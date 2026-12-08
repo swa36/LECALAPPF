@@ -55,6 +55,8 @@ INSTALLED_APPS = [
     'mptt',
     'django_mptt_admin',
     'dbbackup',
+    'rest_framework',
+    'drf_spectacular',
     
     'catalog.apps.CatalogConfig',
     'ozon.apps.OzonConfig',
@@ -65,7 +67,29 @@ INSTALLED_APPS = [
     'yamarket.apps.YamarketConfig',
     'vehicles.apps.VehiclesConfig',
     'onec_stub.apps.OnecStubConfig',
+    'storefront.apps.StorefrontConfig',
 ]
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'COERCE_DECIMAL_TO_STRING': False,
+    'UNAUTHENTICATED_USER': None,
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'LEKALA PPF — API витрины',
+    'VERSION': '1',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'SCHEMA_PATH_PREFIX': '/api/v1/',
+    'SERVE_AUTHENTICATION': ['rest_framework.authentication.SessionAuthentication'],
+    'SERVE_PERMISSIONS': [
+        'rest_framework.permissions.AllowAny' if DEBUG
+        else 'rest_framework.permissions.IsAdminUser'
+    ],
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',

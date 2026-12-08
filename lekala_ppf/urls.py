@@ -21,6 +21,7 @@ from django.conf import settings
 
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/v1/', include('storefront.urls', namespace='storefront')),
     # С Ozon сейчас не работаем: push-уведомления создавали бы заказы,
     # которые потом уходят в 1С. Вернуть — раскомментировать.
     # path('ozon/', include('ozon.urls', namespace='ozon')),

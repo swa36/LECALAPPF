@@ -1,8 +1,11 @@
+from django.db.models import Prefetch
 from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from vehicles.models import Generation
+from catalog.models import Images, Prices
+from storefront.paths import generation_path, link_path, product_path
+from vehicles.models import ApplicabilityImage, Generation
 
 
 class CrumbSerializer(serializers.Serializer):
@@ -92,3 +95,84 @@ class GenerationDetailSerializer(serializers.Serializer):
 
 class CarNotFoundSerializer(serializers.Serializer):
     detail = serializers.CharField()
+
+
+def _product_main_images(lookup):
+    images = Images.objects.filter(main=True).exclude(image="").order_by("pk")
+    return Prefetch(lookup, queryset=images, to_attr="site_main_images")
+
+
+def card_queryset_products(qs):
+    return qs.select_related("prices").prefetch_related(_product_main_images("images"))
+
+
+def card_queryset_links(qs):
+    images = ApplicabilityImage.objects.filter(is_main=True).exclude(image="").order_by("order", "pk")
+    return qs.select_related("product__prices", "generation__car_model__make").prefetch_related(
+        Prefetch("images", queryset=images, to_attr="site_main_images"),
+        _product_main_images("product__images"),
+    )
+
+
+def _main_image(images) -> str | None:
+    return images[0].image.url if images else None
+
+
+class CardPriceField(serializers.DecimalField):
+    def __init__(self, **kwargs):
+        retail_price = Prices._meta.get_field("retail_price")
+        super().__init__(
+            max_digits=retail_price.max_digits,
+            decimal_places=retail_price.decimal_places,
+            allow_null=True,
+            **kwargs,
+        )
+
+    def to_representation(self, value):
+        return super().to_representation(value) if value else None
+
+
+class VehicleSummarySerializer(serializers.Serializer):
+    title = serializers.CharField()
+    path = serializers.CharField()
+
+
+class ProductCardSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["product"], default="product", read_only=True)
+    path = serializers.SerializerMethodField()
+    name = serializers.CharField()
+    article = serializers.CharField(source="article_1C")
+    price = CardPriceField(source="prices.retail_price")
+    image = serializers.SerializerMethodField()
+    vehicle = serializers.SerializerMethodField()
+
+    def get_path(self, product) -> str:
+        return product_path(product)
+
+    def get_image(self, product) -> str | None:
+        return _main_image(product.site_main_images)
+
+    # Вложенный enum сохраняет null при постобработке схемы drf-spectacular.
+    @extend_schema_field({"type": "object", "nullable": True, "allOf": [{"enum": [None]}]})
+    def get_vehicle(self, product):
+        return None
+
+
+class LinkCardSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["link"], default="link", read_only=True)
+    path = serializers.SerializerMethodField()
+    name = serializers.CharField(source="site_name")
+    article = serializers.CharField(source="product.article_1C")
+    price = CardPriceField(source="product.prices.retail_price")
+    image = serializers.SerializerMethodField()
+    vehicle = serializers.SerializerMethodField()
+
+    def get_path(self, link) -> str:
+        return link_path(link)
+
+    def get_image(self, link) -> str | None:
+        return _main_image(link.site_main_images) or _main_image(link.product.site_main_images)
+
+    @extend_schema_field(VehicleSummarySerializer)
+    def get_vehicle(self, link):
+        return {"title": vehicle_title(link.generation), "path": generation_path(link.generation)}

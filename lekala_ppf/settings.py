@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     'aliexpress.apps.AliexpressConfig',
     'yamarket.apps.YamarketConfig',
     'vehicles.apps.VehiclesConfig',
+    'onec_stub.apps.OnecStubConfig',
 ]
 
 MIDDLEWARE = [

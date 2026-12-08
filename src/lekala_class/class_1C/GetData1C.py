@@ -230,6 +230,10 @@ class GetData1C(ExChange1C):
                             defaults={"value_attribute": attribute["value"]},
                         )
 
+                    from vehicles.sync import apply_vehicle_data
+
+                    apply_vehicle_data(product, item, async_images=async_images)
+
                     if async_images:
                         from catalog.tasks import update_product_images
 

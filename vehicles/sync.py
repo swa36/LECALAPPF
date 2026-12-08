@@ -147,3 +147,52 @@ def sync_applicability(product, items: list[dict]) -> SyncResult:
         result.deleted = stale.count()
         stale.delete()
     return result
+
+
+def _needs_images(owner, descriptors: list[dict]) -> bool:
+    """Нужно ли трогать фото: изменился набор, версия, порядок или главное."""
+    stored = {str(img.file_uuid): (img.version, img.order, img.is_main) for img in owner.images.all()}
+    wanted = {str(d.get("id") or d.get("file_uuid")): (str(d.get("version") or ""), int(d.get("order") or 1),
+                                                         bool(d.get("is_main"))) for d in descriptors}
+    return stored != wanted
+
+
+def apply_vehicle_data(product, item: dict, async_images: bool):
+    """Новые поля товара из 1С: шаблон наименования, зоны, применяемость и её фото.
+
+    Отсутствующий ключ (1С ещё не отдаёт поле) ничего не меняет. Ошибка не
+    прерывает импорт товара. Возвращает SyncResult или None, если применяемости нет.
+    """
+    from catalog.zones import set_product_zones
+    from vehicles import tasks as image_tasks
+
+    def run(task, *args):
+        task.delay(*args) if async_images else task(*args)
+
+    try:
+        if "site_name_template" in item:
+            template = item["site_name_template"] or ""
+            if product.site_name_template != template:
+                product.site_name_template = template
+                product.save(update_fields=["site_name_template"])
+        if "zones" in item:
+            set_product_zones(product, item["zones"] or [])
+        if "applicability" not in item:
+            return None
+
+        entries = item["applicability"] or []
+        result = sync_applicability(product, entries)
+        links = {str(link.uuid_1C): link for link in product.applicability.prefetch_related("images")}
+        generations = {str(g.uuid_1C): g for g in result.generations}
+        for entry in entries:
+            link = links.get(str(entry.get("id")))
+            if link is not None and _needs_images(link, entry.get("images") or []):
+                run(image_tasks.update_applicability_images, str(link.uuid_1C), entry.get("images") or [])
+            generation = generations.get(str(entry.get("generation_id")))
+            if generation is not None and _needs_images(generation, entry.get("generation_images") or []):
+                run(image_tasks.update_generation_images, str(generation.uuid_1C), entry.get("generation_images") or [])
+                generations.pop(str(generation.uuid_1C))
+        return result
+    except Exception as exc:
+        print(f"{product.article_1C}: данные об автомобилях не обновлены: {exc}")
+        return None

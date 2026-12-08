@@ -175,6 +175,8 @@ CELERY_TASK_ROUTES = {
     "catalog.tasks.process_catalog_chunk": {"queue": "catalog"},
     "catalog.tasks.after_catalog_update": {"queue": "catalog"},
     "catalog.tasks.update_product_images": {"queue": "images"},
+    "vehicles.tasks.update_applicability_images": {"queue": "images"},
+    "vehicles.tasks.update_generation_images": {"queue": "images"},
 }
 
 

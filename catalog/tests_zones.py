@@ -48,3 +48,15 @@ class ZonesTest(TestCase):
         GetData1C().set_zones()
         self.assertTrue(request.call_args.kwargs["url"].endswith("zones"))
         self.assertTrue(Zone.objects.filter(uuid_1C=HEADLIGHTS).exists())
+
+
+class ZonesRobustnessTest(TestCase):
+    def test_sync_zones_skips_incomplete_records(self):
+        self.assertEqual(sync_zones([{"id": HEADLIGHTS}, {"name": "Без id"}, {"id": "кривой", "name": "X"},
+                                     {"id": PANEL, "name": "Приборная панель", "order": 2}]), 1)
+        self.assertEqual(list(Zone.objects.values_list("name", flat=True)), ["Приборная панель"])
+
+    def test_set_zones_failure_does_not_stop_import(self):
+        with patch("catalog.zones.sync_zones", side_effect=RuntimeError("boom")), \
+                patch("src.lekala_class.class_1C.ExChange1C.ExChange1C.get_zones", return_value={"value": []}):
+            GetData1C().set_zones()  # не бросает

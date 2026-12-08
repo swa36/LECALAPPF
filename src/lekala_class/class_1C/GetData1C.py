@@ -74,9 +74,13 @@ class GetData1C(ExChange1C):
             print(f"Категории обновлены: {processed}")
 
     def set_zones(self):
-        from catalog.zones import sync_zones
+        """Справочник зон необязателен: его сбой не должен останавливать импорт каталога."""
+        from catalog import zones
 
-        sync_zones(self.get_zones().get("value", []))
+        try:
+            zones.sync_zones(self.get_zones().get("value", []))
+        except Exception as exc:
+            print(f"Зоны оклейки не обновлены: {exc}")
 
     def set_type_price(self):
         suffix_type_price = {

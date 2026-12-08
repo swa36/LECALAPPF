@@ -91,23 +91,67 @@ def link_has_photos(link_id: str) -> bool:
     return uuid.UUID(link_id).int % 2 == 0
 
 
-def stub_applicability(product) -> tuple[str, list[dict]]:
+def _generation_key(make: str, model: str, generation: str, year_from: int) -> str:
+    return f"{make}|{model}|{generation}|{year_from}".lower()
+
+
+_CANON = {"signature": None, "value": None}
+
+
+def canonical_cars() -> dict:
+    """Единые поля марок, моделей и поколений по всем товарам.
+
+    Одно поколение встречается в разных наименованиях по-разному («Kia Rio» и
+    «KIA RIO», «(2017-2020)» и «(2017-)»). Без сведения заглушка отдавала бы
+    разные поля в разных товарах, и каждый импорт переписывал бы поколение.
+    Написание марки и модели — из первого по id товара, годы — самые широкие.
+    """
+    from catalog.models import Product
+
+    products = list(Product.objects.order_by("id").select_related("category__parent")
+                    .only("id", "name", "category__level", "category__name", "category__parent__name"))
+    signature = hash(tuple((p.id, p.name, p.category_id) for p in products))
+    if _CANON["signature"] == signature:
+        return _CANON["value"]
+    makes, models, generations = {}, {}, {}
+    for product in products:
+        car = parse_car(product.name, make_hint(product))
+        if car is None:
+            continue
+        makes.setdefault(car.make.lower(), car.make)
+        models.setdefault((car.make.lower(), car.model.lower()), car.model)
+        key = _generation_key(car.make, car.model, car.generation, car.year_from)
+        known = generations.setdefault(key, {"generation": car.generation, "year_to": car.year_to,
+                                             "in_production": car.in_production})
+        known["year_to"] = max(known["year_to"], car.year_to)
+        known["in_production"] = known["in_production"] or car.in_production
+    _CANON.update(signature=signature, value={"makes": makes, "models": models, "generations": generations})
+    return _CANON["value"]
+
+
+def stub_applicability(product, canon: dict | None = None) -> tuple[str, list[dict]]:
     """(site_name_template, applicability) товара в формате ТЗ 1С 8.5."""
     car = parse_car(product.name, make_hint(product))
     if car is None:
         return "", []
-    generation_id = str(uuid.uuid5(NS, f"{car.make}|{car.model}|{car.generation}|{car.year_from}".lower()))
+    canon = canon or canonical_cars()
+    key = _generation_key(car.make, car.model, car.generation, car.year_from)
+    make = canon["makes"].get(car.make.lower(), car.make)
+    model = canon["models"].get((car.make.lower(), car.model.lower()), car.model)
+    known = canon["generations"].get(key, {"generation": car.generation, "year_to": car.year_to,
+                                           "in_production": car.in_production})
+    generation, year_to, in_production = known["generation"], known["year_to"], known["in_production"]
+    generation_id = str(uuid.uuid5(NS, key))
     link_id = str(uuid.uuid5(NS, f"{product.uuid_1C}|{generation_id}"))
     photos = photo_descriptors(link_id, LINK_PHOTOS) if link_has_photos(link_id) else []
     entry = {
         "id": link_id, "generation_id": generation_id,
         "avito_make_id": None, "avito_model_id": None, "avito_generation_id": None,
-        "make": car.make, "model": car.model, "generation": car.generation,
-        "year_from": car.year_from, "year_to": car.year_to, "in_production": car.in_production,
-        "years": format_years(car.year_from, car.year_to, car.in_production),
-        "site_name": render_site_name(car.template, make=car.make, model=car.model, generation=car.generation,
-                                      year_from=car.year_from, year_to=car.year_to,
-                                      in_production=car.in_production),
+        "make": make, "model": model, "generation": generation,
+        "year_from": car.year_from, "year_to": year_to, "in_production": in_production,
+        "years": format_years(car.year_from, year_to, in_production),
+        "site_name": render_site_name(car.template, make=make, model=model, generation=generation,
+                                      year_from=car.year_from, year_to=year_to, in_production=in_production),
         "has_images": bool(photos), "images": photos,
         "generation_images": photo_descriptors(generation_id, 1),
     }

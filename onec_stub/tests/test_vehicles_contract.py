@@ -74,3 +74,19 @@ class VehiclesContractTest(StubCatalogMixin, TestCase):
         zones = self.get("zones").json()["value"]
         self.assertEqual(zones, [{"id": str(self.zone.uuid_1C), "name": "Для фар/фонарей автомобиля", "order": 1}])
         self.assertEqual(self.items()["B5"]["zones"], zones)
+
+
+class StubDriftTest(StubCatalogMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.auth = "Basic " + base64.b64encode(f"{settings.LOGIN_1C}:{settings.PASSWORD_1C}".encode()).decode()
+        kia = Category.objects.create(uuid_1C=uuid.uuid4(), name="KIA", parent=self.zone)
+        self.add_product("Плёнка для оклейки фар Kia Rio (IV) (2017-2020)", "R1", category=kia)
+        self.add_product("Плёнка для стоек KIA RIO (IV) (2017-)", "R2", category=kia)
+
+    def test_same_generation_has_same_fields_everywhere(self):
+        items = {i["code"]: i for i in self.client.get(PREFIX + "products", HTTP_AUTHORIZATION=self.auth).json()["items"]}
+        keys = ("generation_id", "make", "model", "generation", "year_from", "year_to", "in_production", "years")
+        first, second = ({k: items[c]["applicability"][0][k] for k in keys} for c in ("R1", "R2"))
+        self.assertEqual(first, second)
+        self.assertEqual((first["make"], first["model"], first["in_production"]), ("Kia", "Rio", True))

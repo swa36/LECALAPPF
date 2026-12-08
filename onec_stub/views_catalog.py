@@ -10,12 +10,12 @@ from django.views.decorators.http import require_GET, require_POST
 from catalog.models import Category, NameAdditionalAttributes, Product, TypePrices, ValueAdditionalAttributes
 from onec_stub import NS
 from onec_stub.auth import json_response, stub_endpoint
-from onec_stub.cars import product_zones, stub_applicability, stub_zones
+from onec_stub.cars import canonical_cars, product_zones, stub_applicability, stub_zones
 from onec_stub.models import StubOrder
 
 ROOT = "00000000-0000-0000-0000-000000000000"
 
-def _product_item(product: Product, type_prices, zones: list[dict]) -> dict:
+def _product_item(product: Product, type_prices, zones: list[dict], canon: dict) -> dict:
     prices = getattr(product, "prices", None)
     item = {
         "ref_key": str(product.uuid_1C),
@@ -42,7 +42,7 @@ def _product_item(product: Product, type_prices, zones: list[dict]) -> dict:
         "deletion_mark": product.is_archive,
     }
     # Новые поля по ТЗ «справочник автомобилей» (раздел 8.5) и зоны оклейки.
-    item["site_name_template"], item["applicability"] = stub_applicability(product)
+    item["site_name_template"], item["applicability"] = stub_applicability(product, canon)
     item["zones"] = product_zones(product, zones)
     return item
 
@@ -58,11 +58,12 @@ def products(request):
     total = queryset.count()
     type_prices = list(TypePrices.objects.all())
     zones = stub_zones()
+    canon = canonical_cars()
     chunk = queryset[(page - 1) * page_size: page * page_size]
     return json_response({
         "total": total, "page": page, "page_size": page_size,
         "pages": max(math.ceil(total / page_size), 1),
-        "items": [_product_item(p, type_prices, zones) for p in chunk],
+        "items": [_product_item(p, type_prices, zones, canon) for p in chunk],
     })
 
 

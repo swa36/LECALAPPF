@@ -2,13 +2,16 @@
 import uuid
 from dataclasses import dataclass, field
 
-from django.db import transaction
+from django.db import connection, transaction
 
 from vehicles.models import Applicability, CarModel, Generation, Make
 from vehicles.naming import format_years, render_site_name
 from vehicles.slugs import unique_slug
 
 REQUIRED_KEYS = ("id", "generation_id", "make", "model", "year_from", "year_to")
+# Один замок на все синхронизации машин: чанки импорта идут параллельно и создают
+# одни и те же марки, модели и поколения.
+VEHICLES_LOCK_KEY = 7342019
 
 
 @dataclass
@@ -107,15 +110,27 @@ def _is_valid(entry) -> bool:
     return True
 
 
+def _existing_link(product, link_id):
+    try:
+        return product.applicability.filter(uuid_1C=uuid.UUID(str(link_id))).first() if link_id else None
+    except ValueError:
+        return None
+
+
 def sync_applicability(product, items: list[dict]) -> SyncResult:
     """Приводит связки товара к списку `applicability` из 1С."""
     result = SyncResult()
     seen = set()
     with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [VEHICLES_LOCK_KEY])
         for entry in items:
             if not _is_valid(entry):
                 result.skipped += 1
                 print(f"{product.article_1C}: пропущена связка без обязательных полей: {entry}")
+                existing = _existing_link(product, entry.get("id"))
+                if existing is not None:
+                    seen.add(existing.pk)  # битая запись не удаляет исправную связку
                 continue
             make, make_changed = _get_make(entry)
             car_model, model_changed = _get_car_model(entry, make)
@@ -194,5 +209,7 @@ def apply_vehicle_data(product, item: dict, async_images: bool):
                 generations.pop(str(generation.uuid_1C))
         return result
     except Exception as exc:
-        print(f"{product.article_1C}: данные об автомобилях не обновлены: {exc}")
+        # Сбросом версии товар попадёт в следующий импорт, иначе связки потерялись бы до правки в 1С.
+        type(product).objects.filter(pk=product.pk).update(data_version="")
+        print(f"{product.article_1C}: данные об автомобилях не обновлены, повтор в следующем импорте: {exc}")
         return None

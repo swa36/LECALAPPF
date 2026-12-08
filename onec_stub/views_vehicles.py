@@ -5,7 +5,7 @@ from django.views.decorators.http import require_GET
 
 from catalog.models import Product
 from onec_stub.auth import json_response, stub_endpoint
-from onec_stub.cars import photo_descriptors, stub_applicability, stub_zones
+from onec_stub.cars import canonical_cars, photo_descriptors, stub_applicability, stub_zones
 from onec_stub.pictures import generation_picture, link_picture
 from vehicles.models import Generation
 
@@ -35,8 +35,9 @@ def _generation_title(generation_id: str) -> str | None:
     generation = Generation.objects.select_related("car_model__make").filter(uuid_1C=generation_id).first()
     if generation:
         return f"{generation.car_model.make.name} {generation.car_model.name} {generation.name}".strip()
+    canon = canonical_cars()
     for product in Product.objects.select_related("category__parent"):
-        _, entries = stub_applicability(product)
+        _, entries = stub_applicability(product, canon)
         if entries and entries[0]["generation_id"] == generation_id:
             e = entries[0]
             return f"{e['make']} {e['model']} {e['generation']}".strip()

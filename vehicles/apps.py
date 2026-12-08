@@ -5,3 +5,6 @@ class VehiclesConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'vehicles'
     verbose_name = 'Автомобили'
+
+    def ready(self):
+        from vehicles import signals  # noqa: F401

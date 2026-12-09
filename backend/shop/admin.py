@@ -1,8 +1,9 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
-from shop.models import Customer
+from shop.models import Customer, SiteOrder, SiteOrderItem
+from shop.tasks import send_site_order_to_1c
 
 
 class CustomerInline(admin.StackedInline):
@@ -17,3 +18,52 @@ class ShopUserAdmin(UserAdmin):
 
 admin.site.unregister(User)
 admin.site.register(User, ShopUserAdmin)
+
+
+class SiteOrderItemInline(admin.TabularInline):
+    model = SiteOrderItem
+    fields = readonly_fields = ("name", "article", "product", "applicability", "price", "quantity", "line_total")
+    extra = 0
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SiteOrder)
+class SiteOrderAdmin(admin.ModelAdmin):
+    list_display = ("number", "created_at", "buyer", "total", "payment_method", "status", "exchange_1c")
+    list_filter = ("payment_method", "status", "delivery_method", "exchange_1c", "created_at")
+    search_fields = ("number", "last_name", "email", "phone", "inn", "organization")
+    fields = readonly_fields = (
+        "number", "created_at", "status", "payment_method", "paid_at", "exchange_1c",
+        "user", "last_name", "first_name", "email", "phone", "inn", "organization",
+        "goods_total", "delivery_price", "total", "delivery_method", "city", "city_guid", "address",
+        "point_code", "point_address", "tariff_id", "tariff_name", "provider", "comment",
+        "personal_data_consent_at", "receipt_consent_at",
+    )
+    inlines = (SiteOrderItemInline,)
+    actions = ("send_to_1c",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Покупатель")
+    def buyer(self, order):
+        return order.organization or f"{order.last_name} {order.first_name}"
+
+    @admin.action(description="Отправить в 1С сейчас", permissions=["change"])
+    def send_to_1c(self, request, queryset):
+        order_ids = list(queryset.values_list("pk", flat=True))
+        sent = sum(send_site_order_to_1c(order_id) for order_id in order_ids)
+        if sent:
+            self.message_user(request, f"Передано в 1С: {sent}.", level=messages.SUCCESS)
+        if sent < len(order_ids):
+            self.message_user(
+                request,
+                f"Пропущено или не удалось передать в 1С: {len(order_ids) - sent}.",
+                level=messages.WARNING,
+            )

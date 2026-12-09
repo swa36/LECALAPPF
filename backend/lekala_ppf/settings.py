@@ -63,6 +63,7 @@ EMAIL_USE_TLS = env.bool('EMAIL_USE_TLS', default=False)
 EMAIL_USE_SSL = env.bool('EMAIL_USE_SSL', default=False)
 EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=10)
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default='webmaster@localhost')
+SHOP_MANAGER_EMAILS = env.list('SHOP_MANAGER_EMAILS', default=[])
 
 APISHIP_BASE_URL = env('APISHIP_BASE_URL', default='https://api.dev.apiship.ru/v1')
 APISHIP_API_TOKEN = env('APISHIP_API_TOKEN', default='').strip()

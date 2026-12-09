@@ -12,8 +12,28 @@ from requests.auth import HTTPBasicAuth
 ORDER_TIMEOUT_SECONDS = 60
 
 
+def _site_order_comment(order):
+    payment = order.get_payment_method_display()
+    if order.payment_method == "card" and order.status == "paid":
+        payment += ", оплачен"
+
+    destination = ", ".join(part for part in (order.city, order.point_address or order.address) if part)
+    if order.point_code:
+        destination += f" (ПВЗ {order.point_code})"
+    delivery = ", ".join(part for part in (
+        order.get_delivery_method_display(), order.tariff_name, destination, f"{order.delivery_price:.2f} ₽",
+    ) if part)
+    lines = [f"Телефон: {order.phone}", f"E-mail: {order.email}"]
+    if order.inn:
+        lines.append(f"ИНН: {order.inn}")
+    lines.extend((f"Оплата: {payment}", f"Доставка: {delivery}"))
+    if order.comment:
+        lines.append(f"Комментарий покупателя: {order.comment}")
+    return "\n".join(lines)
+
+
 class OrderMarketplaceTo1C:
-    """Унифицированный класс для передачи заказов маркетплейсов в 1С."""
+    """Передача заказов маркетплейсов и сайта в 1С."""
 
     BASE_URL = settings.BASE_URL_1C_HS.rstrip("/") + "/"
 
@@ -48,6 +68,14 @@ class OrderMarketplaceTo1C:
             "name_template": lambda o: f"{getattr(o, 'name_shop', 'YandexMarket')} {o.number_ym}",
             "number_1C": lambda o: f"YA00-{o.number_ym}",
         },
+        "siteorder": {
+            "name": "Сайт",
+            "number_field": "number",
+            "name_template": lambda o: "Сайт: " + (o.organization or f"{o.last_name} {o.first_name}"),
+            "number_1C": lambda o: o.number,
+            "comment": _site_order_comment,
+            "total_field": "goods_total",
+        },
     }
 
     def __init__(self, order):
@@ -72,6 +100,9 @@ class OrderMarketplaceTo1C:
         return [self.order]
 
     def _generate_order_comment(self, order_items: List) -> str:
+        comment_factory = self.platform_info.get("comment")
+        if comment_factory:
+            return comment_factory(self.order)
         if self.platform_info["name"] == "Avito":
             adv_names = [
                 item.name_advertisement_item
@@ -89,10 +120,13 @@ class OrderMarketplaceTo1C:
             return float(value)
         return value
 
+    def _order_total(self):
+        return getattr(self.order, self.platform_info.get("total_field", "price"))
+
     def _prepare_product_data(self, item) -> Dict:
         product = item.product
         quantity = getattr(item, "quantity", 1)
-        price = getattr(item, "price", self.order.price)
+        price = getattr(item, "price", self._order_total())
         if self.platform_info["name"] == "Avito" and quantity:
             price = price / quantity
         if product is None:
@@ -117,7 +151,7 @@ class OrderMarketplaceTo1C:
         data = {
             "Покупатель": self.platform_info["name_template"](self.order),
             "Комментарий": self._generate_order_comment(order_items),
-            "СуммаДокумента": self._number_value(self.order.price),
+            "СуммаДокумента": self._number_value(self._order_total()),
             "Товары": [self._prepare_product_data(item) for item in order_items],
         }
         number_factory = self.platform_info.get("number_1C")

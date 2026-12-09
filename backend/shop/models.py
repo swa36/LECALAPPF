@@ -71,3 +71,88 @@ class CartItem(models.Model):
                 name="shop_cart_item_unique_without_link",
             ),
         ]
+
+
+class SiteOrder(models.Model):
+    class DeliveryMethod(models.TextChoices):
+        PICKUP = "pickup", "Самовывоз"
+        COURIER = "courier", "Курьер"
+        POINT = "point", "Пункт выдачи"
+
+    class PaymentMethod(models.TextChoices):
+        CARD = "card", "Карта онлайн"
+        INVOICE = "invoice", "Счёт"
+
+    class Status(models.TextChoices):
+        NEW = "new", "Новый"
+        PAID = "paid", "Оплачен"
+        CANCELED = "canceled", "Отменён"
+
+    # Номер зависит от первичного ключа и ставится в транзакции создания.
+    number = models.CharField("Номер", max_length=23, unique=True, null=True, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, related_name="site_orders",
+        null=True, blank=True, verbose_name="Покупатель",
+    )
+    guest_cart_token = models.UUIDField("Токен гостевой корзины", null=True, editable=False)
+    email = models.EmailField("Электронная почта")
+    first_name = models.CharField("Имя", max_length=150)
+    last_name = models.CharField("Фамилия", max_length=150)
+    phone = models.CharField("Телефон", max_length=16)
+    inn = models.CharField("ИНН", max_length=12, null=True, blank=True)
+    organization = models.CharField("Организация", max_length=255, null=True, blank=True)
+    delivery_method = models.CharField("Способ получения", max_length=7, choices=DeliveryMethod.choices)
+    city = models.CharField("Город", max_length=255, blank=True)
+    city_guid = models.CharField("ФИАС города", max_length=64, blank=True)
+    address = models.TextField("Адрес", blank=True)
+    point_code = models.CharField("Код пункта выдачи", max_length=255, blank=True)
+    point_address = models.TextField("Адрес пункта выдачи", blank=True)
+    tariff_id = models.PositiveBigIntegerField("Идентификатор тарифа", null=True, blank=True)
+    tariff_name = models.TextField("Тариф", blank=True)
+    provider = models.TextField("Перевозчик", blank=True)
+    delivery_price = models.DecimalField("Стоимость доставки", max_digits=24, decimal_places=2, default=0)
+    goods_total = models.DecimalField("Сумма товаров", max_digits=24, decimal_places=2)
+    total = models.DecimalField("Итого", max_digits=24, decimal_places=2)
+    payment_method = models.CharField("Способ оплаты", max_length=7, choices=PaymentMethod.choices)
+    status = models.CharField("Статус", max_length=8, choices=Status.choices, default=Status.NEW)
+    paid_at = models.DateTimeField("Дата оплаты", null=True, blank=True)
+    payment_token = models.UUIDField("Токен оплаты", default=uuid4, unique=True, editable=False)
+    receipt_consent_at = models.DateTimeField("Дата согласия на чек", null=True, blank=True)
+    personal_data_consent_at = models.DateTimeField("Дата согласия на обработку персональных данных")
+    comment = models.TextField("Комментарий покупателя", blank=True)
+    exchange_1c = models.BooleanField("Передан в 1С", default=False)
+    idempotency_key = models.UUIDField("Ключ идемпотентности", unique=True, editable=False)
+    created_at = models.DateTimeField("Дата создания", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Заказ сайта"
+        verbose_name_plural = "Заказы сайта"
+        ordering = ("-created_at", "-pk")
+
+    @property
+    def ready_for_1c(self):
+        return self.payment_method == self.PaymentMethod.INVOICE or self.status == self.Status.PAID
+
+    def __str__(self):
+        return self.number or "Заказ сайта"
+
+
+class SiteOrderItem(models.Model):
+    order = models.ForeignKey(SiteOrder, on_delete=models.CASCADE, related_name="items", verbose_name="Заказ")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, verbose_name="Товар")
+    applicability = models.ForeignKey(
+        "vehicles.Applicability", on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Применяемость",
+    )
+    name = models.TextField("Название товара")
+    article = models.CharField("Артикул", max_length=255)
+    price = models.DecimalField("Цена", max_digits=10, decimal_places=2)
+    quantity = models.PositiveSmallIntegerField("Количество")
+    line_total = models.DecimalField("Сумма позиции", max_digits=12, decimal_places=2)
+
+    class Meta:
+        verbose_name = "Позиция заказа"
+        verbose_name_plural = "Позиции заказа"
+        ordering = ("pk",)
+
+    def __str__(self):
+        return self.name

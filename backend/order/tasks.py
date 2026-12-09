@@ -4,6 +4,7 @@ from src.lekala_class.class_1C.ExchangeOrder1CtoMarket import OrderMarketplaceTo
 from avito.tasks import getOrderAvito
 from wildberries.tasks import get_new_order_wb
 from aliexpress.tasks import get_order_ali
+from shop.tasks import send_site_orders_to_1c
 # from yamarket.tasks import get_order_info_ya
 @shared_task
 def order_change():
@@ -17,6 +18,7 @@ def order_change():
         for order in orders:
             order_exchange = OrderMarketplaceTo1C(order)
             order_exchange.send_to_1c()
+    send_site_orders_to_1c()
             
 @shared_task
 def get_all_new_order():

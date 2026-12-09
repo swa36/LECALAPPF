@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.renderers import JSONRenderer
 
+from shop.orders import SiteOrderDetailView, SiteOrdersView
 from shop.urls import cart_patterns
 
 from .views_cars import generation_detail, make_detail, make_list, model_detail
@@ -28,6 +29,8 @@ urlpatterns = [
     path("account/", include("shop.urls")),
     path("cart/", include((cart_patterns, "shop-cart"))),
     path("delivery/", include("delivery.urls")),
+    path("orders/", SiteOrdersView.as_view(), name="order-list"),
+    path("orders/<str:number>/", SiteOrderDetailView.as_view(), name="order-detail"),
     path("categories/", category_tree, name="category-tree"),
     path("categories/<path:slug_path>/", category_detail, name="category-detail"),
     path("cars/", make_list, name="make-list"),

@@ -1,0 +1,7 @@
+<p>Поступил заказ <strong>{{ order.number }}</strong> на сумму {{ order.total }} ₽.</p>
+<p>Оплата: {{ order.get_payment_method_display }}.<br>
+Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}.</p>
+<p>Покупатель: {{ order.last_name }} {{ order.first_name }}{% if order.organization %}, {{ order.organization }}{% endif %}<br>
+Телефон: {{ order.phone }}<br>
+Электронная почта: {{ order.email }}</p>
+<p><a href="{{ admin_url }}">Открыть заказ в админке</a></p>

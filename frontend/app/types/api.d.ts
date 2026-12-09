@@ -388,6 +388,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orders_list"];
+        put?: never;
+        post: operations["orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{number}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pages/": {
         parameters: {
             query?: never;
@@ -590,6 +622,32 @@ export interface components {
             region: string;
             city_guid: string;
         };
+        /**
+         * @description * `prices_changed` - prices_changed
+         * @enum {string}
+         */
+        CodeEnum: "prices_changed";
+        CreateSiteOrder: {
+            first_name: string;
+            last_name: string;
+            phone: string;
+            inn?: (string) | null;
+            organization?: string | null;
+            /** Format: email */
+            email: string;
+            /** Format: uuid */
+            idempotency_key: string;
+            delivery: components["schemas"]["OrderDeliveryInput"];
+            comment?: string;
+            payment_method: components["schemas"]["PaymentMethodEnum"];
+            /**
+             * Format: double
+             * @description Ожидаемая сумма товаров и доставки.
+             */
+            expected_total: number;
+            receipt_consent?: boolean;
+            personal_data_consent: boolean;
+        };
         Crumb: {
             name: string;
             path: string;
@@ -699,6 +757,26 @@ export interface components {
             readonly price_type: string;
             readonly price_type_label: string;
         };
+        /**
+         * @description * `pickup` - Самовывоз
+         *     * `courier` - Курьер
+         *     * `point` - Пункт выдачи
+         * @enum {string}
+         */
+        MethodEnum: "pickup" | "courier" | "point";
+        OrderDeliveryInput: {
+            method: components["schemas"]["MethodEnum"];
+            city_guid?: string;
+            city?: string;
+            address?: string;
+            point_code?: string;
+            /** Format: int64 */
+            tariff_id?: number;
+        };
+        OrderPricesChanged: {
+            code: components["schemas"]["CodeEnum"];
+            cart: components["schemas"]["CartView"];
+        };
         PageDetail: {
             /** Адрес */
             slug: string;
@@ -740,6 +818,12 @@ export interface components {
             inn?: (string) | null;
             organization?: string | null;
         };
+        /**
+         * @description * `card` - Карта онлайн
+         *     * `invoice` - Счёт
+         * @enum {string}
+         */
+        PaymentMethodEnum: "card" | "invoice";
         Pickup: {
             enabled: boolean;
             address: string;
@@ -858,6 +942,142 @@ export interface components {
         SetQuantity: {
             quantity: number;
         };
+        SiteOrderCreated: {
+            readonly number: string;
+            /** Способ оплаты */
+            readonly payment_method: components["schemas"]["PaymentMethodEnum"];
+            /**
+             * Токен оплаты
+             * Format: uuid
+             */
+            readonly payment_token: string;
+            /**
+             * Итого
+             * Format: double
+             */
+            readonly total: number;
+        };
+        SiteOrderDelivery: {
+            readonly method: components["schemas"]["MethodEnum"];
+            /** Город */
+            readonly city: string;
+            /** ФИАС города */
+            readonly city_guid: string;
+            /** Адрес */
+            readonly address: string;
+            /** Код пункта выдачи */
+            readonly point_code: string;
+            /** Адрес пункта выдачи */
+            readonly point_address: string;
+            /** Идентификатор тарифа */
+            readonly tariff_id: number | null;
+            /** Тариф */
+            readonly tariff_name: string;
+            /** Перевозчик */
+            readonly provider: string;
+        };
+        SiteOrderDetail: {
+            readonly number: string;
+            /**
+             * Дата создания
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /** Статус */
+            readonly status: components["schemas"]["StatusEnum"];
+            /** Способ оплаты */
+            readonly payment_method: components["schemas"]["PaymentMethodEnum"];
+            /**
+             * Сумма товаров
+             * Format: double
+             */
+            readonly goods_total: number;
+            /**
+             * Стоимость доставки
+             * Format: double
+             */
+            readonly delivery_price: number;
+            /**
+             * Итого
+             * Format: double
+             */
+            readonly total: number;
+            readonly delivery: components["schemas"]["SiteOrderDelivery"];
+            /** Имя */
+            readonly first_name: string;
+            /** Фамилия */
+            readonly last_name: string;
+            /**
+             * Электронная почта
+             * Format: email
+             */
+            readonly email: string;
+            /** Телефон */
+            readonly phone: string;
+            /** ИНН */
+            readonly inn: string | null;
+            /** Организация */
+            readonly organization: string | null;
+            /** Комментарий покупателя */
+            readonly comment: string;
+            /**
+             * Дата оплаты
+             * Format: date-time
+             */
+            readonly paid_at: string | null;
+            /**
+             * Токен оплаты
+             * Format: uuid
+             */
+            readonly payment_token: string;
+            readonly items: components["schemas"]["SiteOrderItem"][];
+        };
+        SiteOrderItem: {
+            /** Название товара */
+            readonly name: string;
+            /** Артикул */
+            readonly article: string;
+            /**
+             * Цена
+             * Format: double
+             */
+            readonly price: number;
+            /** Количество */
+            readonly quantity: number;
+            /**
+             * Сумма позиции
+             * Format: double
+             */
+            readonly line_total: number;
+        };
+        SiteOrderSummary: {
+            readonly number: string;
+            /**
+             * Дата создания
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /** Статус */
+            readonly status: components["schemas"]["StatusEnum"];
+            /** Способ оплаты */
+            readonly payment_method: components["schemas"]["PaymentMethodEnum"];
+            /**
+             * Сумма товаров
+             * Format: double
+             */
+            readonly goods_total: number;
+            /**
+             * Стоимость доставки
+             * Format: double
+             */
+            readonly delivery_price: number;
+            /**
+             * Итого
+             * Format: double
+             */
+            readonly total: number;
+            readonly delivery: components["schemas"]["SiteOrderDelivery"];
+        };
         Sitemap: {
             categories: string[];
             cars: string[];
@@ -865,6 +1085,13 @@ export interface components {
             links: string[];
             pages: string[];
         };
+        /**
+         * @description * `new` - Новый
+         *     * `paid` - Оплачен
+         *     * `canceled` - Отменён
+         * @enum {string}
+         */
+        StatusEnum: "new" | "paid" | "canceled";
         Tariff: {
             id: number;
             provider: string;
@@ -1716,6 +1943,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Home"];
+                };
+            };
+        };
+    };
+    orders_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOrderSummary"][];
+                };
+            };
+            /** @description Требуется вход. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSiteOrder"];
+                "application/x-www-form-urlencoded": components["schemas"]["CreateSiteOrder"];
+                "multipart/form-data": components["schemas"]["CreateSiteOrder"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOrderCreated"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOrderCreated"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPricesChanged"];
+                };
+            };
+            /** @description Доставку сейчас не рассчитать */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryError"];
+                };
+            };
+        };
+    };
+    orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOrderDetail"];
+                };
+            };
+            /** @description Требуется вход. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            /** @description Заказ не найден. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
                 };
             };
         };

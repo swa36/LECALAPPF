@@ -1,0 +1,12 @@
+Здравствуйте, {{ order.first_name }}!
+
+Мы приняли ваш заказ {{ order.number }}.
+{% for item in items %}
+{{ item.name }} × {{ item.quantity }} — {{ item.line_total }} ₽
+{% endfor %}
+Товары: {{ order.goods_total }} ₽
+Доставка: {{ order.delivery_price }} ₽
+Итого: {{ order.total }} ₽
+Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}
+Оплата: {{ order.get_payment_method_display }}
+{% if order.payment_method == "invoice" %}Сумма счёта — {{ order.goods_total }} ₽. Доставка оплачивается при получении.{% endif %}

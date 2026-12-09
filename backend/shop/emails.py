@@ -3,6 +3,7 @@ import logging
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from django.urls import reverse
 
 
 logger = logging.getLogger(__name__)
@@ -26,3 +27,19 @@ def send_account_email(template, user, context):
     except OSError:
         # Ошибка доставки не меняет ответ API и не раскрывает адрес или ссылку сброса в журнале.
         logger.warning("Не удалось отправить письмо магазина (%s).", template)
+
+
+def send_order_created_emails(order):
+    context = {
+        "order": order,
+        "items": list(order.items.all()),
+        "admin_url": settings.SITE_URL.rstrip("/") + reverse("admin:shop_siteorder_change", args=[order.pk]),
+    }
+    for template, recipients in (
+        ("order_created", [order.email]),
+        ("order_created_manager", settings.SHOP_MANAGER_EMAILS),
+    ):
+        try:
+            send_shop_email(template, recipients, context)
+        except OSError:
+            logger.warning("Не удалось отправить письмо о заказе %s (%s).", order.number, template)

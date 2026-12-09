@@ -1,0 +1,370 @@
+from decimal import Decimal
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core import mail
+from django.test import TestCase, override_settings
+from drf_spectacular.generators import SchemaGenerator
+from rest_framework.test import APIClient
+
+from delivery.clients import DeliveryUnavailable
+from onec_stub.models import StubOrder
+from onec_stub.transport import route_requests_to_stub
+from order.tasks import order_change
+from shop.models import Customer
+from src.lekala_class.class_1C.ExchangeOrder1CtoMarket import OrderMarketplaceTo1C
+from storefront.tests.factories import link, product
+
+
+ORDERS_URL = "/api/v1/orders/"
+CART_URL = "/api/v1/cart/"
+CITY_GUID = "40e2e548-8ceb-4fe1-85b1-99858da122c8"
+TARIFF = {
+    "id": 12, "provider": "cdek", "provider_name": "СДЭК", "name": "Посылка",
+    "price": Decimal("350.50"), "days_min": 2, "days_max": 4, "to_point": False,
+}
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    SHOP_MANAGER_EMAILS=["manager@example.com"],
+    SHOP_PICKUP_ENABLED=True,
+    SHOP_PICKUP_ADDRESS="Калуга, ул. Механизаторов, 40",
+)
+class SiteOrderTests(TestCase):
+    client_class = APIClient
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.product = product("Лекало бампера", price="1200.25")
+        self.payload = {
+            "idempotency_key": str(uuid4()),
+            "first_name": "Иван", "last_name": "Иванов",
+            "email": "buyer@example.com", "phone": "+7 (900) 123-45-67",
+            "delivery": {"method": "pickup"}, "comment": "Позвоните заранее",
+            "payment_method": "card", "expected_total": "2400.50",
+            "receipt_consent": True, "personal_data_consent": True,
+        }
+
+    def add_item(self, item=None, *, quantity=2, client=None, **data):
+        response = (client or self.client).post(
+            CART_URL + "items/", {"product": (item or self.product).slug, "quantity": quantity, **data},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def post_order(self, payload=None, *, client=None, execute_callbacks=False):
+        with self.captureOnCommitCallbacks(execute=execute_callbacks):
+            return (client or self.client).post(ORDERS_URL, payload or self.payload, format="json")
+
+    def created_order(self, response):
+        self.assertEqual(response.status_code, 201, response.content)
+        from shop.models import SiteOrder
+
+        return SiteOrder.objects.get(number=response.json()["number"])
+
+    def set_invoice(self):
+        self.payload.update(payment_method="invoice", inn="7707083893", organization="ООО Ромашка")
+        self.payload.pop("receipt_consent")
+
+    def set_delivery(self, method="courier"):
+        self.payload["delivery"] = {
+            "method": method, "city": "Тула", "city_guid": CITY_GUID, "tariff_id": 12,
+            **({"point_code": "TUL1"} if method == "point" else {"address": "ул. Ленина, д. 5"}),
+            "price": 1, "provider": "fake", "point_address": "Подменённый адрес",
+        }
+        self.payload["expected_total"] = "2751.00"
+
+    def test_guest_order_saves_snapshot_clears_cart_and_sends_two_emails(self):
+        fitment = link(self.product)
+        self.add_item(applicability=fitment.pk)
+        self.payload.update(total=1, goods_total=1, items=[])
+        response = self.post_order(execute_callbacks=True)
+        order = self.created_order(response)
+        self.assertRegex(order.number, r"^LP-\d{6}$")
+        self.assertEqual(order.number, f"LP-{order.pk:06d}")
+        self.assertEqual(response.json(), {
+            "number": order.number, "payment_method": "card",
+            "payment_token": str(order.payment_token), "total": 2400.50,
+        })
+        self.assertIsNone(order.user)
+        self.assertIsNotNone(order.receipt_consent_at)
+        self.assertEqual(order.address, settings.SHOP_PICKUP_ADDRESS)
+        item = order.items.get()
+        self.assertEqual((item.product, item.applicability, item.name, item.article), (
+            self.product, fitment, fitment.site_name, self.product.article_1C,
+        ))
+        self.product.prices.retail_price = 1
+        self.product.prices.save()
+        item.refresh_from_db()
+        self.assertEqual((item.quantity, item.price, item.line_total), (2, Decimal("1200.25"), Decimal("2400.50")))
+        self.assertEqual(self.client.get(CART_URL).json(), {"items": [], "total": 0, "count": 0})
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[0].to, ["buyer@example.com"])
+        self.assertEqual(mail.outbox[0].subject, f"Заказ {order.number} принят")
+        self.assertIn(item.name, mail.outbox[0].body)
+        self.assertEqual(mail.outbox[1].to, settings.SHOP_MANAGER_EMAILS)
+
+    def test_price_changed_returns_current_cart_without_creating_order(self):
+        self.add_item()
+        self.product.prices.retail_price = Decimal("1300.30")
+        self.product.prices.save()
+        response = self.post_order(execute_callbacks=True)
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json(), {"code": "prices_changed", "cart": self.client.get(CART_URL).json()})
+        self.assertEqual(response.json()["cart"]["total"], 2600.60)
+        from shop.models import SiteOrder
+
+        self.assertFalse(SiteOrder.objects.exists())
+        self.assertEqual(mail.outbox, [])
+
+    def test_unavailable_items_are_excluded(self):
+        self.add_item()
+        archived = product("Старое лекало", price=100)
+        self.add_item(archived)
+        archived.is_archive = True
+        archived.save(update_fields=["is_archive"])
+        order = self.created_order(self.post_order())
+        self.assertEqual(list(order.items.values_list("product_id", flat=True)), [self.product.pk])
+
+    def test_empty_or_unavailable_cart_cannot_be_ordered(self):
+        for unavailable in (False, True):
+            with self.subTest(unavailable=unavailable):
+                if unavailable:
+                    self.add_item()
+                    self.product.is_archive = True
+                    self.product.save(update_fields=["is_archive"])
+                response = self.post_order()
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertEqual(response.json()["detail"], "В корзине нет товаров для заказа")
+
+    def test_retry_returns_same_order_and_sends_no_second_email(self):
+        self.add_item()
+        first = self.post_order(execute_callbacks=True)
+        self.created_order(first)
+        self.add_item(quantity=1)
+        retry = self.post_order(execute_callbacks=True)
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(retry.json(), first.json())
+        self.assertEqual(self.client.get(CART_URL).json()["count"], 1)
+        self.assertEqual(len(mail.outbox), 2)
+        from shop.models import SiteOrder
+
+        self.assertEqual(SiteOrder.objects.count(), 1)
+
+    def test_existing_order_can_be_retried_after_pickup_is_disabled(self):
+        self.add_item()
+        first = self.post_order()
+        self.created_order(first)
+        with override_settings(SHOP_PICKUP_ENABLED=False):
+            retry = self.post_order()
+        self.assertEqual(retry.status_code, 200, retry.content)
+        self.assertEqual(retry.json(), first.json())
+
+    def test_retry_from_another_session_cannot_disclose_payment_token(self):
+        self.add_item()
+        first = self.post_order()
+        self.created_order(first)
+        stranger = APIClient()
+        self.add_item(client=stranger)
+        response = self.post_order(client=stranger)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("idempotency_key", response.json())
+        self.assertNotIn(first.json()["payment_token"], response.content.decode())
+        self.assertEqual(stranger.get(CART_URL).json()["count"], 2)
+
+    def test_courier_order_uses_server_tariff_and_addresses(self):
+        self.add_item()
+        self.set_delivery()
+        with patch("shop.orders.find_tariff", return_value=TARIFF) as find_tariff:
+            order = self.created_order(self.post_order())
+        find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12)
+        self.assertEqual((order.goods_total, order.delivery_price, order.total), (
+            Decimal("2400.50"), Decimal("350.50"), Decimal("2751.00"),
+        ))
+        self.assertEqual((order.provider, order.tariff_name, order.address), ("cdek", "Посылка", "ул. Ленина, д. 5"))
+
+    def test_point_order_uses_point_from_selected_city_and_provider(self):
+        self.add_item()
+        self.set_delivery("point")
+        points = [
+            {"code": "TUL1", "provider": "dpd", "address": "Неверный перевозчик"},
+            {"code": "TUL1", "provider": "cdek", "address": "Тула, ул. Ленина, д. 10"},
+        ]
+        cache.set(f"delivery:points:{CITY_GUID}", points)
+        with patch("shop.orders.find_tariff", return_value={**TARIFF, "to_point": True}) as find_tariff:
+            order = self.created_order(self.post_order())
+            self.payload["idempotency_key"] = str(uuid4())
+            self.payload["delivery"]["point_code"] = "INVALID"
+            self.add_item()
+            invalid = self.post_order()
+        find_tariff.assert_called_with(CITY_GUID, True, 1, Decimal("2400.50"), 12)
+        self.assertEqual((order.point_code, order.point_address, order.delivery_price), (
+            "TUL1", points[1]["address"], Decimal("350.50"),
+        ))
+        self.assertEqual(invalid.status_code, 400)
+        self.assertIn("point_code", invalid.json()["delivery"])
+
+    def test_missing_tariff_returns_field_error(self):
+        self.add_item()
+        self.set_delivery()
+        with patch("shop.orders.find_tariff", return_value=None):
+            response = self.post_order()
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertEqual(response.json()["delivery"]["tariff_id"], [
+            "Доставка по выбранному тарифу недоступна, выберите заново",
+        ])
+
+    def test_delivery_unavailable_preserves_cart(self):
+        self.add_item()
+        self.set_delivery()
+        with patch("shop.orders.find_tariff", side_effect=DeliveryUnavailable):
+            response = self.post_order()
+        self.assertEqual(response.status_code, 503, response.content)
+        self.assertEqual(self.client.get(CART_URL).json()["count"], 2)
+
+    @override_settings(SHOP_PICKUP_ENABLED=False)
+    def test_disabled_pickup_is_rejected(self):
+        self.add_item()
+        response = self.post_order()
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("method", response.json()["delivery"])
+
+    def test_required_checkout_fields(self):
+        self.add_item()
+        cases = [
+            ({"receipt_consent": False}, {"receipt_consent"}),
+            ({"payment_method": "invoice"}, {"inn", "organization"}),
+            ({"personal_data_consent": False}, {"personal_data_consent"}),
+            ({"delivery": {"method": "courier"}}, {"delivery"}),
+        ]
+        for data, fields in cases:
+            with self.subTest(data=data):
+                response = self.post_order({**self.payload, **data})
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertTrue(fields <= response.json().keys())
+        for field in ("personal_data_consent", "receipt_consent"):
+            with self.subTest(missing=field):
+                response = self.post_order({key: value for key, value in self.payload.items() if key != field})
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn(field, response.json())
+
+    def test_invoice_uses_customer_price_and_fills_only_missing_profile_fields(self):
+        user = User.objects.create_user(username="customer@example.com")
+        customer = Customer.objects.create(user=user, type_price="wholesale_price", organization="ООО Профиль")
+        self.product.prices.wholesale_price = Decimal("800.75")
+        self.product.prices.save()
+        self.client.force_login(user)
+        self.set_invoice()
+        self.payload["expected_total"] = "1601.50"
+        self.add_item()
+        order = self.created_order(self.post_order())
+        customer.refresh_from_db()
+        self.assertEqual((customer.inn, customer.organization), ("7707083893", "ООО Профиль"))
+        self.assertEqual((order.user, order.inn, order.organization, order.total), (
+            user, "7707083893", "ООО Ромашка", Decimal("1601.50"),
+        ))
+        self.assertIsNone(order.receipt_consent_at)
+
+    def test_only_new_invoice_schedules_immediate_exchange_after_commit(self):
+        self.add_item()
+        with patch("shop.orders.send_site_order_to_1c.apply_async") as enqueue:
+            response = self.post_order(execute_callbacks=True)
+            self.created_order(response)
+            enqueue.assert_not_called()
+            self.add_item()
+            self.set_invoice()
+            self.payload["idempotency_key"] = str(uuid4())
+            order = self.created_order(self.post_order(execute_callbacks=True))
+            self.assertEqual(self.post_order(execute_callbacks=True).status_code, 200)
+        enqueue.assert_called_once_with(args=[order.pk], retry=False)
+
+    def test_order_list_and_detail_are_private_and_use_saved_items(self):
+        self.add_item()
+        guest_order = self.created_order(self.post_order())
+        user = User.objects.create_user(username="customer@example.com")
+        self.client.force_login(user)
+        self.payload["idempotency_key"] = str(uuid4())
+        self.add_item()
+        order = self.created_order(self.post_order())
+        detail_url = f"{ORDERS_URL}{order.number}/"
+        listing = self.client.get(ORDERS_URL)
+        self.assertEqual([row["number"] for row in listing.json()], [order.number])
+        detail = self.client.get(detail_url)
+        self.assertEqual(detail.json()["items"][0]["price"], 1200.25)
+        self.assertEqual(detail.json()["status"], "new")
+        self.assertEqual(detail.json()["delivery"]["method"], "pickup")
+        self.assertIn("no-store", detail.headers["Cache-Control"])
+        self.assertEqual(self.client.get(f"{ORDERS_URL}{guest_order.number}/").status_code, 404)
+        other = APIClient()
+        self.assertEqual(other.get(detail_url).status_code, 401)
+        other.force_login(User.objects.create_user(username="other@example.com"))
+        self.assertEqual(other.get(detail_url).status_code, 404)
+
+    def test_guest_order_creation_requires_csrf(self):
+        client = APIClient(enforce_csrf_checks=True)
+        response = self.post_order(client=client)
+        self.assertEqual(response.status_code, 403, response.content)
+
+    def test_prepare_order_data_uses_goods_total_and_full_comment(self):
+        self.add_item()
+        self.set_invoice()
+        self.set_delivery()
+        with patch("shop.orders.find_tariff", return_value=TARIFF):
+            order = self.created_order(self.post_order())
+        data = OrderMarketplaceTo1C(order).prepare_order_data()
+        self.assertEqual(data["Покупатель"], "Сайт: ООО Ромашка")
+        self.assertEqual(data["Номер"], order.number)
+        self.assertEqual(data["СуммаДокумента"], 2400.50)
+        self.assertEqual(data["Товары"], [{
+            "Номенклатура_Key": str(self.product.uuid_1C), "Количество": 2, "Цена": 1200.25,
+        }])
+        for text in (
+            "+79001234567", "buyer@example.com", "7707083893", "Счёт", "Посылка",
+            "Тула", "ул. Ленина, д. 5", "350.50", "Позвоните заранее",
+        ):
+            self.assertIn(text, data["Комментарий"])
+
+    @override_settings(ONEC_STUB_ENABLED=True)
+    def test_order_change_sends_invoice_and_paid_card_once(self):
+        self.add_item()
+        card = self.created_order(self.post_order())
+        self.add_item()
+        self.set_invoice()
+        self.payload["idempotency_key"] = str(uuid4())
+        invoice = self.created_order(self.post_order())
+        self.assertFalse(card.ready_for_1c)
+        self.assertTrue(invoice.ready_for_1c)
+        with route_requests_to_stub():
+            order_change()
+            self.assertEqual(list(StubOrder.objects.values_list("number", flat=True)), [invoice.number])
+            card.status = "paid"
+            card.save(update_fields=["status"])
+            order_change()
+            order_change()
+        invoice.refresh_from_db()
+        card.refresh_from_db()
+        self.assertTrue(invoice.exchange_1c)
+        self.assertTrue(card.exchange_1c)
+        self.assertEqual(StubOrder.objects.count(), 2)
+        data = StubOrder.objects.get(number=card.number).body
+        self.assertEqual(data["Покупатель"], "Сайт: Иванов Иван")
+        self.assertIn("Карта онлайн, оплачен", data["Комментарий"])
+
+    def test_schema_describes_order_creation_and_history(self):
+        schema = SchemaGenerator().get_schema(public=True)
+        paths = schema["paths"]
+        responses = paths[ORDERS_URL]["post"]["responses"]
+        self.assertTrue({"200", "201", "400", "409", "503"} <= responses.keys())
+        for path in (ORDERS_URL, ORDERS_URL + "{number}/"):
+            self.assertEqual(paths[path]["get"]["security"], [{"cookieAuth": []}])
+        components = schema["components"]["schemas"]
+        payment_request = components["CreateSiteOrder"]["properties"]["payment_method"]["$ref"]
+        payment_response = components["SiteOrderCreated"]["properties"]["payment_method"]["allOf"][0]["$ref"]
+        self.assertEqual(payment_request, payment_response)

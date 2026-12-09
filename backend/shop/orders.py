@@ -1,0 +1,279 @@
+import logging
+
+from django.conf import settings
+from django.core.cache import cache
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.vary import vary_on_cookie
+from drf_spectacular.utils import OpenApiResponse, extend_schema
+from kombu.exceptions import OperationalError
+from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+
+from delivery.clients import DeliveryUnavailable
+from delivery.tariffs import find_tariff
+from delivery.views import CITY_GUID_PATTERN, POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAILABLE, _get_points
+
+from .accounts import AccountEmailSerializer, AccountErrorSerializer, AccountView, LOGIN_REQUIRED, ProfileSerializer
+from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart
+from .emails import send_order_created_emails
+from .models import Customer, SiteOrder, SiteOrderItem
+from .tasks import send_site_order_to_1c
+
+
+logger = logging.getLogger(__name__)
+
+
+class OrderDeliveryInputSerializer(serializers.Serializer):
+    method = serializers.ChoiceField(choices=SiteOrder.DeliveryMethod.choices)
+    city_guid = serializers.RegexField(
+        CITY_GUID_PATTERN, required=False, max_length=64,
+        error_messages={"invalid": "Некорректный идентификатор города."},
+    )
+    city = serializers.CharField(required=False, max_length=255)
+    address = serializers.CharField(required=False, max_length=500)
+    point_code = serializers.CharField(required=False, max_length=255)
+    tariff_id = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
+
+    def validate(self, attrs):
+        method = attrs["method"]
+        if method == SiteOrder.DeliveryMethod.PICKUP:
+            return attrs
+        location_field = "point_code" if method == SiteOrder.DeliveryMethod.POINT else "address"
+        required = ("city", "city_guid", "tariff_id", location_field)
+        errors = {field: "Заполните это поле." for field in required if field not in attrs}
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class CreateSiteOrderSerializer(ProfileSerializer, AccountEmailSerializer):
+    idempotency_key = serializers.UUIDField()
+    delivery = OrderDeliveryInputSerializer()
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    payment_method = serializers.ChoiceField(choices=SiteOrder.PaymentMethod.choices)
+    expected_total = serializers.DecimalField(
+        max_digits=24, decimal_places=2, min_value=ZERO, help_text="Ожидаемая сумма товаров и доставки.",
+    )
+    receipt_consent = serializers.BooleanField(required=False)
+    personal_data_consent = serializers.BooleanField()
+
+    def validate_personal_data_consent(self, value):
+        if not value:
+            raise serializers.ValidationError("Подтвердите согласие на обработку персональных данных.")
+        return value
+
+    def validate(self, attrs):
+        if attrs["payment_method"] == SiteOrder.PaymentMethod.INVOICE:
+            errors = {field: "Заполните это поле для выставления счёта."
+                      for field in ("inn", "organization") if not attrs.get(field)}
+        else:
+            errors = {} if attrs.get("receipt_consent") else {
+                "receipt_consent": "Подтвердите согласие на получение электронного чека.",
+            }
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
+class SiteOrderCreatedSerializer(serializers.ModelSerializer):
+    number = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = SiteOrder
+        fields = ("number", "payment_method", "payment_token", "total")
+        read_only_fields = fields
+
+
+class OrderPricesChangedSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=["prices_changed"])
+    cart = CartViewSerializer()
+
+
+class SiteOrderDeliverySerializer(serializers.ModelSerializer):
+    method = serializers.ChoiceField(source="delivery_method", choices=SiteOrder.DeliveryMethod.choices, read_only=True)
+
+    class Meta:
+        model = SiteOrder
+        fields = ("method", "city", "city_guid", "address", "point_code", "point_address", "tariff_id",
+                  "tariff_name", "provider")
+        read_only_fields = fields
+
+
+class SiteOrderItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SiteOrderItem
+        fields = ("name", "article", "price", "quantity", "line_total")
+        read_only_fields = fields
+
+
+class SiteOrderSummarySerializer(serializers.ModelSerializer):
+    number = serializers.CharField(read_only=True)
+    delivery = SiteOrderDeliverySerializer(source="*", read_only=True)
+
+    class Meta:
+        model = SiteOrder
+        fields = ("number", "created_at", "status", "payment_method", "goods_total", "delivery_price", "total", "delivery")
+        read_only_fields = fields
+
+
+class SiteOrderDetailSerializer(SiteOrderSummarySerializer):
+    items = SiteOrderItemSerializer(many=True, read_only=True)
+
+    class Meta(SiteOrderSummarySerializer.Meta):
+        fields = SiteOrderSummarySerializer.Meta.fields + (
+            "first_name", "last_name", "email", "phone", "inn", "organization", "comment", "paid_at", "payment_token",
+            "items",
+        )
+        read_only_fields = fields
+
+
+def _priced_delivery(delivery, item_count, goods_total):
+    method = delivery["method"]
+    if method == SiteOrder.DeliveryMethod.PICKUP:
+        if not settings.SHOP_PICKUP_ENABLED:
+            raise serializers.ValidationError({"delivery": {"method": ["Самовывоз недоступен."]}})
+        return {"delivery_method": method, "address": settings.SHOP_PICKUP_ADDRESS, "delivery_price": ZERO}
+
+    city_guid = delivery["city_guid"]
+    to_point = method == SiteOrder.DeliveryMethod.POINT
+    try:
+        tariff = find_tariff(city_guid, to_point, item_count, goods_total, delivery["tariff_id"])
+        if tariff is None:
+            raise serializers.ValidationError({
+                "delivery": {"tariff_id": ["Доставка по выбранному тарифу недоступна, выберите заново"]},
+            })
+        fields = {
+            "delivery_method": method, "city": delivery["city"], "city_guid": city_guid,
+            "tariff_id": tariff["id"], "tariff_name": tariff["name"], "provider": tariff["provider"],
+            "delivery_price": tariff["price"],
+        }
+        if not to_point:
+            return {**fields, "address": delivery["address"]}
+
+        # Используем тот же список пунктов, который получил покупатель.
+        points = cache.get_or_set(f"delivery:points:{city_guid}", lambda: _get_points(city_guid), POINTS_CACHE_TTL)
+        point_code = delivery["point_code"]
+        point = next((point for point in points
+                      if point["code"] == point_code and point["provider"] == tariff["provider"]), None)
+        if point is None:
+            raise serializers.ValidationError({"delivery": {"point_code": ["Выберите действующий пункт выдачи."]}})
+        return {**fields, "point_code": point_code, "point_address": point["address"]}
+    except DeliveryUnavailable as error:
+        raise DeliveryServiceUnavailable from error
+
+
+def _retry_order(order, request):
+    if request.user.is_authenticated:
+        is_owner = order.user_id == request.user.pk
+    else:
+        is_owner = order.guest_cart_token is not None and str(order.guest_cart_token) == request.session.get(CART_TOKEN)
+    if not is_owner:
+        raise serializers.ValidationError({"idempotency_key": ["Этот ключ уже использован для другого заказа."]})
+    return Response(SiteOrderCreatedSerializer(order).data, status=status.HTTP_200_OK)
+
+
+def _fill_missing_company(order):
+    customer, _ = Customer.objects.select_for_update().get_or_create(user_id=order.user_id)
+    changed = []
+    for field in ("inn", "organization"):
+        if not getattr(customer, field):
+            setattr(customer, field, getattr(order, field))
+            changed.append(field)
+    if changed:
+        customer.save(update_fields=changed)
+
+
+def _queue_invoice_exchange(order_id):
+    try:
+        send_site_order_to_1c.apply_async(args=[order_id], retry=False)
+    except OperationalError:
+        logger.warning("Не удалось поставить заказ сайта %s в очередь 1С. Его подберёт периодическая задача.", order_id)
+
+
+@method_decorator(vary_on_cookie, name="dispatch")
+class SiteOrderView(AccountView):
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD"):
+            return [IsAuthenticated()]
+        return super().get_permissions()
+
+    def own_orders(self, request):
+        return SiteOrder.objects.filter(user=request.user)
+
+
+class SiteOrdersView(SiteOrderView):
+    @extend_schema(responses={200: SiteOrderSummarySerializer(many=True), 401: LOGIN_REQUIRED})
+    def get(self, request):
+        return Response(SiteOrderSummarySerializer(self.own_orders(request), many=True).data)
+
+    @extend_schema(request=CreateSiteOrderSerializer, responses={
+        200: SiteOrderCreatedSerializer, 201: SiteOrderCreatedSerializer,
+        400: FIELD_ERRORS, 409: OrderPricesChangedSerializer, 503: UNAVAILABLE,
+    })
+    @transaction.atomic
+    def post(self, request):
+        serializer = CreateSiteOrderSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        cart = get_cart(request, create=False, for_update=True)
+        key = data["idempotency_key"]
+        existing = SiteOrder.objects.filter(idempotency_key=key).first()
+        if existing is not None:
+            return _retry_order(existing, request)
+
+        cart_items = cart.items.select_for_update().in_bulk() if cart is not None else {}
+        snapshot = cart_snapshot(cart, request.user)
+        available = [row for row in snapshot["items"] if row["available"]]
+        if not available:
+            return Response({"detail": "В корзине нет товаров для заказа"}, status=status.HTTP_400_BAD_REQUEST)
+        goods_total = snapshot["total"]
+        delivery = _priced_delivery(data["delivery"], len(available), goods_total)
+        total = goods_total + delivery["delivery_price"]
+        if total != data["expected_total"]:
+            conflict = OrderPricesChangedSerializer({"code": "prices_changed", "cart": snapshot})
+            return Response(conflict.data, status=status.HTTP_409_CONFLICT)
+
+        user = request.user if request.user.is_authenticated else None
+        now = timezone.now()
+        contact = {field: data.get(field) for field in ("first_name", "last_name", "email", "phone", "inn", "organization")}
+        order, created = SiteOrder.objects.get_or_create(idempotency_key=key, defaults={
+            **contact, **delivery, "user": user, "guest_cart_token": cart.token if user is None else None,
+            "goods_total": goods_total, "total": total, "payment_method": data["payment_method"],
+            "comment": data.get("comment", ""), "personal_data_consent_at": now,
+            "receipt_consent_at": now if data.get("receipt_consent") else None,
+        })
+        if not created:
+            return _retry_order(order, request)
+
+        order.number = f"LP-{order.pk:06d}"
+        order.save(update_fields=["number"])
+        SiteOrderItem.objects.bulk_create([
+            SiteOrderItem(
+                order=order, product_id=cart_items[row["id"]].product_id, applicability_id=row["applicability_id"],
+                name=row["name"], article=row["article"], price=row["unit_price"],
+                quantity=row["quantity"], line_total=row["line_total"],
+            )
+            for row in available
+        ])
+        cart.items.all().delete()
+        cart.save(update_fields=["updated_at"])
+        if order.payment_method == SiteOrder.PaymentMethod.INVOICE:
+            if user is not None:
+                _fill_missing_company(order)
+            transaction.on_commit(lambda: _queue_invoice_exchange(order.pk), robust=True)
+        transaction.on_commit(lambda: send_order_created_emails(order), robust=True)
+        return Response(SiteOrderCreatedSerializer(order).data, status=status.HTTP_201_CREATED)
+
+
+class SiteOrderDetailView(SiteOrderView):
+    @extend_schema(responses={
+        200: SiteOrderDetailSerializer, 401: LOGIN_REQUIRED,
+        404: OpenApiResponse(response=AccountErrorSerializer, description="Заказ не найден."),
+    })
+    def get(self, request, number):
+        order = get_object_or_404(self.own_orders(request).prefetch_related("items"), number=number)
+        return Response(SiteOrderDetailSerializer(order).data)

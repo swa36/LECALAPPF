@@ -1,0 +1,11 @@
+<p>Здравствуйте, {{ order.first_name }}!</p>
+<p>Мы приняли ваш заказ <strong>{{ order.number }}</strong>.</p>
+<ul>
+  {% for item in items %}<li>{{ item.name }} × {{ item.quantity }} — {{ item.line_total }} ₽</li>{% endfor %}
+</ul>
+<p>Товары: {{ order.goods_total }} ₽<br>
+Доставка: {{ order.delivery_price }} ₽<br>
+Итого: <strong>{{ order.total }} ₽</strong></p>
+<p>Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}<br>
+Оплата: {{ order.get_payment_method_display }}</p>
+{% if order.payment_method == "invoice" %}<p>Сумма счёта — {{ order.goods_total }} ₽. Доставка оплачивается при получении.</p>{% endif %}

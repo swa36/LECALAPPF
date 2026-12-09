@@ -25,6 +25,7 @@ from rest_framework.views import APIView
 
 from pages.models import StaticPage
 
+from .cart import merge_guest_cart
 from .emails import send_account_email
 from .models import PRICE_TYPE_CHOICES, Customer
 from .pricing import price_field
@@ -187,7 +188,9 @@ class RegisterView(AccountView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        with transaction.atomic():
+            user = serializer.save()
+            merge_guest_cart(request, user)
         login(request, user)
         send_account_email("welcome", user, {
             "site_url": settings.SITE_URL.rstrip("/"),
@@ -211,6 +214,7 @@ class LoginView(AccountView):
                 password=serializer.validated_data["password"],
             )
             if user is not None:
+                merge_guest_cart(request, user)
                 login(request, user)
                 return Response(MeSerializer(user).data)
         return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)

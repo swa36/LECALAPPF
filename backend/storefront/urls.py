@@ -4,6 +4,8 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.renderers import JSONRenderer
 
+from shop.urls import cart_patterns
+
 from .views_cars import generation_detail, make_detail, make_list, model_detail
 from .views_categories import category_detail, category_tree
 from .views_pages import home, page_detail, page_menu, sitemap
@@ -24,6 +26,7 @@ app_name = "storefront"
 urlpatterns = [
     path("schema/", StorefrontSchemaView.as_view(), name="schema"),
     path("account/", include("shop.urls")),
+    path("cart/", include((cart_patterns, "shop-cart"))),
     path("categories/", category_tree, name="category-tree"),
     path("categories/<path:slug_path>/", category_detail, name="category-detail"),
     path("cars/", make_list, name="make-list"),

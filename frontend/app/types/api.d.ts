@@ -212,6 +212,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cart/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["cart_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cart/items/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cart_items_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cart/items/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["cart_items_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["cart_items_partial_update"];
+        trace?: never;
+    };
     "/api/v1/categories/": {
         parameters: {
             query?: never;
@@ -367,6 +415,13 @@ export interface components {
         AccountError: {
             detail: string;
         };
+        AddCartItem: {
+            product: string;
+            /** Format: int64 */
+            applicability?: number | null;
+            /** @description При отсутствии добавляется одна единица товара. */
+            quantity?: number;
+        };
         Banner: {
             /** Заголовок */
             readonly title: string;
@@ -392,6 +447,30 @@ export interface components {
             detail: string;
         };
         Card: components["schemas"]["ProductCard"] | components["schemas"]["LinkCard"];
+        CartError: {
+            detail: string;
+        };
+        CartItem: {
+            id: number;
+            product_slug: string;
+            applicability_id: number | null;
+            name: string;
+            article: string;
+            image: string | null;
+            path: string;
+            /** Format: double */
+            unit_price: number;
+            quantity: number;
+            /** Format: double */
+            line_total: number;
+            available: boolean;
+        };
+        CartView: {
+            items: components["schemas"]["CartItem"][];
+            /** Format: double */
+            total: number;
+            count: number;
+        };
         CategoryDetail: {
             name: string;
             path: string;
@@ -653,6 +732,9 @@ export interface components {
             canonical: string;
             /** @default false */
             readonly noindex: boolean;
+        };
+        SetQuantity: {
+            quantity: number;
         };
         Sitemap: {
             categories: string[];
@@ -1129,6 +1211,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductDetailError"];
+                };
+            };
+        };
+    };
+    cart_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartView"];
+                };
+            };
+        };
+    };
+    cart_items_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCartItem"];
+                "application/x-www-form-urlencoded": components["schemas"]["AddCartItem"];
+                "multipart/form-data": components["schemas"]["AddCartItem"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartView"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    cart_items_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartView"];
+                };
+            };
+            /** @description Позиция корзины не найдена. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartError"];
+                };
+            };
+        };
+    };
+    cart_items_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetQuantity"];
+                "application/x-www-form-urlencoded": components["schemas"]["SetQuantity"];
+                "multipart/form-data": components["schemas"]["SetQuantity"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartView"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Позиция корзины не найдена. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartError"];
                 };
             };
         };

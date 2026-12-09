@@ -10,6 +10,7 @@ from .accounts import (
     PasswordResetView,
     RegisterView,
 )
+from .cart import CartItemsView, CartItemView, CartView
 
 
 app_name = "shop"
@@ -22,4 +23,10 @@ urlpatterns = [
     path("password/reset/", PasswordResetView.as_view(), name="password-reset"),
     path("password/reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("csrf/", CsrfView.as_view(), name="csrf"),
+]
+
+cart_patterns = [
+    path("", CartView.as_view(), name="detail"),
+    path("items/", CartItemsView.as_view(), name="items"),
+    path("items/<int:id>/", CartItemView.as_view(), name="item"),
 ]

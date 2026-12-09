@@ -410,6 +410,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductDetailError'
           description: ''
+  /api/v1/cart/:
+    get:
+      operationId: cart_retrieve
+      tags:
+      - cart
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartView'
+          description: ''
+  /api/v1/cart/items/:
+    post:
+      operationId: cart_items_create
+      tags:
+      - cart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCartItem'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AddCartItem'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AddCartItem'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartView'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+  /api/v1/cart/items/{id}/:
+    patch:
+      operationId: cart_items_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - cart
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetQuantity'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/SetQuantity'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/SetQuantity'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartView'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartError'
+          description: Позиция корзины не найдена.
+    delete:
+      operationId: cart_items_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - cart
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartView'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartError'
+          description: Позиция корзины не найдена.
   /api/v1/categories/:
     get:
       operationId: categories_list
@@ -700,6 +821,26 @@ components:
           type: string
       required:
       - detail
+    AddCartItem:
+      type: object
+      properties:
+        product:
+          type: string
+          maxLength: 100
+          pattern: ^[-a-zA-Z0-9_]+$
+        applicability:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+          nullable: true
+        quantity:
+          type: integer
+          maximum: 99
+          minimum: 1
+          description: При отсутствии добавляется одна единица товара.
+      required:
+      - product
     Banner:
       type: object
       properties:
@@ -780,6 +921,85 @@ components:
         mapping:
           product: '#/components/schemas/ProductCard'
           link: '#/components/schemas/LinkCard'
+    CartError:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    CartItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        product_slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        applicability_id:
+          type: integer
+          nullable: true
+        name:
+          type: string
+        article:
+          type: string
+        image:
+          type: string
+          nullable: true
+        path:
+          type: string
+        unit_price:
+          type: number
+          format: double
+          maximum: 100000000
+          minimum: -100000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        quantity:
+          type: integer
+          maximum: 99
+          minimum: 1
+        line_total:
+          type: number
+          format: double
+          maximum: 10000000000
+          minimum: -10000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        available:
+          type: boolean
+      required:
+      - applicability_id
+      - article
+      - available
+      - id
+      - image
+      - line_total
+      - name
+      - path
+      - product_slug
+      - quantity
+      - unit_price
+    CartView:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        total:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        count:
+          type: integer
+      required:
+      - count
+      - items
+      - total
     CategoryDetail:
       type: object
       properties:
@@ -1583,6 +1803,15 @@ components:
       - description
       - noindex
       - title
+    SetQuantity:
+      type: object
+      properties:
+        quantity:
+          type: integer
+          maximum: 99
+          minimum: 1
+      required:
+      - quantity
     Sitemap:
       type: object
       properties:

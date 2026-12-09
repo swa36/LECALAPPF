@@ -14,8 +14,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from shop.cart import cart_snapshot, get_cart
+from shop.pricing import is_wholesale
 
 from .clients import DeliveryUnavailable, apiship_request, dadata_suggest, response_rows
+from .models import DeliverySettings, allowed_providers
 from .tariffs import calculate
 
 
@@ -51,6 +53,7 @@ class DeliveryOptionsSerializer(serializers.Serializer):
     delivery_enabled = serializers.BooleanField()
     pickup = PickupSerializer(allow_null=True)
     maps_enabled = serializers.BooleanField()
+    maps_key = serializers.CharField(allow_null=True, help_text="Публичный ключ Яндекс Карт (виден в странице); null — карты нет.")
 
 
 class CitySerializer(serializers.Serializer):
@@ -100,12 +103,14 @@ class OptionsView(APIView):
     @extend_schema(responses=DeliveryOptionsSerializer)
     def get(self, request):
         pickup = None
-        if settings.SHOP_PICKUP_ENABLED:
-            pickup = {"enabled": True, "address": settings.SHOP_PICKUP_ADDRESS}
+        delivery_settings = DeliverySettings.load()
+        if delivery_settings.pickup_enabled:
+            pickup = {"enabled": True, "address": delivery_settings.pickup_address}
         return Response(DeliveryOptionsSerializer({
             "delivery_enabled": bool(settings.APISHIP_API_TOKEN),
             "pickup": pickup,
-            "maps_enabled": bool(settings.NUXT_PUBLIC_YANDEX_MAPS_KEY),
+            "maps_enabled": bool(settings.YANDEX_MAPS_API_KEY),
+            "maps_key": settings.YANDEX_MAPS_API_KEY or None,
         }).data)
 
 
@@ -211,6 +216,9 @@ class PointsView(APIView):
             except DeliveryUnavailable as error:
                 raise DeliveryServiceUnavailable from error
             cache.set(cache_key, points, timeout=POINTS_CACHE_TTL)
+        # В кэше все пункты города, покупателю — только службы, включённые в админке.
+        providers = allowed_providers(to_point=True, wholesale=is_wholesale(request.user))
+        points = [point for point in points if point["provider"] in providers]
         return Response(PointSerializer(points, many=True).data)
 
 
@@ -232,7 +240,9 @@ class CalculateView(APIView):
             return Response({"detail": "В корзине нет товаров для заказа"}, status=status.HTTP_400_BAD_REQUEST)
         data = serializer.validated_data
         try:
-            tariffs = calculate(data["city_guid"], data["to_point"], item_count, snapshot["total"])
+            tariffs = calculate(
+                data["city_guid"], data["to_point"], item_count, snapshot["total"], wholesale=is_wholesale(request.user),
+            )
         except DeliveryUnavailable as error:
             raise DeliveryServiceUnavailable from error
         return Response(TariffSerializer(tariffs, many=True).data)

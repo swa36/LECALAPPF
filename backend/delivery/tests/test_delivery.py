@@ -9,6 +9,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from delivery.models import DeliverySettings
 from shop.models import Customer
 from storefront.tests.factories import product
 
@@ -31,9 +32,7 @@ def http_response(payload, status=200):
     APISHIP_BASE_URL="https://api.dev.apiship.ru/v1/",
     APISHIP_API_TOKEN="test-apiship",
     DADATA_API_TOKEN="test-dadata",
-    NUXT_PUBLIC_YANDEX_MAPS_KEY="",
-    SHOP_PICKUP_ENABLED=True,
-    SHOP_PICKUP_ADDRESS="248008, Калуга, ул. Механизаторов, 40",
+    YANDEX_MAPS_API_KEY="",
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
 )
 class DeliveryTests(TestCase):
@@ -64,16 +63,20 @@ class DeliveryTests(TestCase):
             "delivery_enabled": False,
             "pickup": {"enabled": True, "address": "248008, Калуга, ул. Механизаторов, 40"},
             "maps_enabled": False,
+            "maps_key": None,
         })
         response = self.calculate()
         self.assertEqual((response.status_code, response.json()), (503, DELIVERY_ERROR))
         self.apiship.assert_not_called()
 
-    @override_settings(NUXT_PUBLIC_YANDEX_MAPS_KEY="test-maps", SHOP_PICKUP_ENABLED=False)
-    def test_options_show_enabled_services_without_returning_keys(self):
+    @override_settings(YANDEX_MAPS_API_KEY="test-maps")
+    def test_options_return_only_the_public_maps_key(self):
+        DeliverySettings.objects.update_or_create(pk=1, defaults={"pickup_enabled": False})
         response = self.client.get(DELIVERY_URL + "options/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"delivery_enabled": True, "pickup": None, "maps_enabled": True})
+        self.assertEqual(response.json(), {
+            "delivery_enabled": True, "pickup": None, "maps_enabled": True, "maps_key": "test-maps",
+        })
 
     def test_apiship_http_error_timeout_and_malformed_json_return_503(self):
         self.add_item(product("Лекало бампера"))
@@ -287,13 +290,11 @@ class DeliveryTests(TestCase):
         self.apiship.assert_not_called()
         self.dadata.assert_not_called()
 
-    def test_parcel_adds_weight_for_extra_positions_and_uses_settings(self):
+    def test_parcel_adds_weight_for_extra_positions(self):
         from delivery.parcel import order_parcel
 
         self.assertEqual(order_parcel(1), {"weight": 500, "length": 60, "width": 10, "height": 10})
         self.assertEqual(order_parcel(3), {"weight": 700, "length": 60, "width": 10, "height": 10})
-        with self.settings(DELIVERY_PARCEL={"weight": 450, "length": 84, "width": 14, "height": 12, "extra_weight": 75}):
-            self.assertEqual(order_parcel(3), {"weight": 600, "length": 84, "width": 14, "height": 12})
 
     def test_find_tariff_recalculates_price_and_returns_none_when_missing(self):
         from delivery.tariffs import find_tariff

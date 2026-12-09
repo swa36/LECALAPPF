@@ -135,6 +135,14 @@ if (import.meta.server || app.isHydrating) {
         <span>Итого</span>
         <strong>{{ formatCartPrice(cart.total) }}</strong>
       </div>
+
+      <!-- Форма зависит от профиля, способов доставки и оплаты — их знает только браузер. -->
+      <ClientOnly v-if="cart.items.some(item => item.available)">
+        <CheckoutForm :goods-total="cart.total" />
+        <template #fallback>
+          <v-progress-linear indeterminate color="primary" class="mt-8" aria-label="Загружаем оформление заказа" />
+        </template>
+      </ClientOnly>
     </template>
 
     <v-card v-else-if="cart" class="pa-5 pa-sm-6" rounded="lg" variant="flat" border>

@@ -1718,9 +1718,15 @@ components:
           nullable: true
         maps_enabled:
           type: boolean
+        maps_key:
+          type: string
+          nullable: true
+          description: Публичный ключ Яндекс Карт (виден в странице); null — карты
+            нет.
       required:
       - delivery_enabled
       - maps_enabled
+      - maps_key
       - pickup
     GenerationDetail:
       type: object

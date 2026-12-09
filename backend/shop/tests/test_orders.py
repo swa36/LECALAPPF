@@ -11,6 +11,7 @@ from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
 from delivery.clients import DeliveryUnavailable
+from delivery.models import DeliverySettings
 from onec_stub.models import StubOrder
 from onec_stub.transport import route_requests_to_stub
 from order.tasks import order_change
@@ -32,8 +33,6 @@ TARIFF = {
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
     SHOP_MANAGER_EMAILS=["manager@example.com"],
-    SHOP_PICKUP_ENABLED=True,
-    SHOP_PICKUP_ADDRESS="Калуга, ул. Механизаторов, 40",
 )
 class SiteOrderTests(TestCase):
     client_class = APIClient
@@ -95,7 +94,7 @@ class SiteOrderTests(TestCase):
         })
         self.assertIsNone(order.user)
         self.assertIsNotNone(order.receipt_consent_at)
-        self.assertEqual(order.address, settings.SHOP_PICKUP_ADDRESS)
+        self.assertEqual(order.address, "248008, Калуга, ул. Механизаторов, 40")
         item = order.items.get()
         self.assertEqual((item.product, item.applicability, item.name, item.article), (
             self.product, fitment, fitment.site_name, self.product.article_1C,
@@ -162,8 +161,8 @@ class SiteOrderTests(TestCase):
         self.add_item()
         first = self.post_order()
         self.created_order(first)
-        with override_settings(SHOP_PICKUP_ENABLED=False):
-            retry = self.post_order()
+        DeliverySettings.objects.update_or_create(pk=1, defaults={"pickup_enabled": False})
+        retry = self.post_order()
         self.assertEqual(retry.status_code, 200, retry.content)
         self.assertEqual(retry.json(), first.json())
 
@@ -184,7 +183,7 @@ class SiteOrderTests(TestCase):
         self.set_delivery()
         with patch("shop.orders.find_tariff", return_value=TARIFF) as find_tariff:
             order = self.created_order(self.post_order())
-        find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12)
+        find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12, wholesale=False)
         self.assertEqual((order.goods_total, order.delivery_price, order.total), (
             Decimal("2400.50"), Decimal("350.50"), Decimal("2751.00"),
         ))
@@ -204,7 +203,7 @@ class SiteOrderTests(TestCase):
             self.payload["delivery"]["point_code"] = "INVALID"
             self.add_item()
             invalid = self.post_order()
-        find_tariff.assert_called_with(CITY_GUID, True, 1, Decimal("2400.50"), 12)
+        find_tariff.assert_called_with(CITY_GUID, True, 1, Decimal("2400.50"), 12, wholesale=False)
         self.assertEqual((order.point_code, order.point_address, order.delivery_price), (
             "TUL1", points[1]["address"], Decimal("350.50"),
         ))
@@ -229,8 +228,8 @@ class SiteOrderTests(TestCase):
         self.assertEqual(response.status_code, 503, response.content)
         self.assertEqual(self.client.get(CART_URL).json()["count"], 2)
 
-    @override_settings(SHOP_PICKUP_ENABLED=False)
     def test_disabled_pickup_is_rejected(self):
+        DeliverySettings.objects.update_or_create(pk=1, defaults={"pickup_enabled": False})
         self.add_item()
         response = self.post_order()
         self.assertEqual(response.status_code, 400, response.content)

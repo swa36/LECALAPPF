@@ -71,20 +71,10 @@ CLOUDPAYMENTS_VAT = env('CLOUDPAYMENTS_VAT', cast=lambda value: int(value) if va
 
 APISHIP_BASE_URL = env('APISHIP_BASE_URL', default='https://api.dev.apiship.ru/v1')
 APISHIP_API_TOKEN = env('APISHIP_API_TOKEN', default='').strip()
-APISHIP_SENDER = env.json('APISHIP_SENDER', default={
-    'countryCode': 'RU',
-    'city': 'Калуга',
-    'cityGuid': 'b502ae45-897e-4b6f-9776-6ff49740b537',
-    'address': 'ул. Механизаторов, 40',
-    'index': '248008',
-})
-DELIVERY_PARCEL = env.json('DELIVERY_PARCEL', default={
-    'weight': 500, 'length': 60, 'width': 10, 'height': 10, 'extra_weight': 100,
-})
+# Склад отправки, посылка, самовывоз и транспортные компании — в админке («Доставка»).
 DADATA_API_TOKEN = env('DADATA_API_TOKEN', default='').strip()
-NUXT_PUBLIC_YANDEX_MAPS_KEY = env('NUXT_PUBLIC_YANDEX_MAPS_KEY', default='').strip()
-SHOP_PICKUP_ENABLED = env.bool('SHOP_PICKUP_ENABLED', default=True)
-SHOP_PICKUP_ADDRESS = env('SHOP_PICKUP_ADDRESS', default='248008, Калуга, ул. Механизаторов, 40')
+# Публичный ключ Яндекс Карт: фронтенд получает его из /api/v1/delivery/options/.
+YANDEX_MAPS_API_KEY = env('YANDEX_MAPS_API_KEY', default='').strip()
 
 
 # Application definition

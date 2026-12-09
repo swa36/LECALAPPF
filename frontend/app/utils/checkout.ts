@@ -1,0 +1,104 @@
+import type { components } from '~/types/api'
+
+type DeliveryMethod = components['schemas']['MethodEnum']
+type PaymentMethod = components['schemas']['PaymentMethodEnum']
+
+export type CheckoutDelivery = {
+  method: DeliveryMethod
+  city_guid?: string
+  city?: string
+  address?: string
+  point_code?: string
+  tariff_id?: number
+}
+
+export type CheckoutFields = {
+  first_name: string
+  last_name: string
+  email: string
+  phone: string
+  inn: string
+  organization: string
+  personal_data_consent: boolean
+  receipt_consent: boolean
+  payment_method: PaymentMethod
+  delivery: CheckoutDelivery
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const INN = /^\d{10}(\d{2})?$/
+
+function blank(value: string | undefined) {
+  return !value?.trim()
+}
+
+/** Российский номер в виде +7XXXXXXXXXX или '' для непонятного ввода. */
+export function phoneDigits(value: string): string {
+  const compact = value.replace(/[\s()-]/g, '')
+  if (!/^\+?\d+$/.test(compact)) return ''
+  const digits = compact.replace('+', '')
+  if (digits.length === 11 && (digits.startsWith('7') || digits.startsWith('8'))) return `+7${digits.slice(1)}`
+  if (digits.length === 10 && digits.startsWith('9')) return `+7${digits}`
+  return ''
+}
+
+/** Ошибки формы оформления: ключ — поле (у доставки `delivery.<поле>`), значение — текст. */
+export function validateCheckout(form: CheckoutFields): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (blank(form.last_name)) errors.last_name = 'Укажите фамилию.'
+  if (blank(form.first_name)) errors.first_name = 'Укажите имя.'
+  if (blank(form.email)) errors.email = 'Укажите e-mail.'
+  else if (!EMAIL.test(form.email.trim())) errors.email = 'Проверьте e-mail.'
+  if (!phoneDigits(form.phone)) errors.phone = 'Укажите телефон в формате +7 900 123-45-67.'
+  if (form.payment_method === 'invoice') {
+    if (!INN.test(form.inn.trim())) errors.inn = 'ИНН — 10 или 12 цифр.'
+    if (blank(form.organization)) errors.organization = 'Укажите название организации.'
+  }
+
+  const delivery = form.delivery
+  if (delivery.method !== 'pickup') {
+    if (blank(delivery.city_guid)) errors['delivery.city_guid'] = 'Выберите город из подсказок.'
+    if (blank(delivery.city)) errors['delivery.city'] = 'Укажите город.'
+    if (delivery.tariff_id === undefined) errors['delivery.tariff_id'] = 'Выберите способ доставки.'
+    if (delivery.method === 'courier' && blank(delivery.address)) errors['delivery.address'] = 'Укажите адрес доставки.'
+    if (delivery.method === 'point' && blank(delivery.point_code)) errors['delivery.point_code'] = 'Выберите пункт выдачи.'
+  }
+
+  if (form.payment_method === 'card' && !form.receipt_consent) {
+    errors.receipt_consent = 'Подтвердите согласие на получение чека.'
+  }
+  if (!form.personal_data_consent) errors.personal_data_consent = 'Подтвердите согласие на обработку персональных данных.'
+  return errors
+}
+
+function firstMessage(value: unknown): string | undefined {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value.map(firstMessage).find(Boolean)
+  return undefined
+}
+
+/** Ошибки ответа API (400) → те же ключи, что у validateCheckout; общие — под `form`. */
+export function checkoutErrors(data: unknown): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (!data || typeof data !== 'object') return errors
+  for (const [field, value] of Object.entries(data as Record<string, unknown>)) {
+    if (field === 'detail' || field === 'non_field_errors') {
+      const message = firstMessage(value)
+      if (message) errors.form = message
+    } else if (field === 'delivery' && value && typeof value === 'object' && !Array.isArray(value)) {
+      for (const [inner, innerValue] of Object.entries(value as Record<string, unknown>)) {
+        const message = firstMessage(innerValue)
+        if (message) errors[inner === 'non_field_errors' ? 'delivery.form' : `delivery.${inner}`] = message
+      }
+    } else {
+      const message = firstMessage(value)
+      if (message) errors[field] = message
+    }
+  }
+  return errors
+}
+
+/** Итог «товары + доставка» в рублях с копейками — его сервер сверяет с expected_total. */
+export function checkoutTotal(goods: number, delivery: number): number {
+  return Math.round((goods + delivery) * 100) / 100
+}

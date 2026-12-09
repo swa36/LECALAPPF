@@ -790,6 +790,8 @@ export interface components {
             delivery_enabled: boolean;
             pickup: components["schemas"]["Pickup"] | null;
             maps_enabled: boolean;
+            /** @description Публичный ключ Яндекс Карт (виден в странице); null — карты нет. */
+            maps_key: string | null;
         };
         GenerationDetail: {
             title: string;

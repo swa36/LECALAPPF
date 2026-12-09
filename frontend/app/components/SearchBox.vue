@@ -111,7 +111,7 @@ watch(() => route.fullPath, clearSearch)
       no-filter
       hide-details
       hide-no-data
-      :menu-icon="null"
+      menu-icon=""
       :loading="searchLoading"
       @update:model-value="selectSuggestion"
     >

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useAccountForm, useAuth } from '~/composables/useAuth'
 import type { components } from '~/types/api'
+import { formatCartPrice } from '~/utils/cart'
+import { orderStatusLabel, paymentMethodLabel } from '~/utils/orders'
 
 definePageMeta({ middleware: 'account' })
 useSeoMeta({ title: 'Личный кабинет', robots: 'noindex, follow' })
@@ -12,6 +14,11 @@ const profileForm = useAccountForm('Не удалось сохранить пр�
 const passwordForm = useAccountForm('Не удалось изменить пароль. Попробуйте ещё раз.')
 
 const tab = ref('orders')
+const api = useStorefrontApi()
+const { data: orders, error: ordersError, refresh: reloadOrders, status: ordersStatus } = useLazyAsyncData(
+  'account-orders',
+  () => api.get<components['schemas']['SiteOrderSummary'][]>('/api/v1/orders/'),
+)
 const profile = reactive({ first_name: '', last_name: '', phone: '', inn: '', organization: '' })
 const passwords = reactive({ old_password: '', new_password: '', confirm_password: '' })
 const profileSaved = ref(false)
@@ -82,7 +89,21 @@ function signOut() {
 
       <v-tabs-window v-model="tab" class="pa-4 pa-sm-6">
         <v-tabs-window-item value="orders">
-          <p class="text-muted">Список заказов пока недоступен.</p>
+          <v-progress-linear v-if="ordersStatus === 'pending'" indeterminate color="primary" />
+          <v-alert v-else-if="ordersError" type="error" variant="tonal" role="alert">
+            Не удалось загрузить заказы.
+            <v-btn class="ms-2" variant="text" size="small" @click="reloadOrders()">Обновить</v-btn>
+          </v-alert>
+          <p v-else-if="!orders?.length" class="text-muted">Заказов пока нет.</p>
+          <ul v-else class="account-orders">
+            <li v-for="order in orders" :key="order.number">
+              <NuxtLink :to="`/account/orders/${order.number}/`" class="account-order-number">{{ order.number }}</NuxtLink>
+              <span class="text-muted">{{ new Date(order.created_at).toLocaleDateString('ru-RU') }}</span>
+              <span>{{ paymentMethodLabel(order.payment_method) }}</span>
+              <span>{{ orderStatusLabel(order.status, order.payment_method) }}</span>
+              <strong>{{ formatCartPrice(order.total) }}</strong>
+            </li>
+          </ul>
         </v-tabs-window-item>
 
         <v-tabs-window-item value="profile">
@@ -175,6 +196,32 @@ function signOut() {
 </template>
 
 <style scoped>
+.account-orders {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.account-orders li {
+  display: grid;
+  grid-template-columns: minmax(110px, auto) auto 1fr auto auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-bottom: 1px solid rgb(var(--v-border-color));
+}
+
+.account-order-number {
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .account-orders li {
+    grid-template-columns: 1fr auto;
+  }
+}
+
 .account {
   max-width: 760px;
   margin-inline: auto;

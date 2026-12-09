@@ -14,6 +14,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from delivery.clients import DeliveryUnavailable
+from delivery.models import DeliverySettings
 from delivery.tariffs import find_tariff
 from delivery.views import CITY_GUID_PATTERN, POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAILABLE, _get_points
 
@@ -21,6 +22,7 @@ from .accounts import AccountEmailSerializer, AccountErrorSerializer, AccountVie
 from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart
 from .emails import send_order_created_emails
 from .models import Customer, SiteOrder, SiteOrderItem
+from .pricing import is_wholesale
 from .tasks import send_site_order_to_1c
 
 
@@ -131,17 +133,18 @@ class SiteOrderDetailSerializer(SiteOrderSummarySerializer):
         read_only_fields = fields
 
 
-def _priced_delivery(delivery, item_count, goods_total):
+def _priced_delivery(delivery, item_count, goods_total, *, wholesale=False):
     method = delivery["method"]
     if method == SiteOrder.DeliveryMethod.PICKUP:
-        if not settings.SHOP_PICKUP_ENABLED:
+        delivery_settings = DeliverySettings.load()
+        if not delivery_settings.pickup_enabled:
             raise serializers.ValidationError({"delivery": {"method": ["Самовывоз недоступен."]}})
-        return {"delivery_method": method, "address": settings.SHOP_PICKUP_ADDRESS, "delivery_price": ZERO}
+        return {"delivery_method": method, "address": delivery_settings.pickup_address, "delivery_price": ZERO}
 
     city_guid = delivery["city_guid"]
     to_point = method == SiteOrder.DeliveryMethod.POINT
     try:
-        tariff = find_tariff(city_guid, to_point, item_count, goods_total, delivery["tariff_id"])
+        tariff = find_tariff(city_guid, to_point, item_count, goods_total, delivery["tariff_id"], wholesale=wholesale)
         if tariff is None:
             raise serializers.ValidationError({
                 "delivery": {"tariff_id": ["Доставка по выбранному тарифу недоступна, выберите заново"]},
@@ -231,7 +234,7 @@ class SiteOrdersView(SiteOrderView):
         if not available:
             return Response({"detail": "В корзине нет товаров для заказа"}, status=status.HTTP_400_BAD_REQUEST)
         goods_total = snapshot["total"]
-        delivery = _priced_delivery(data["delivery"], len(available), goods_total)
+        delivery = _priced_delivery(data["delivery"], len(available), goods_total, wholesale=is_wholesale(request.user))
         total = goods_total + delivery["delivery_price"]
         if total != data["expected_total"]:
             conflict = OrderPricesChangedSerializer({"code": "prices_changed", "cart": snapshot})

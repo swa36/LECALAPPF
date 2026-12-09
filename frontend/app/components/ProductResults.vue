@@ -51,7 +51,7 @@ async function navigatePage(page: number) {
           :ref="buttonProps.ref"
           v-bind="paginationButton"
           tag="a"
-          :href="href"
+          :href="href ?? undefined"
           icon
           :color="buttonProps.color"
           :aria-label="buttonProps['aria-label']"
@@ -74,7 +74,7 @@ async function navigatePage(page: number) {
         <v-btn
           v-bind="paginationButton"
           tag="a"
-          :href="href"
+          :href="href ?? undefined"
           :icon="control.icon"
           :aria-label="control['aria-label']"
           @click="followPage($event, navigate)"

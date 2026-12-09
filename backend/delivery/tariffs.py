@@ -1,9 +1,8 @@
 from decimal import ROUND_HALF_UP, Decimal, DecimalException, InvalidOperation
 from typing import TypedDict
 
-from django.conf import settings
-
 from .clients import DeliveryUnavailable, apiship_request, response_rows
+from .models import DeliverySettings, allowed_providers
 from .parcel import order_parcel
 
 
@@ -49,9 +48,16 @@ def _nonnegative_int(value) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
-def calculate(city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal) -> list[Tariff]:
+def calculate(
+    city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, *, wholesale: bool = False,
+) -> list[Tariff]:
+    # Службы, способы и скрытые тарифы задаются в админке («Транспортные компании»).
+    allowed = allowed_providers(to_point=pickup_point, wholesale=wholesale)
+    if not allowed:
+        return []
     data = apiship_request("post", "calculator", json={
-        "from": settings.APISHIP_SENDER,
+        "from": DeliverySettings.load().sender(),
+        "providerKeys": list(allowed),
         "to": {"countryCode": "RU", "cityGuid": city_guid},
         "places": [order_parcel(item_count)],
         # Оставляем время на получение ответа после расчёта у перевозчиков.
@@ -69,7 +75,7 @@ def calculate(city_guid: str, pickup_point: bool, item_count: int, declared_valu
     conflicting_ids = set()
     for provider in response_rows(providers):
         key = provider.get("providerKey")
-        if not isinstance(key, str) or not key:
+        if not isinstance(key, str) or key not in allowed:
             continue
         provider_name = provider.get("providerName")
         if not isinstance(provider_name, str) or not provider_name:
@@ -77,7 +83,7 @@ def calculate(city_guid: str, pickup_point: bool, item_count: int, declared_valu
         for row in response_rows(provider.get("tariffs")):
             tariff_id = _nonnegative_int(row.get("tariffId"))
             price = _price(row)
-            if not tariff_id or price is None:
+            if not tariff_id or price is None or tariff_id in allowed[key]:
                 continue
             name = row.get("tariffName")
             tariff = Tariff(
@@ -98,9 +104,10 @@ def calculate(city_guid: str, pickup_point: bool, item_count: int, declared_valu
 
 def find_tariff(
     city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, tariff_id: int,
+    *, wholesale: bool = False,
 ) -> Tariff | None:
     return next(
-        (tariff for tariff in calculate(city_guid, pickup_point, item_count, declared_value)
+        (tariff for tariff in calculate(city_guid, pickup_point, item_count, declared_value, wholesale=wholesale)
          if tariff["id"] == tariff_id),
         None,
     )

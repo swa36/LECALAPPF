@@ -1,0 +1,286 @@
+<script setup lang="ts">
+import type { components } from '~/types/api'
+import { apiResponseStatus } from '~/utils/apiError'
+import { formatCartPrice } from '~/utils/cart'
+import { checkoutErrors, checkoutTotal, phoneDigits, validateCheckout, type CheckoutDelivery, type CheckoutFields } from '~/utils/checkout'
+
+type Schemas = components['schemas']
+
+const props = defineProps<{ goodsTotal: number }>()
+
+const api = useStorefrontApi()
+const { me } = useAuth()
+const { cart } = useCart()
+const payment = useOrderPayment()
+
+const options = ref<Schemas['DeliveryOptions'] | null>(null)
+const publicId = ref<string | null>(null)
+const optionsFailed = ref(false)
+
+const recipient = reactive({ last_name: '', first_name: '', email: '', phone: '', inn: '', organization: '' })
+const comment = ref('')
+const personalDataConsent = ref(false)
+const receiptConsent = ref(false)
+const tab = ref<'delivery' | 'pickup'>('delivery')
+const courierDelivery = ref<CheckoutDelivery>({ method: 'courier' })
+const deliveryPrice = ref(0)
+const errors = ref<Record<string, string>>({})
+const pending = ref<'card' | 'invoice' | null>(null)
+const notice = ref('')
+
+watch(me, (user) => {
+  if (!user) return
+  recipient.last_name ||= user.last_name
+  recipient.first_name ||= user.first_name
+  recipient.email ||= user.email
+  recipient.phone ||= user.phone
+  recipient.inn ||= user.inn ?? ''
+  recipient.organization ||= user.organization ?? ''
+}, { immediate: true })
+
+onMounted(async () => {
+  try {
+    const [delivery, payments] = await Promise.all([
+      api.get<Schemas['DeliveryOptions']>('/api/v1/delivery/options/'),
+      api.get<Schemas['PaymentOptions']>('/api/v1/payments/cloudpayments/options/'),
+    ])
+    options.value = delivery
+    publicId.value = payments.public_id
+    if (!delivery.delivery_enabled && delivery.pickup) tab.value = 'pickup'
+  } catch {
+    optionsFailed.value = true
+  }
+})
+
+const deliveryEnabled = computed(() => options.value?.delivery_enabled ?? false)
+const pickup = computed(() => options.value?.pickup ?? null)
+const delivery = computed<CheckoutDelivery>(() => tab.value === 'pickup' ? { method: 'pickup' } : courierDelivery.value)
+const shippingPrice = computed(() => tab.value === 'pickup' ? 0 : deliveryPrice.value)
+const total = computed(() => checkoutTotal(props.goodsTotal, shippingPrice.value))
+
+function fields(paymentMethod: 'card' | 'invoice'): CheckoutFields {
+  return {
+    ...recipient,
+    personal_data_consent: personalDataConsent.value,
+    receipt_consent: receiptConsent.value,
+    payment_method: paymentMethod,
+    delivery: delivery.value,
+  }
+}
+
+function requestBody(paymentMethod: 'card' | 'invoice'): Schemas['CreateSiteOrder'] {
+  const invoice = paymentMethod === 'invoice'
+  return {
+    last_name: recipient.last_name.trim(),
+    first_name: recipient.first_name.trim(),
+    email: recipient.email.trim(),
+    phone: phoneDigits(recipient.phone),
+    inn: invoice ? recipient.inn.trim() : (recipient.inn.trim() || null),
+    organization: invoice ? recipient.organization.trim() : (recipient.organization.trim() || null),
+    comment: comment.value.trim(),
+    delivery: Object.fromEntries(Object.entries(delivery.value).filter(([, value]) => value !== undefined && value !== '')) as Schemas['OrderDeliveryInput'],
+    payment_method: paymentMethod,
+    expected_total: total.value,
+    receipt_consent: receiptConsent.value,
+    personal_data_consent: personalDataConsent.value,
+    idempotency_key: crypto.randomUUID(),
+  }
+}
+
+async function payByCard(order: Schemas['SiteOrderCreated']) {
+  const result = await payment.pay(`/api/v1/pay/${order.payment_token}/payment-data/`)
+  const status = result === 'success' ? 'paid' : 'fail'
+  await navigateTo({ path: '/checkout/result/', query: { status, number: order.number, token: order.payment_token } })
+}
+
+async function submit(paymentMethod: 'card' | 'invoice') {
+  if (pending.value) return
+  notice.value = ''
+  errors.value = validateCheckout(fields(paymentMethod))
+  if (Object.keys(errors.value).length) {
+    await nextTick()
+    document.querySelector<HTMLElement>('.checkout .v-input--error input, .checkout .v-input--error textarea')?.focus()
+    return
+  }
+
+  pending.value = paymentMethod
+  try {
+    await api.get<void>('/api/v1/account/csrf/')
+    const order = await api.request<Schemas['SiteOrderCreated']>('/api/v1/orders/', { method: 'POST', body: requestBody(paymentMethod) })
+    if (order.payment_method === 'card') {
+      await payByCard(order)
+    } else {
+      await navigateTo({ path: '/checkout/result/', query: { status: 'invoice', number: order.number, token: order.payment_token } })
+    }
+  } catch (error) {
+    const status = apiResponseStatus(error)
+    const data = (error as { data?: unknown } | null)?.data
+    if (status === 409 && (data as Schemas['OrderPricesChanged'] | undefined)?.code === 'prices_changed') {
+      cart.value = (data as Schemas['OrderPricesChanged']).cart
+      notice.value = 'Цены изменились, проверьте заказ.'
+    } else if (status === 400) {
+      errors.value = checkoutErrors(data)
+      if (!Object.keys(errors.value).length) errors.value = { form: 'Проверьте данные заказа.' }
+    } else if (status === 503) {
+      errors.value = { form: (data as { detail?: string } | undefined)?.detail || 'Доставка временно недоступна. Выберите самовывоз или попробуйте позже.' }
+    } else {
+      errors.value = { form: 'Не удалось оформить заказ. Попробуйте ещё раз.' }
+    }
+  } finally {
+    pending.value = null
+  }
+}
+</script>
+
+<template>
+  <form class="checkout" method="post" novalidate @submit.prevent="submit(publicId ? 'card' : 'invoice')">
+    <v-defaults-provider :defaults="{ VTextField: { variant: 'outlined', density: 'comfortable' }, VTextarea: { variant: 'outlined', density: 'comfortable' }, VAutocomplete: { variant: 'outlined', density: 'comfortable' }, VCombobox: { variant: 'outlined', density: 'comfortable' }, VSelect: { variant: 'outlined', density: 'comfortable' } }">
+      <section class="checkout-block" aria-labelledby="recipient-title">
+        <h2 id="recipient-title" class="checkout-title">Получатель</h2>
+        <v-row dense>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.last_name" label="Фамилия" name="last_name" autocomplete="family-name" maxlength="150" :error-messages="errors.last_name" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.first_name" label="Имя" name="first_name" autocomplete="given-name" maxlength="150" :error-messages="errors.first_name" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.email" label="E-mail" name="email" type="email" autocomplete="email" maxlength="254" :error-messages="errors.email" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.phone" label="Телефон" name="phone" type="tel" autocomplete="tel" placeholder="+7 900 123-45-67" :error-messages="errors.phone" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.organization" label="Организация" name="organization" autocomplete="organization" maxlength="255" hint="Нужна для счёта" persistent-hint :error-messages="errors.organization" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.inn" label="ИНН" name="inn" inputmode="numeric" maxlength="12" hint="Нужен для счёта" persistent-hint :error-messages="errors.inn" />
+          </v-col>
+        </v-row>
+      </section>
+
+      <section class="checkout-block" aria-labelledby="delivery-title">
+        <h2 id="delivery-title" class="checkout-title">Способ получения</h2>
+        <v-progress-linear v-if="!options && !optionsFailed" indeterminate color="primary" />
+        <v-alert v-else-if="optionsFailed" type="error" variant="tonal" role="alert">
+          Не удалось загрузить способы получения. Обновите страницу.
+        </v-alert>
+        <template v-else>
+          <v-tabs v-model="tab" color="primary-darken" class="mb-4" aria-label="Способ получения">
+            <v-tab v-if="deliveryEnabled" value="delivery">Доставка</v-tab>
+            <v-tab v-if="pickup" value="pickup">Самовывоз</v-tab>
+          </v-tabs>
+          <CheckoutDeliveryPicker
+            v-if="tab === 'delivery' && deliveryEnabled"
+            v-model="courierDelivery"
+            v-model:price="deliveryPrice"
+            :maps-key="options?.maps_key ?? null"
+            :errors="errors"
+            :goods-total="goodsTotal"
+          />
+          <p v-else-if="tab === 'pickup' && pickup">Забрать заказ: {{ pickup.address }}</p>
+          <p v-else class="text-muted">Доставка временно недоступна. Свяжитесь с нами, и мы подскажем, как получить заказ.</p>
+        </template>
+      </section>
+
+      <section class="checkout-block" aria-labelledby="comment-title">
+        <h2 id="comment-title" class="checkout-title">Комментарий к заказу</h2>
+        <v-textarea v-model="comment" name="comment" label="Комментарий" rows="3" auto-grow maxlength="2000" :error-messages="errors.comment" />
+      </section>
+
+      <section class="checkout-block">
+        <v-checkbox v-model="personalDataConsent" density="compact" hide-details="auto" :error-messages="errors.personal_data_consent">
+          <template #label>
+            <span>Согласен на обработку персональных данных по <NuxtLink to="/policy/" target="_blank" @click.stop>политике конфиденциальности</NuxtLink></span>
+          </template>
+        </v-checkbox>
+        <v-checkbox
+          v-if="publicId"
+          v-model="receiptConsent"
+          density="compact"
+          hide-details="auto"
+          label="Согласен получить кассовый чек на e-mail (нужно для оплаты картой)"
+          :error-messages="errors.receipt_consent"
+        />
+      </section>
+
+      <div class="checkout-total" aria-live="polite">
+        <p><span>Товары</span><span>{{ formatCartPrice(goodsTotal) }}</span></p>
+        <p><span>Доставка</span><span>{{ tab === 'pickup' ? 'Самовывоз' : deliveryPrice ? formatCartPrice(deliveryPrice) : '—' }}</span></p>
+        <p class="checkout-sum"><span>Итого</span><strong>{{ formatCartPrice(total) }}</strong></p>
+      </div>
+
+      <v-alert v-if="notice" type="warning" variant="tonal" class="mb-4" role="alert">{{ notice }}</v-alert>
+      <v-alert v-if="errors.form" type="error" variant="tonal" class="mb-4" role="alert">{{ errors.form }}</v-alert>
+
+      <div class="checkout-actions">
+        <v-btn
+          v-if="publicId"
+          color="primary"
+          size="large"
+          :loading="pending === 'card'"
+          :disabled="pending !== null || !options"
+          @click="submit('card')"
+        >
+          Оплатить онлайн
+        </v-btn>
+        <v-btn
+          :color="publicId ? undefined : 'primary'"
+          :variant="publicId ? 'outlined' : 'flat'"
+          size="large"
+          :loading="pending === 'invoice'"
+          :disabled="pending !== null || !options"
+          @click="submit('invoice')"
+        >
+          Получить счёт
+        </v-btn>
+      </div>
+    </v-defaults-provider>
+  </form>
+</template>
+
+<style scoped>
+.checkout {
+  display: grid;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.checkout-block {
+  padding: 16px;
+  border: 1px solid rgb(var(--v-border-color));
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.checkout-title {
+  margin-bottom: 12px;
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+
+.checkout-total {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+}
+
+.checkout-total p {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.checkout-sum strong {
+  font-size: 1.25rem;
+}
+
+.checkout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+</style>

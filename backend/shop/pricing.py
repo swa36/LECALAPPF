@@ -11,5 +11,10 @@ def price_field(user) -> str:
     return "retail_price"
 
 
+def is_wholesale(user) -> bool:
+    """Оптовик — покупатель с любым оптовым типом цены."""
+    return price_field(user) != "retail_price"
+
+
 def unit_price(prices: Prices, field: str) -> Decimal:
     return Decimal(getattr(prices, field)) or Decimal(prices.retail_price)

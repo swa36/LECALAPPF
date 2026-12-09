@@ -104,6 +104,11 @@ await check('Неизвестный адрес верхнего уровня', '
 await check('Вход', '/login/', { marker: /<h1\b/i, noindex: true })
 await check('Регистрация', '/register/', { marker: /<h1\b/i, noindex: true })
 await check('Корзина', '/cart/', { marker: /<h1\b[^>]*>\s*Корзина\s*<\/h1>/i, noindex: true })
+await check('Результат оформления со счётом', '/checkout/result/?status=invoice&number=LP-000001', {
+  marker: /<h1\b[^>]*>\s*Заказ оформлен\s*<\/h1>/i,
+  noindex: true,
+})
+await check('Неизвестная ссылка оплаты', '/pay/00000000-0000-0000-0000-000000000000/', { status: 404 })
 await check('Восстановление пароля', '/password-reset/', { marker: /<h1\b/i, noindex: true })
 await check('Подтверждение сброса пароля', '/password-reset/confirm/', { marker: /<h1\b/i, noindex: true })
 await check('Кабинет без входа', '/account/', {

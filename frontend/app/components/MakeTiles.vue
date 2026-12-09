@@ -56,7 +56,8 @@ const unavailableLogos = ref(new Set<string>())
   font-weight: 700;
   text-align: center;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .make-tile:hover,

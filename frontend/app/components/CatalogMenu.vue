@@ -417,7 +417,7 @@ async function backToMakes() {
 }
 
 .catalog-tabs {
-  flex-shrink: 0;
+  flex: 0 0 auto;
   margin-bottom: 10px;
 }
 
@@ -551,6 +551,15 @@ async function backToMakes() {
   color: rgb(var(--v-theme-muted));
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+.catalog-status ul {
+  margin: -8px -8px 4px;
+}
+
+.catalog-status .catalog-row {
+  color: rgb(var(--v-theme-on-surface));
+  font-weight: 600;
 }
 
 .catalog-information {

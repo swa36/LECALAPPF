@@ -50,11 +50,33 @@ def _word_matches(patterns, fields):
     return criteria
 
 
+def _alias_slugs(word: str) -> list[str]:
+    root = stem(word).replace("ё", "е")
+    if len(root) < 3 or not root.isalpha():
+        return []
+    return [
+        slug for slug, names in MAKE_ALIASES.items()
+        if any(name.replace("ё", "е").startswith(root) for name in names)
+    ]
+
+
+def _patterns_with_make_aliases(words: list[str]) -> list[str]:
+    """Русское название марки («тойоту») совпадает и с её латинским именем."""
+    slugs_by_word = {word: _alias_slugs(word) for word in words}
+    all_slugs = {slug for slugs in slugs_by_word.values() for slug in slugs}
+    names = dict(Make.objects.filter(slug__in=all_slugs).values_list("slug", "name")) if all_slugs else {}
+    patterns = []
+    for word in words:
+        alternatives = [word_regex(word), *(re.escape(names[slug]) for slug in slugs_by_word[word] if slug in names)]
+        patterns.append(alternatives[0] if len(alternatives) == 1 else "(?:" + "|".join(alternatives) + ")")
+    return patterns
+
+
 def search_items(words: list[str], *, query: str | None = None) -> list[tuple[str, int, str, str]]:
     if not words:
         return []
 
-    patterns = [word_regex(word) for word in words]
+    patterns = _patterns_with_make_aliases(words)
     product_fields = ("article_1C", "code_1C", "category__name")
     link_fields = (
         "site_name", "generation__car_model__make__name", "generation__car_model__name",

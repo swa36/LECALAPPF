@@ -134,6 +134,15 @@ class SearchTests(TestCase):
             with self.subTest(query=query):
                 self.assertEqual(self.search(q=query)["vehicles"], expected)
 
+    def test_search_results_match_russian_make_names(self):
+        film = product("Рабочее наименование")
+        camry = link(film, make="Toyota", model="Camry", site_name="Бронеплёнка для фар Toyota Camry")
+        link(film, make="Kia", model="Rio", site_name="Бронеплёнка для фар Kia Rio")
+        for query in ("тойота", "плёнка тойота", "Тойоту camry"):
+            with self.subTest(query=query):
+                data = self.search(q=query)
+                self.assertEqual([row["path"] for row in data["results"]], [link_path(camry)])
+
     def test_single_word_suggestions_put_makes_before_models_within_limit(self):
         film = product("Плёнка")
         make = link(film, make="Ford", model="Focus").generation.car_model.make

@@ -80,6 +80,11 @@ defineEmits<{ 'update:modelValue': [zone: string | undefined] }>()
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-block: 2px;
+    scrollbar-width: none;
+  }
+
+  .zone-chips::-webkit-scrollbar {
+    display: none;
   }
 
   .zone-chips button {

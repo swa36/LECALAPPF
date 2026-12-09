@@ -65,6 +65,7 @@ class SearchTests(TestCase):
                     "article": item.article_1C,
                     "price": 1000,
                     "image": None,
+                    "images": [],
                     "vehicle": None,
                     "cart_item": {"product": item.slug, "applicability": None},
                 }])

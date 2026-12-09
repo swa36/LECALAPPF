@@ -101,25 +101,34 @@ class CarNotFoundSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
-def _product_main_images(lookup):
-    images = Images.objects.filter(main=True).exclude(image="").order_by("pk")
-    return Prefetch(lookup, queryset=images, to_attr="site_main_images")
+# Сколько фото карточка листает при наведении (как на newVDF).
+CARD_IMAGES_LIMIT = 7
+
+
+def _product_images(lookup):
+    # Порядок как на странице товара: главное фото первым, дальше по порядку загрузки.
+    images = Images.objects.exclude(image="").order_by("-main", "pk")
+    return Prefetch(lookup, queryset=images, to_attr="site_images")
 
 
 def card_queryset_products(qs):
-    return qs.select_related("prices").prefetch_related(_product_main_images("images"))
+    return qs.select_related("prices").prefetch_related(_product_images("images"))
 
 
 def card_queryset_links(qs):
-    images = ApplicabilityImage.objects.filter(is_main=True).exclude(image="").order_by("order", "pk")
+    images = ApplicabilityImage.objects.exclude(image="").order_by("order", "pk")
     return qs.select_related("product__prices", "generation__car_model__make").prefetch_related(
-        Prefetch("images", queryset=images, to_attr="site_main_images"),
-        _product_main_images("product__images"),
+        Prefetch("images", queryset=images, to_attr="site_images"),
+        _product_images("product__images"),
     )
 
 
-def _main_image(images) -> str | None:
-    return images[0].image.url if images else None
+def _main_image(images, flag) -> str | None:
+    return next((image.image.url for image in images if getattr(image, flag)), None)
+
+
+def _image_urls(*groups) -> list[str]:
+    return [image.image.url for group in groups for image in group][:CARD_IMAGES_LIMIT]
 
 
 class CardPriceField(serializers.DecimalField):
@@ -157,6 +166,7 @@ class ProductCardSerializer(serializers.Serializer):
     article = serializers.CharField(source="article_1C")
     price = CardPriceField(source="*")
     image = serializers.SerializerMethodField()
+    images = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
     cart_item = serializers.SerializerMethodField()
 
@@ -164,7 +174,10 @@ class ProductCardSerializer(serializers.Serializer):
         return product_path(product)
 
     def get_image(self, product) -> str | None:
-        return _main_image(product.site_main_images)
+        return _main_image(product.site_images, "main")
+
+    def get_images(self, product) -> list[str]:
+        return _image_urls(product.site_images)
 
     # Вложенный enum сохраняет null при постобработке схемы drf-spectacular.
     @extend_schema_field({"type": "object", "nullable": True, "allOf": [{"enum": [None]}]})
@@ -183,6 +196,7 @@ class LinkCardSerializer(serializers.Serializer):
     article = serializers.CharField(source="product.article_1C")
     price = CardPriceField(source="product")
     image = serializers.SerializerMethodField()
+    images = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
     cart_item = serializers.SerializerMethodField()
 
@@ -190,7 +204,10 @@ class LinkCardSerializer(serializers.Serializer):
         return link_path(link)
 
     def get_image(self, link) -> str | None:
-        return _main_image(link.site_main_images) or _main_image(link.product.site_main_images)
+        return _main_image(link.site_images, "is_main") or _main_image(link.product.site_images, "main")
+
+    def get_images(self, link) -> list[str]:
+        return _image_urls(link.site_images, link.product.site_images)
 
     @extend_schema_field(VehicleSummarySerializer)
     def get_vehicle(self, link):

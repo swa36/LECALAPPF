@@ -19,85 +19,35 @@ function markUnavailable(event: Event) {
   const src = (event.currentTarget as HTMLImageElement).getAttribute('src')
   if (src) unavailableImages.value.add(src)
 }
-
-function movePhoto(direction: -1 | 1) {
-  const next = currentIndex.value + direction
-  if (next >= 0 && next < props.images.length) currentIndex.value = next
-}
 </script>
 
 <template>
   <div class="product-gallery">
-    <v-dialog
+    <button
       v-if="currentImage"
-      v-model="dialog"
-      fullscreen
-      aria-label="Фотографии товара"
-      @keydown.left.prevent="movePhoto(-1)"
-      @keydown.right.prevent="movePhoto(1)"
+      class="gallery-stage gallery-preview"
+      type="button"
+      aria-label="Открыть фотографии во весь экран"
+      @click="dialog = true"
     >
-      <template #activator="{ props: activatorProps }">
-        <button
-          v-bind="activatorProps"
-          class="gallery-stage gallery-preview"
-          type="button"
-          aria-label="Открыть фотографии во весь экран"
-        >
-          <img
-            v-if="!photoUnavailable"
-            :key="currentImage.url"
-            :src="currentImage.url"
-            :alt="currentImage.alt"
-            @error="markUnavailable"
-          >
-          <span v-else class="gallery-placeholder">Фото недоступно</span>
-          <span class="gallery-expand" aria-hidden="true">
-            <v-icon icon="mdi-fullscreen" size="24" />
-          </span>
-        </button>
-      </template>
-
-      <v-card class="gallery-dialog">
-        <v-toolbar color="surface" density="compact">
-          <v-toolbar-title><span aria-live="polite">Фото {{ currentIndex + 1 }} из {{ images.length }}</span></v-toolbar-title>
-          <v-btn icon="mdi-close" aria-label="Закрыть фотографии" @click="dialog = false" />
-        </v-toolbar>
-
-        <div class="gallery-dialog-body">
-          <v-btn
-            v-if="images.length > 1"
-            icon="mdi-chevron-left"
-            variant="tonal"
-            aria-label="Предыдущее фото"
-            :aria-disabled="currentIndex === 0"
-            @click="movePhoto(-1)"
-          />
-          <div class="gallery-dialog-image">
-            <img
-              v-if="!photoUnavailable"
-              :key="currentImage.url"
-              :src="currentImage.url"
-              :alt="currentImage.alt"
-              @error="markUnavailable"
-            >
-            <span v-else class="gallery-placeholder">Фото недоступно</span>
-          </div>
-          <v-btn
-            v-if="images.length > 1"
-            icon="mdi-chevron-right"
-            variant="tonal"
-            aria-label="Следующее фото"
-            :aria-disabled="currentIndex === images.length - 1"
-            @click="movePhoto(1)"
-          />
-        </div>
-      </v-card>
-    </v-dialog>
+      <img
+        v-if="!photoUnavailable"
+        :key="currentImage.url"
+        :src="currentImage.url"
+        :alt="currentImage.alt"
+        @error="markUnavailable"
+      >
+      <span v-else class="gallery-placeholder">Фото недоступно</span>
+      <span class="gallery-expand" aria-hidden="true">
+        <v-icon icon="mdi-magnify-plus-outline" size="22" />
+      </span>
+    </button>
 
     <div v-else class="gallery-stage gallery-placeholder">
       <v-icon icon="mdi-image-outline" size="48" aria-hidden="true" />
       <span>Фото пока нет</span>
     </div>
+    <ImageLightbox v-model="dialog" v-model:index="currentIndex" :images="images" />
 
     <div v-if="images.length > 1" class="gallery-thumbs" role="group" aria-label="Миниатюры фотографий">
       <button
@@ -201,34 +151,5 @@ function movePhoto(direction: -1 | 1) {
 .gallery-preview:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary-darken));
   outline-offset: -2px;
-}
-
-.gallery-dialog {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100%;
-}
-
-.gallery-dialog-body {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(4px, 1.5vw, 16px);
-  padding: clamp(6px, 2vw, 24px);
-  background: rgb(var(--v-theme-background));
-}
-
-.gallery-dialog-body :deep(.v-btn[aria-disabled='true']) {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.gallery-dialog-image {
-  display: grid;
-  grid-column: 2;
-  align-self: stretch;
-  min-height: 0;
-  place-items: center;
 }
 </style>

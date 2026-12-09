@@ -44,7 +44,7 @@ class ProductListTests(MediaMixin, TestCase):
             "results": [
                 {
                     "kind": "product", "path": f"/product/{item.slug}/", "name": item.name,
-                    "article": item.article_1C, "price": 1000, "image": None, "vehicle": None,
+                    "article": item.article_1C, "price": 1000, "image": None, "images": [], "vehicle": None,
                     "cart_item": {"product": item.slug, "applicability": None},
                 }
                 for item in (root_product, leaf_product)
@@ -83,6 +83,7 @@ class ProductListTests(MediaMixin, TestCase):
         self.assertEqual(data["results"], [{
             "kind": "link", "path": f"/cars/aito/m5/i/{film.slug}/", "name": fitment.site_name,
             "article": film.article_1C, "price": 1250.50, "image": main_photo.image.url,
+            "images": [alternate.image.url, main_photo.image.url, film.images.get().image.url],
             "vehicle": {"title": "AITO M5 I 2023-", "path": "/cars/aito/m5/i/"},
             "cart_item": {"product": film.slug, "applicability": fitment.pk},
         }])
@@ -108,6 +109,27 @@ class ProductListTests(MediaMixin, TestCase):
                 cards = {card["article"]: card for card in self.listing(**params)["results"]}
                 self.assertEqual(cards[film.article_1C]["image"], main_photo.image.url)
                 self.assertIsNone(cards[without_main.article_1C]["image"])
+
+    def test_card_images_follow_detail_order_and_are_capped(self):
+        film = product("Плёнка", images=9)
+        cover = film.images.get(filename="5.png")
+        film.images.update(main=False)
+        cover.main = True
+        cover.save(update_fields=["main"])
+        product_urls = [cover.image.url] + [
+            image.image.url for image in film.images.exclude(pk=cover.pk).order_by("pk")
+        ]
+        fitment = link(film, images=2)
+        link_urls = [image.image.url for image in fitment.images.order_by("order", "pk")]
+        bare = product("Без фото")
+        link(bare, model="M7")
+
+        cards = {card["article"]: card for card in self.listing()["results"]}
+        self.assertEqual(cards[film.article_1C]["images"], product_urls[:7])
+        self.assertEqual(cards[bare.article_1C]["images"], [])
+
+        linked = {card["name"]: card for card in self.listing(make="aito")["results"]}
+        self.assertEqual(linked[fitment.site_name]["images"], (link_urls + product_urls)[:7])
 
     def test_zone_filter_and_facets(self):
         lights = Zone.objects.create(uuid_1C=uuid4(), slug="lights", name="Фары", order=1)

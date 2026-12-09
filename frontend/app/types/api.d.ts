@@ -864,6 +864,7 @@ export interface components {
             /** Format: double */
             price: number | null;
             readonly image: string | null;
+            readonly images: string[];
             readonly vehicle: components["schemas"]["VehicleSummary"];
             readonly cart_item: components["schemas"]["CartItemReference"];
         };
@@ -1041,6 +1042,7 @@ export interface components {
             /** Format: double */
             price: number | null;
             readonly image: string | null;
+            readonly images: string[];
             readonly vehicle: null | null;
             readonly cart_item: components["schemas"]["CartItemReference"];
         };

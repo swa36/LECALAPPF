@@ -1,31 +1,110 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
 import { formatPrice } from '~/utils/format'
+import { hoverImageIndex, swipeImageIndex } from '~/utils/imageCarousel'
 
-defineProps<{ card: components['schemas']['Card'] }>()
+const props = defineProps<{ card: components['schemas']['Card'] }>()
 
-const unavailableImage = ref<string | null>(null)
+const photos = computed(() => props.card.images.length ? props.card.images : props.card.image ? [props.card.image] : [])
+const lightboxImages = computed(() => photos.value.map(url => ({ url, alt: props.card.name })))
+const unavailable = ref(new Set<string>())
+const current = ref(0)
+// Остальные фото грузятся, только когда на карточку навели или начали листать.
+const stackReady = ref(false)
+const lightbox = ref(false)
+const lightboxIndex = ref(0)
+let touchStartX = 0
+let swiped = false
+
+watch(photos, () => {
+  current.value = 0
+  unavailable.value.clear()
+})
+
+function onPointerMove(event: PointerEvent) {
+  if (event.pointerType !== 'mouse' || photos.value.length < 2) return
+  stackReady.value = true
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  current.value = hoverImageIndex(event.clientX - rect.left, rect.width, photos.value.length)
+}
+
+function onTouchStart(event: TouchEvent) {
+  stackReady.value = true
+  swiped = false
+  touchStartX = event.touches[0]?.clientX ?? 0
+}
+
+function onTouchEnd(event: TouchEvent) {
+  const delta = touchStartX - (event.changedTouches[0]?.clientX ?? touchStartX)
+  if (Math.abs(delta) > 10) swiped = true
+  current.value = swipeImageIndex(current.value, delta, photos.value.length)
+}
+
+function onPhotoClick(event: MouseEvent) {
+  if (!swiped) return
+  event.preventDefault()
+  swiped = false
+}
+
+function openLightbox() {
+  lightboxIndex.value = current.value
+  lightbox.value = true
+}
 </script>
 
 <template>
   <article class="product-card">
-    <NuxtLink :to="card.path" class="product-link">
-      <div class="product-photo">
-        <img
-          v-if="card.image && card.image !== unavailableImage"
-          :src="card.image"
-          alt=""
-          loading="lazy"
-          @error="unavailableImage = card.image"
-        >
-        <v-icon v-else icon="mdi-car-side" size="64" aria-hidden="true" />
+    <div class="product-photo-wrap">
+      <NuxtLink
+        :to="card.path"
+        class="product-photo"
+        :aria-label="card.name"
+        @pointermove="onPointerMove"
+        @pointerleave="current = 0"
+        @touchstart.passive="onTouchStart"
+        @touchend.passive="onTouchEnd"
+        @click="onPhotoClick"
+      >
+        <template v-for="(url, index) in photos" :key="url + index">
+          <img
+            v-if="(index === 0 || stackReady) && !unavailable.has(url)"
+            :src="url"
+            alt=""
+            loading="lazy"
+            draggable="false"
+            class="product-photo-img"
+            :class="{ active: index === current }"
+            @error="unavailable.add(url)"
+          >
+        </template>
+        <v-icon
+          v-if="!photos.length || unavailable.has(photos[current] ?? '')"
+          icon="mdi-car-side"
+          size="64"
+          aria-hidden="true"
+        />
+      </NuxtLink>
+      <button
+        v-if="photos.length"
+        type="button"
+        class="product-zoom"
+        aria-label="Посмотреть фото"
+        @click="openLightbox"
+      >
+        <v-icon icon="mdi-magnify-plus-outline" size="20" />
+      </button>
+      <div v-if="photos.length > 1" class="product-dots" aria-hidden="true">
+        <span v-for="(_, index) in photos" :key="index" :class="{ active: index === current }" />
       </div>
+    </div>
+    <NuxtLink :to="card.path" class="product-link">
       <div class="product-name">{{ card.name }}</div>
       <div class="product-meta">Арт. {{ card.article }}</div>
       <div v-if="card.kind === 'link'" class="product-meta">{{ card.vehicle.title }}</div>
       <div class="product-price">{{ formatPrice(card.price) }}</div>
     </NuxtLink>
     <AddToCartButton :item="card.cart_item" :disabled="(card.price ?? 0) <= 0" />
+    <ImageLightbox v-if="photos.length" v-model="lightbox" v-model:index="lightboxIndex" :images="lightboxImages" />
   </article>
 </template>
 
@@ -48,6 +127,86 @@ const unavailableImage = ref<string | null>(null)
   border-color: rgb(var(--v-theme-primary));
 }
 
+.product-photo-wrap {
+  position: relative;
+}
+
+.product-photo {
+  position: relative;
+  display: grid;
+  height: clamp(122px, 19vw, 170px);
+  overflow: hidden;
+  place-items: center;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-chip));
+  color: rgb(var(--v-theme-muted));
+  touch-action: pan-y;
+}
+
+.product-photo-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 0.15s;
+  user-select: none;
+}
+
+.product-photo-img.active {
+  opacity: 1;
+}
+
+.product-zoom {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgb(var(--v-border-color));
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  color: rgb(var(--v-theme-primary-darken));
+  cursor: zoom-in;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.product-card:hover .product-zoom,
+.product-zoom:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .product-zoom {
+    opacity: 1;
+  }
+}
+
+.product-dots {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.product-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(var(--v-theme-muted), 0.45);
+}
+
+.product-dots span.active {
+  background: rgb(var(--v-theme-primary));
+}
+
 .product-link {
   display: flex;
   flex: 1;
@@ -56,28 +215,11 @@ const unavailableImage = ref<string | null>(null)
   text-decoration: none;
 }
 
-.product-photo {
-  display: grid;
-  height: clamp(122px, 19vw, 170px);
-  overflow: hidden;
-  place-items: center;
-  border-radius: 10px;
-  background: rgb(var(--v-theme-chip));
-  color: rgb(var(--v-theme-muted));
-}
-
-.product-photo img {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: contain;
-}
-
 .product-name {
   display: -webkit-box;
   overflow: hidden;
   min-height: 4.2em;
-  margin: 10px 0 6px;
+  margin: 0 0 6px;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;

@@ -1901,6 +1901,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        images:
+          type: array
+          items:
+            type: string
+          readOnly: true
         vehicle:
           allOf:
           - $ref: '#/components/schemas/VehicleSummary'
@@ -1913,6 +1918,7 @@ components:
       - article
       - cart_item
       - image
+      - images
       - kind
       - name
       - path
@@ -2407,6 +2413,11 @@ components:
           type: string
           nullable: true
           readOnly: true
+        images:
+          type: array
+          items:
+            type: string
+          readOnly: true
         vehicle:
           type: object
           nullable: true
@@ -2422,6 +2433,7 @@ components:
       - article
       - cart_item
       - image
+      - images
       - kind
       - name
       - path

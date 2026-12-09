@@ -78,9 +78,10 @@ if (error.value) throw listingError(error.value)
     tabindex="-1"
   >
     <h2 v-if="title" class="text-h6 font-weight-bold mb-3">{{ title }}</h2>
-    <div class="list-layout" :class="{ 'with-zones': hasZoneFilter }">
-      <div v-if="hasZoneFilter" class="list-filters">
-        <ZoneChips :zones="zones" :model-value="zone" @update:model-value="setZone" />
+    <div class="list-layout" :class="{ 'with-filters': hasZoneFilter || $slots.filters }">
+      <div v-if="hasZoneFilter || $slots.filters" class="list-filters">
+        <slot name="filters" />
+        <ZoneChips v-if="hasZoneFilter" :zones="zones" :model-value="zone" @update:model-value="setZone" />
       </div>
       <div class="list-content" :aria-busy="status === 'pending'">
         <div class="list-toolbar">
@@ -99,29 +100,17 @@ if (error.value) throw listingError(error.value)
             indeterminate
           />
         </div>
-        <template v-if="listing">
-          <ul v-if="listing.results.length" class="product-grid">
-            <li v-for="card in listing.results" :key="card.path">
-              <ProductCard :card="card" />
-            </li>
-          </ul>
-          <div v-else class="list-empty">
+        <ProductResults
+          v-if="listing"
+          :listing="listing"
+          :compact="hasZoneFilter || !!$slots.filters"
+          @update:page="setPage"
+        >
+          <template #empty>
             <p>Товаров пока нет</p>
             <NuxtLink to="/cars/">Подбор по авто</NuxtLink>
-          </div>
-          <v-pagination
-            v-if="listing.pages > 1"
-            :model-value="listing.page"
-            :length="listing.pages"
-            :total-visible="5"
-            class="list-pagination mt-4"
-            density="comfortable"
-            size="small"
-            rounded="lg"
-            active-color="primary"
-            @update:model-value="setPage"
-          />
-        </template>
+          </template>
+        </ProductResults>
       </div>
     </div>
   </section>
@@ -139,8 +128,10 @@ if (error.value) throw listingError(error.value)
   gap: 20px;
 }
 
-.list-filters,
-.list-empty {
+.list-filters {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
   padding: 16px;
   border: 1px solid rgb(var(--v-border-color));
   border-radius: 14px;
@@ -174,54 +165,15 @@ if (error.value) throw listingError(error.value)
   margin: 4px 0 6px;
 }
 
-.product-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  padding: 0;
-  list-style: none;
-}
-
-.list-empty a {
-  display: inline-block;
-  margin-top: 4px;
-  color: rgb(var(--v-theme-primary-darken));
-}
-
-.list-pagination :deep(.v-pagination__list) {
-  flex-wrap: wrap;
-}
-
 @media (min-width: 960px) {
-  .with-zones {
+  .with-filters {
     grid-template-columns: 220px minmax(0, 1fr);
-  }
-
-  .with-zones .product-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 959px) {
-  .product-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 660px) {
   .list-layout {
     gap: 14px;
-  }
-
-  .product-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-}
-
-@media (max-width: 350px) {
-  .product-grid {
-    grid-template-columns: 1fr;
   }
 }
 </style>

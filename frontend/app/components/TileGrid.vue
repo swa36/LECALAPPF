@@ -1,6 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   items: { title: string; subtitle?: string; path: string; image: string | null }[]
+  fallbackIcon?: string
 }>()
 
 const unavailableImages = ref(new Set<string>())
@@ -18,7 +19,7 @@ const unavailableImages = ref(new Set<string>())
             loading="lazy"
             @error="item.image && unavailableImages.add(item.image)"
           >
-          <v-icon v-else icon="mdi-car-side" size="64" aria-hidden="true" />
+          <v-icon v-else :icon="fallbackIcon ?? 'mdi-car-side'" size="64" aria-hidden="true" />
         </div>
         <div class="tile-caption">
           <strong>{{ item.title }}</strong>

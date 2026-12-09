@@ -388,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inquiries/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inquiries_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/": {
         parameters: {
             query?: never;
@@ -812,6 +828,30 @@ export interface components {
             banners: components["schemas"]["Banner"][];
             makes: components["schemas"]["MakeList"][];
         };
+        Inquiry: {
+            /** Тип */
+            kind: components["schemas"]["InquiryKindEnum"];
+            /** Имя */
+            name: string;
+            /** Телефон */
+            phone?: string;
+            /** E-mail */
+            email?: string;
+            /** Компания */
+            company?: string;
+            /** Город */
+            city?: string;
+            /** Сообщение */
+            message: string;
+            personal_data_consent: boolean;
+            website?: string;
+        };
+        /**
+         * @description * `wholesale` - Оптовикам
+         *     * `feedback` - Обратная связь
+         * @enum {string}
+         */
+        InquiryKindEnum: "wholesale" | "feedback";
         LinkCard: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2127,6 +2167,44 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Home"];
                 };
+            };
+        };
+    };
+    inquiries_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Inquiry"];
+                "application/x-www-form-urlencoded": components["schemas"]["Inquiry"];
+                "multipart/form-data": components["schemas"]["Inquiry"];
+            };
+        };
+        responses: {
+            /** @description Заявка принята. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ошибки по полям. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Слишком много заявок. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -198,3 +198,26 @@ class InvoiceSettings(models.Model):
 
     def __str__(self):
         return self.company_name
+
+
+class Inquiry(models.Model):
+    class Kind(models.TextChoices):
+        WHOLESALE = "wholesale", "Оптовикам"
+        FEEDBACK = "feedback", "Обратная связь"
+
+    kind = models.CharField("Тип", max_length=20, choices=Kind.choices)
+    name = models.CharField("Имя", max_length=150)
+    phone = models.CharField("Телефон", max_length=32, blank=True)
+    email = models.EmailField("E-mail", blank=True)
+    company = models.CharField("Компания", max_length=255, blank=True)
+    city = models.CharField("Город", max_length=150, blank=True)
+    message = models.TextField("Сообщение", max_length=5000)
+    created_at = models.DateTimeField("Получена", auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        verbose_name = "Заявка с сайта"
+        verbose_name_plural = "Заявки с сайта"
+
+    def __str__(self):
+        return f"{self.get_kind_display()}: {self.name}"

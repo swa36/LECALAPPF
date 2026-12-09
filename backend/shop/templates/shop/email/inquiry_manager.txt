@@ -1,0 +1,11 @@
+Новая заявка с сайта: {{ inquiry.get_kind_display }}.
+
+Имя: {{ inquiry.name }}
+{% if inquiry.phone %}Телефон: {{ inquiry.phone }}
+{% endif %}{% if inquiry.email %}Электронная почта: {{ inquiry.email }}
+{% endif %}{% if inquiry.company %}Компания: {{ inquiry.company }}
+{% endif %}{% if inquiry.city %}Город: {{ inquiry.city }}
+{% endif %}
+{{ inquiry.message }}
+
+Открыть заявку в админке: {{ admin_url }}

@@ -4,6 +4,7 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.renderers import JSONRenderer
 
+from shop.inquiries import InquiryView
 from shop.orders import SiteOrderDetailView, SiteOrdersView
 from shop.urls import cart_patterns
 from shop.views_payments import CloudPaymentsWebhookView, InvoiceView, PaymentDataView, PaymentOptionsView, PublicOrderView
@@ -30,6 +31,7 @@ urlpatterns = [
     path("account/", include("shop.urls")),
     path("cart/", include((cart_patterns, "shop-cart"))),
     path("delivery/", include("delivery.urls")),
+    path("inquiries/", InquiryView.as_view(), name="inquiry"),
     path("orders/", SiteOrdersView.as_view(), name="order-list"),
     path("orders/<str:number>/", SiteOrderDetailView.as_view(), name="order-detail"),
     path(

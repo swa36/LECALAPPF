@@ -2,6 +2,7 @@
 import { useApiPage } from '~/composables/useApiPage'
 import type { components } from '~/types/api'
 import { pageErrorTitles } from '~/utils/apiError'
+import { inquiryKindForSlug } from '~/utils/inquiry'
 import { slugSegment } from '~/utils/routeSlug'
 import { isTopLevelPage } from '~/utils/staticPages'
 
@@ -19,8 +20,14 @@ const page = await useApiPage<components['schemas']['PageDetail']>(
   'info-page',
   '/api/v1/pages/' + slug + '/',
 )
+const inquiryKind = inquiryKindForSlug(slug)
 </script>
 
 <template>
-  <StaticPageContent v-if="page" :page="page" />
+  <template v-if="page">
+    <StaticPageContent :page="page" />
+    <ClientOnly v-if="inquiryKind">
+      <InquiryForm :kind="inquiryKind" />
+    </ClientOnly>
+  </template>
 </template>

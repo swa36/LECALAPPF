@@ -3,7 +3,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from django.utils.html import format_html
 
-from shop.models import Customer, InvoiceSettings, SiteOrder, SiteOrderItem
+from shop.models import Customer, Inquiry, InvoiceSettings, SiteOrder, SiteOrderItem
 from shop.tasks import send_site_order_to_1c
 
 
@@ -79,3 +79,20 @@ class SiteOrderAdmin(admin.ModelAdmin):
 class InvoiceSettingsAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return super().has_add_permission(request) and not InvoiceSettings.objects.exists()
+
+
+@admin.register(Inquiry)
+class InquiryAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "kind", "name", "phone", "email", "company", "city")
+    list_filter = ("kind",)
+    search_fields = ("name", "phone", "email", "company", "message")
+    readonly_fields = ("kind", "name", "phone", "email", "company", "city", "message", "created_at")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser

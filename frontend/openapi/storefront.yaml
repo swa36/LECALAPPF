@@ -761,6 +761,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/Home'
           description: ''
+  /api/v1/inquiries/:
+    post:
+      operationId: inquiries_create
+      tags:
+      - inquiries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Inquiry'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Inquiry'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Inquiry'
+        required: true
+      responses:
+        '201':
+          description: Заявка принята.
+        '400':
+          description: Ошибки по полям.
+        '429':
+          description: Слишком много заявок.
   /api/v1/orders/:
     get:
       operationId: orders_list
@@ -1788,6 +1812,61 @@ components:
       required:
       - banners
       - makes
+    Inquiry:
+      type: object
+      properties:
+        kind:
+          allOf:
+          - $ref: '#/components/schemas/InquiryKindEnum'
+          title: Тип
+        name:
+          type: string
+          title: Имя
+          maxLength: 150
+        phone:
+          type: string
+          title: Телефон
+          maxLength: 32
+        email:
+          title: E-mail
+          oneOf:
+          - type: string
+            format: email
+            maxLength: 254
+          - type: string
+            maxLength: 0
+        company:
+          type: string
+          title: Компания
+          maxLength: 255
+        city:
+          type: string
+          title: Город
+          maxLength: 150
+        message:
+          type: string
+          title: Сообщение
+          maxLength: 5000
+        personal_data_consent:
+          type: boolean
+          writeOnly: true
+        website:
+          type: string
+          writeOnly: true
+          maxLength: 200
+      required:
+      - kind
+      - message
+      - name
+      - personal_data_consent
+    InquiryKindEnum:
+      enum:
+      - wholesale
+      - feedback
+      type: string
+      description: |-
+        * `wholesale` - Оптовикам
+        * `feedback` - Обратная связь
     LinkCard:
       type: object
       properties:

@@ -1,0 +1,1 @@
+Заявка с сайта: {{ inquiry.get_kind_display }} — {{ inquiry.name }}

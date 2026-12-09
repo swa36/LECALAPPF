@@ -1,0 +1,8 @@
+<p>Новая заявка с сайта: <strong>{{ inquiry.get_kind_display }}</strong>.</p>
+<p>Имя: {{ inquiry.name }}<br>
+{% if inquiry.phone %}Телефон: {{ inquiry.phone }}<br>{% endif %}
+{% if inquiry.email %}Электронная почта: {{ inquiry.email }}<br>{% endif %}
+{% if inquiry.company %}Компания: {{ inquiry.company }}<br>{% endif %}
+{% if inquiry.city %}Город: {{ inquiry.city }}{% endif %}</p>
+<p>{{ inquiry.message|linebreaksbr }}</p>
+<p><a href="{{ admin_url }}">Открыть заявку в админке</a></p>

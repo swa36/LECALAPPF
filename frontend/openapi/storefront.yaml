@@ -582,6 +582,170 @@ paths:
               schema:
                 $ref: '#/components/schemas/CategoryNotFound'
           description: ''
+  /api/v1/delivery/calculate/:
+    post:
+      operationId: delivery_calculate_create
+      tags:
+      - delivery
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Calculate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Calculate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Calculate'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tariff'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryError'
+          description: Доставку сейчас не рассчитать
+  /api/v1/delivery/options/:
+    get:
+      operationId: delivery_options_retrieve
+      tags:
+      - delivery
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryOptions'
+          description: ''
+  /api/v1/delivery/points/:
+    get:
+      operationId: delivery_points_list
+      parameters:
+      - in: query
+        name: city_guid
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[0-9a-zA-Z-]{1,64}$
+          minLength: 1
+        required: true
+      tags:
+      - delivery
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Point'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryError'
+          description: Доставку сейчас не рассчитать
+  /api/v1/delivery/suggest-address/:
+    get:
+      operationId: delivery_suggest_address_list
+      parameters:
+      - in: query
+        name: city_guid
+        schema:
+          type: string
+          maxLength: 64
+          pattern: ^[0-9a-zA-Z-]{1,64}$
+          minLength: 1
+        required: true
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 300
+      tags:
+      - delivery
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Address'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+  /api/v1/delivery/suggest-cities/:
+    get:
+      operationId: delivery_suggest_cities_list
+      parameters:
+      - in: query
+        name: q
+        schema:
+          type: string
+          maxLength: 300
+      tags:
+      - delivery
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/City'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
   /api/v1/home/:
     get:
       operationId: home_retrieve
@@ -841,6 +1005,13 @@ components:
           description: При отсутствии добавляется одна единица товара.
       required:
       - product
+    Address:
+      type: object
+      properties:
+        value:
+          type: string
+      required:
+      - value
     Banner:
       type: object
       properties:
@@ -865,6 +1036,18 @@ components:
       - link
       - subtitle
       - title
+    Calculate:
+      type: object
+      properties:
+        city_guid:
+          type: string
+          maxLength: 64
+          pattern: ^[0-9a-zA-Z-]{1,64}$
+        to_point:
+          type: boolean
+      required:
+      - city_guid
+      - to_point
     CarModelDetail:
       type: object
       properties:
@@ -1081,6 +1264,19 @@ components:
       - name
       - path
       - slug
+    City:
+      type: object
+      properties:
+        name:
+          type: string
+        region:
+          type: string
+        city_guid:
+          type: string
+      required:
+      - city_guid
+      - name
+      - region
     Crumb:
       type: object
       properties:
@@ -1091,6 +1287,28 @@ components:
       required:
       - name
       - path
+    DeliveryError:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
+    DeliveryOptions:
+      type: object
+      properties:
+        delivery_enabled:
+          type: boolean
+        pickup:
+          allOf:
+          - $ref: '#/components/schemas/Pickup'
+          nullable: true
+        maps_enabled:
+          type: boolean
+      required:
+      - delivery_enabled
+      - maps_enabled
+      - pickup
     GenerationDetail:
       type: object
       properties:
@@ -1519,6 +1737,42 @@ components:
           type: string
           nullable: true
           maxLength: 255
+    Pickup:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+        address:
+          type: string
+      required:
+      - address
+      - enabled
+    Point:
+      type: object
+      properties:
+        code:
+          type: string
+        provider:
+          type: string
+        address:
+          type: string
+        lat:
+          type: number
+          format: double
+          nullable: true
+        lon:
+          type: number
+          format: double
+          nullable: true
+        work_time:
+          type: string
+      required:
+      - address
+      - code
+      - lat
+      - lon
+      - provider
+      - work_time
     ProductAttribute:
       type: object
       properties:
@@ -1873,6 +2127,41 @@ components:
       - links
       - pages
       - products
+    Tariff:
+      type: object
+      properties:
+        id:
+          type: integer
+        provider:
+          type: string
+        provider_name:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        days_min:
+          type: integer
+          nullable: true
+        days_max:
+          type: integer
+          nullable: true
+        to_point:
+          type: boolean
+      required:
+      - days_max
+      - days_min
+      - id
+      - name
+      - price
+      - provider
+      - provider_name
+      - to_point
     VehicleSuggestion:
       type: object
       properties:

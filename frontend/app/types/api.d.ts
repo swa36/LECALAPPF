@@ -292,6 +292,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery/calculate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["delivery_calculate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["delivery_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/points/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["delivery_points_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/suggest-address/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["delivery_suggest_address_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery/suggest-cities/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["delivery_suggest_cities_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/home/": {
         parameters: {
             query?: never;
@@ -422,6 +502,9 @@ export interface components {
             /** @description При отсутствии добавляется одна единица товара. */
             quantity?: number;
         };
+        Address: {
+            value: string;
+        };
         Banner: {
             /** Заголовок */
             readonly title: string;
@@ -429,6 +512,10 @@ export interface components {
             readonly subtitle: string;
             readonly image: string | null;
             readonly link: string | null;
+        };
+        Calculate: {
+            city_guid: string;
+            to_point: boolean;
         };
         CarModelDetail: {
             name: string;
@@ -498,9 +585,22 @@ export interface components {
             slug: string;
             readonly children: components["schemas"]["CategoryTree"][];
         };
+        City: {
+            name: string;
+            region: string;
+            city_guid: string;
+        };
         Crumb: {
             name: string;
             path: string;
+        };
+        DeliveryError: {
+            detail: string;
+        };
+        DeliveryOptions: {
+            delivery_enabled: boolean;
+            pickup: components["schemas"]["Pickup"] | null;
+            maps_enabled: boolean;
         };
         GenerationDetail: {
             title: string;
@@ -640,6 +740,20 @@ export interface components {
             inn?: (string) | null;
             organization?: string | null;
         };
+        Pickup: {
+            enabled: boolean;
+            address: string;
+        };
+        Point: {
+            code: string;
+            provider: string;
+            address: string;
+            /** Format: double */
+            lat: number | null;
+            /** Format: double */
+            lon: number | null;
+            work_time: string;
+        };
         ProductAttribute: {
             name: string;
             value: string;
@@ -750,6 +864,17 @@ export interface components {
             products: string[];
             links: string[];
             pages: string[];
+        };
+        Tariff: {
+            id: number;
+            provider: string;
+            provider_name: string;
+            name: string;
+            /** Format: double */
+            price: number;
+            days_min: number | null;
+            days_max: number | null;
+            to_point: boolean;
         };
         VehicleSuggestion: {
             name: string;
@@ -1402,6 +1527,176 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryNotFound"];
+                };
+            };
+        };
+    };
+    delivery_calculate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Calculate"];
+                "application/x-www-form-urlencoded": components["schemas"]["Calculate"];
+                "multipart/form-data": components["schemas"]["Calculate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tariff"][];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Доставку сейчас не рассчитать */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryError"];
+                };
+            };
+        };
+    };
+    delivery_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryOptions"];
+                };
+            };
+        };
+    };
+    delivery_points_list: {
+        parameters: {
+            query: {
+                city_guid: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Point"][];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Доставку сейчас не рассчитать */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryError"];
+                };
+            };
+        };
+    };
+    delivery_suggest_address_list: {
+        parameters: {
+            query: {
+                city_guid: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Address"][];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    delivery_suggest_cities_list: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["City"][];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

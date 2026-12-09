@@ -27,6 +27,7 @@ urlpatterns = [
     path("schema/", StorefrontSchemaView.as_view(), name="schema"),
     path("account/", include("shop.urls")),
     path("cart/", include((cart_patterns, "shop-cart"))),
+    path("delivery/", include("delivery.urls")),
     path("categories/", category_tree, name="category-tree"),
     path("categories/<path:slug_path>/", category_detail, name="category-detail"),
     path("cars/", make_list, name="make-list"),

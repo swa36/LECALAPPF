@@ -59,3 +59,20 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
   Новое с этой веткой: `djangorestframework`, `drf-spectacular`, `nh3` (очистка HTML инфостраниц),
   `reportlab` и `number-to-string` (счёт PDF). Если на проде uv нет — поставить его до выкладки.
   `backend/req.txt` держим в том же составе, но источник правды — `pyproject.toml` + `uv.lock`.
+
+## nginx и HTTPS для нового сайта (вход, корзина, заказ)
+
+Вход и корзина работают на Django-сессии с проверкой CSRF. Чтобы POST-запросы с https-страниц
+не получали 403, nginx для `/api/` обязан передавать исходный хост и схему:
+
+```nginx
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+```
+
+- [ ] В `.env`: `CSRF_TRUSTED_ORIGINS=https://lekalappf.ru` и `DEBUG=False`
+      (тогда cookie сессии и CSRF уходят только по HTTPS).
+- [ ] Django доверяет `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), поэтому nginx должен
+      **сам выставлять** этот заголовок, а не пропускать присланный клиентом.
+- [ ] Проверка после выкладки: войти на сайте и добавить товар в корзину — без ошибки
+      «Не удалось добавить товар».

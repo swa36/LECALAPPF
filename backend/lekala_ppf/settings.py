@@ -45,6 +45,10 @@ SESSION_COOKIE_SAMESITE = 'Lax'
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+# Сайт за nginx с HTTPS: схему запроса Django узнаёт из X-Forwarded-Proto.
+# nginx обязан сам выставлять этот заголовок (proxy_set_header X-Forwarded-Proto $scheme),
+# иначе клиент сможет подделать его. Без этого проверка CSRF отклоняет POST с https-страниц.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 SITE_URL = env('SITE_URL', default='http://localhost:3000')
 EMAIL_BACKEND = env(

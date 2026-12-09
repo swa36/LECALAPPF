@@ -2,18 +2,22 @@
 import type { components } from '~/types/api'
 
 const api = useStorefrontApi()
-const { data: pages } = await useAsyncData('pages-menu', () =>
+const route = useRoute()
+const pagesRequest = useAsyncData('pages-menu', () =>
   api.get<components['schemas']['PageMenu'][]>('/api/v1/pages/'),
 )
 const {
   data: categories,
   status: categoriesStatus,
   execute: fetchCategories,
-} = useAsyncData(
-  'categories-tree',
-  () => api.get<components['schemas']['CategoryTree'][]>('/api/v1/categories/'),
-  { immediate: false, dedupe: 'defer' },
-)
+} = useCategoriesTree()
+
+// На главной шапка, плитки и подвал получают одно дерево уже при SSR.
+await Promise.all([
+  pagesRequest,
+  route.path === '/' && !categories.value ? fetchCategories() : undefined,
+])
+const { data: pages } = pagesRequest
 
 function loadCategories() {
   if (!categories.value && categoriesStatus.value !== 'pending') void fetchCategories()
@@ -87,6 +91,28 @@ useHead({
 .v-main.storefront-main {
   padding-top: var(--app-header-height, 114px);
   transition: none;
+}
+
+.storefront-prose {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.storefront-prose :where(p, h2, h3, h4, ul, ol, table, blockquote) {
+  margin-block: 0 0.9em;
+}
+
+.storefront-prose :where(ul, ol) {
+  padding-inline-start: 1.5em;
+}
+
+.storefront-prose :where(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+
+.storefront-prose a {
+  color: rgb(var(--v-theme-primary-darken));
 }
 
 @media (max-width: 767px) {

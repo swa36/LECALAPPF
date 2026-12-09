@@ -1,0 +1,186 @@
+<script setup lang="ts">
+import type { components } from '~/types/api'
+import { defaultBannerSubtitle } from '~/utils/home'
+
+defineProps<{ banners: components['schemas']['Banner'][] }>()
+
+const activeSlide = ref(0)
+</script>
+
+<template>
+  <section class="home-banner" aria-label="Баннеры магазина">
+    <v-carousel
+      v-if="banners.length"
+      v-model="activeSlide"
+      height="auto"
+      :show-arrows="false"
+      :hide-delimiters="banners.length === 1"
+      hide-delimiter-background
+    >
+      <v-carousel-item v-for="(banner, index) in banners" :key="index" :value="index">
+        <div
+          class="banner-slide"
+          :class="{
+            'banner-slide--image': banner.image,
+            'banner-slide--controls': banners.length > 1,
+          }"
+          :style="banner.image ? { '--banner-image': 'url(' + JSON.stringify(banner.image) + ')' } : undefined"
+        >
+          <div class="banner-copy">
+            <component :is="index === 0 ? 'h1' : 'p'" class="banner-title">
+              {{ banner.title }}
+            </component>
+            <p v-if="banner.subtitle" class="banner-subtitle">{{ banner.subtitle }}</p>
+            <NuxtLink :to="banner.link || '/cars/'" class="banner-link">
+              {{ banner.link && banner.link !== '/cars/' ? 'Подробнее' : 'Подобрать по авто' }}
+            </NuxtLink>
+          </div>
+        </div>
+      </v-carousel-item>
+
+      <template #item="{ props: buttonProps, item }">
+        <button
+          v-bind="buttonProps"
+          type="button"
+          class="banner-dot"
+          :aria-pressed="item.value === activeSlide"
+        />
+      </template>
+    </v-carousel>
+
+    <div v-else class="banner-slide">
+      <div class="banner-copy">
+        <h1 class="banner-title">Бронирование авто плёнкой — это просто!</h1>
+        <p class="banner-subtitle">{{ defaultBannerSubtitle }}</p>
+        <NuxtLink to="/cars/" class="banner-link">Подобрать по авто</NuxtLink>
+      </div>
+      <v-icon class="banner-car" icon="mdi-car-side" aria-hidden="true" />
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.home-banner {
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.banner-slide {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 300px;
+  padding: 28px clamp(20px, 4vw, 48px);
+  background: linear-gradient(110deg, #1b2a5e 0%, #365edc 55%, #7aa0ff 100%);
+  color: #fff;
+}
+
+.banner-slide--image {
+  background-image: linear-gradient(100deg, #101832ed 0%, #101832b8 60%, #10183230 100%), var(--banner-image);
+  background-position: center;
+  background-size: cover;
+}
+
+.banner-slide--controls {
+  padding-bottom: 54px;
+}
+
+.banner-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 35rem;
+  overflow-wrap: anywhere;
+}
+
+.banner-title {
+  max-width: 32rem;
+  margin-bottom: 12px;
+  font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.18;
+}
+
+.banner-subtitle {
+  max-width: 29rem;
+  margin-bottom: 20px;
+  color: #f0f3ff;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.banner-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 10px;
+  background: #fff;
+  color: #2747b3;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.banner-link:hover {
+  background: #e9efff;
+}
+
+.banner-link:focus-visible,
+.banner-dot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.banner-car {
+  position: absolute;
+  inset-inline-end: 8%;
+  inset-block-end: 0;
+  color: #c5d5ff;
+  font-size: clamp(12rem, 23vw, 19rem);
+  opacity: 0.8;
+}
+
+.home-banner :deep(.v-carousel__controls) {
+  justify-content: flex-start;
+  gap: 6px;
+  overflow-x: auto;
+  padding-inline: clamp(20px, 4vw, 48px);
+}
+
+.banner-dot {
+  width: 26px;
+  min-width: 26px;
+  min-height: 36px;
+  margin: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.banner-dot::before {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffff80;
+  content: '';
+}
+
+.banner-dot[aria-pressed='true']::before {
+  background: #fff;
+}
+
+@media (max-width: 850px) {
+  .banner-car {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .banner-slide {
+    background-image: linear-gradient(110deg, #1b2a5e 0%, #365edc 70%, #466dcf 100%);
+  }
+
+  .banner-slide--image {
+    background-image: linear-gradient(#101832cd, #101832cd), var(--banner-image);
+  }
+}
+</style>

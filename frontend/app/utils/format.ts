@@ -7,3 +7,12 @@ const rubles = new Intl.NumberFormat('ru-RU', {
 export function formatPrice(value: number | null): string {
   return value === null ? 'Цена по запросу' : rubles.format(value)
 }
+
+const integers = new Intl.NumberFormat('ru-RU')
+const pluralRules = new Intl.PluralRules('ru-RU')
+
+export function formatCount(count: number, forms: { one: string; few: string; many: string }): string {
+  const plural = pluralRules.select(count)
+  const form = plural === 'one' || plural === 'few' ? forms[plural] : forms.many
+  return integers.format(count) + '\u00a0' + form
+}

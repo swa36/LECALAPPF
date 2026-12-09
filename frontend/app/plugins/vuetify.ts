@@ -27,6 +27,7 @@ export default defineNuxtPlugin({
               'on-background': '#1d2433',
               'on-surface': '#1d2433',
               muted: '#6b7385',
+              chip: '#eef1f8',
               footer: '#0f1830',
             },
             variables: {
@@ -45,6 +46,7 @@ export default defineNuxtPlugin({
               'on-background': '#e7ebf3',
               'on-surface': '#e7ebf3',
               muted: '#98a2b6',
+              chip: '#222a38',
               footer: '#0b0f17',
             },
             variables: {

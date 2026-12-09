@@ -40,7 +40,9 @@ class InitialPageTests(TestCase):
                 self.assertTrue(page.is_published)
                 self.assertEqual(page.show_in_menu, slug not in {"rules", "policy"})
                 self.assertTrue(page.content.strip())
-                for forbidden in ("jootoon", "доводчик", "<script"):
+                # ApiShip как получатель данных о доставке назван только в политике ПДн.
+                forbidden = ("jootoon", "доводчик", "<script", "под заказ") + (() if slug == "policy" else ("apiship",))
+                for forbidden in forbidden:
                     self.assertNotIn(forbidden, page.content.lower())
                 if slug in {"rules", "policy"}:
                     self.assertIn("Прокопов", page.content)
@@ -288,7 +290,7 @@ class SiteSettingsTests(TestCase):
     def test_site_settings_singleton(self):
         settings = SiteSettings.load()
         self.assertEqual(settings.pk, 1)
-        self.assertEqual(settings.production_time, "Изготавливаем под заказ")
+        self.assertEqual(settings.production_time, "В наличии")
         settings.production_time = "Три рабочих дня"
         settings.save(update_fields=["production_time"])
 

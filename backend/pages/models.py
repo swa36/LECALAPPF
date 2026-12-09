@@ -61,7 +61,7 @@ class Banner(models.Model):
 class SiteSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     production_time = models.CharField(
-        "Срок изготовления", max_length=200, default="Изготавливаем под заказ",
+        "Наличие на карточке товара", max_length=200, default="В наличии",
     )
 
     class Meta:

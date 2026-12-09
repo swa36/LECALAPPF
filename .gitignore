@@ -190,6 +190,7 @@ fabric.properties
 media/
 *.sh
 *.txt
+!/backend/shop/templates/shop/email/*.txt
 backup/
 
 /frontend/node_modules/

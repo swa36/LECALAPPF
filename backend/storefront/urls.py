@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.urls import path
+from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.renderers import JSONRenderer
@@ -23,6 +23,7 @@ class StorefrontSchemaView(SpectacularAPIView):
 app_name = "storefront"
 urlpatterns = [
     path("schema/", StorefrontSchemaView.as_view(), name="schema"),
+    path("account/", include("shop.urls")),
     path("categories/", category_tree, name="category-tree"),
     path("categories/<path:slug_path>/", category_detail, name="category-detail"),
     path("cars/", make_list, name="make-list"),

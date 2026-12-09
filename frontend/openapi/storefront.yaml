@@ -3,6 +3,252 @@ info:
   title: LEKALA PPF — API витрины
   version: '1'
 paths:
+  /api/v1/account/csrf/:
+    get:
+      operationId: account_csrf_retrieve
+      tags:
+      - account
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/account/login/:
+    post:
+      operationId: account_login_create
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Login'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Login'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: Превышен лимит попыток.
+  /api/v1/account/logout/:
+    post:
+      operationId: account_logout_create
+      tags:
+      - account
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v1/account/me/:
+    get:
+      operationId: account_me_retrieve
+      tags:
+      - account
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: Требуется вход.
+    patch:
+      operationId: account_me_partial_update
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfile'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfile'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfile'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: Требуется вход.
+  /api/v1/account/password/change/:
+    post:
+      operationId: account_password_change_create
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordChange'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: Требуется вход.
+  /api/v1/account/password/reset/:
+    post:
+      operationId: account_password_reset_create
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEmail'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountEmail'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountEmail'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: Превышен лимит попыток.
+  /api/v1/account/password/reset/confirm/:
+    post:
+      operationId: account_password_reset_confirm_create
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirm'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+  /api/v1/account/register/:
+    post:
+      operationId: account_register_create
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Register'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Register'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
   /api/v1/cars/:
     get:
       operationId: cars_list
@@ -438,6 +684,22 @@ paths:
           description: ''
 components:
   schemas:
+    AccountEmail:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+      required:
+      - email
+    AccountError:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
     Banner:
       type: object
       properties:
@@ -790,6 +1052,20 @@ components:
           type: string
       required:
       - detail
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+      required:
+      - email
+      - password
     MakeDetail:
       type: object
       properties:
@@ -843,6 +1119,40 @@ components:
       - name
       - path
       - slug
+    Me:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        first_name:
+          type: string
+        last_name:
+          type: string
+        phone:
+          type: string
+          readOnly: true
+        inn:
+          type: string
+          nullable: true
+        organization:
+          type: string
+          nullable: true
+        price_type:
+          type: string
+          readOnly: true
+        price_type_label:
+          type: string
+          readOnly: true
+      required:
+      - email
+      - first_name
+      - inn
+      - last_name
+      - organization
+      - phone
+      - price_type
+      - price_type_label
     PageDetail:
       type: object
       properties:
@@ -912,6 +1222,61 @@ components:
       - description
       - noindex
       - title
+    PasswordChange:
+      type: object
+      properties:
+        new_password:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+        old_password:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+      required:
+      - new_password
+      - old_password
+    PasswordResetConfirm:
+      type: object
+      properties:
+        new_password:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+        uid:
+          type: string
+          maxLength: 64
+        token:
+          type: string
+          maxLength: 128
+      required:
+      - new_password
+      - token
+      - uid
+    PatchedProfile:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 40
+        inn:
+          nullable: true
+          oneOf:
+          - type: string
+            pattern: ^[0-9]{10}(?:[0-9]{2})?$
+            maxLength: 12
+          - type: string
+            maxLength: 0
+        organization:
+          type: string
+          nullable: true
+          maxLength: 255
     ProductAttribute:
       type: object
       properties:
@@ -1132,6 +1497,48 @@ components:
       required:
       - name
       - slug
+    Register:
+      type: object
+      properties:
+        first_name:
+          type: string
+          maxLength: 150
+        last_name:
+          type: string
+          maxLength: 150
+        phone:
+          type: string
+          maxLength: 40
+        inn:
+          nullable: true
+          oneOf:
+          - type: string
+            pattern: ^[0-9]{10}(?:[0-9]{2})?$
+            maxLength: 12
+          - type: string
+            maxLength: 0
+        organization:
+          type: string
+          nullable: true
+          maxLength: 255
+        email:
+          type: string
+          format: email
+          maxLength: 150
+        password:
+          type: string
+          writeOnly: true
+          maxLength: 4096
+        personal_data_consent:
+          type: boolean
+          writeOnly: true
+      required:
+      - email
+      - first_name
+      - last_name
+      - password
+      - personal_data_consent
+      - phone
     SearchResults:
       type: object
       properties:

@@ -1,0 +1,6 @@
+{% autoescape off %}Здравствуйте{% if first_name %}, {{ first_name }}{% endif %}!
+
+Вы зарегистрировались на сайте LEKALA PPF. В личном кабинете можно обновить контактные данные и посмотреть заказы.
+
+{{ site_url }}/account/
+{% endautoescape %}

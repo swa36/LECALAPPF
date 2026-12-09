@@ -4,7 +4,7 @@
 перенесёт только файлы под git. Неотслеживаемые файлы останутся в корне, и без ручного переноса
 Django не запустится: `lekala_ppf/.env` не найдётся, а фото пропадут, потому что `MEDIA_ROOT` смотрит в пустую `backend/media`.
 
-Сервер: `/var/www/LECALAPPF`, venv `.venv/bin/python`, юниты `gunicorn`, `celery`, `celerybeat`,
+Сервер: `/var/www/LECALAPPF`, venv было `.venv/bin/python`, станет `backend/.venv/bin/python`, юниты `gunicorn`, `celery`, `celerybeat`,
 конфиг celery `/etc/systemd/celery.conf`.
 
 ## Перед выкладкой
@@ -34,7 +34,8 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 
 - [ ] Юниты gunicorn, celery и celerybeat: `WorkingDirectory=/var/www/LECALAPPF/backend`.
       Код пишет в `logs/`, `json/`, `DATA/`, `src/WBData` относительно рабочей папки.
-      Пути к `.venv` остаются прежними (`/var/www/LECALAPPF/.venv/bin/...`).
+      Python теперь из `/var/www/LECALAPPF/backend/.venv/bin/...` (gunicorn, celery, celerybeat — поправить `ExecStart`).
+      Окружение создать до перезапуска: `cd /var/www/LECALAPPF/backend && uv sync --frozen`; старый `/var/www/LECALAPPF/.venv` удалить после проверки.
       Если в `celery.conf` есть `CELERYD_CHDIR` или пути к логам и pid — поправить так же.
 - [ ] nginx: `alias`/`root` для `/static/` и `/media/` → `/var/www/LECALAPPF/backend/static/`
       и `/var/www/LECALAPPF/backend/media/`. Проверить `nginx -t`.
@@ -42,7 +43,7 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 
 ## Проверка
 
-- [ ] `cd backend && ../.venv/bin/python manage.py check` — без ошибок.
+- [ ] `cd backend && .venv/bin/python manage.py check` — без ошибок.
 - [ ] `journalctl -u gunicorn -u celery -n 50 --no-pager` — нет ImproperlyConfigured и FileNotFoundError.
 - [ ] Админка открывается, фото товаров в админке видны (`/media/...` отдаёт 200).
 - [ ] Фиды: `/ali/ali_feed/`, `/avito/avito_feed/`, `/avito/avito_stock/` отдают XML (читаются из `backend/feed_for_marketplace`).
@@ -55,7 +56,8 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 
 ## Зависимости
 
-- [ ] Python-окружение ведёт **uv**: из корня проекта `uv sync --frozen` (ставит ровно то, что в `uv.lock`).
+- [ ] Python-окружение ведёт **uv**: `pyproject.toml` и `uv.lock` лежат в `backend/`, окружение — `backend/.venv`.
+      Установка: `cd backend && uv sync --frozen` (ставит ровно то, что в `uv.lock`).
   Новое с этой веткой: `djangorestframework`, `drf-spectacular`, `nh3` (очистка HTML инфостраниц),
   `reportlab` и `number-to-string` (счёт PDF). Если на проде uv нет — поставить его до выкладки.
   `backend/req.txt` держим в том же составе, но источник правды — `pyproject.toml` + `uv.lock`.

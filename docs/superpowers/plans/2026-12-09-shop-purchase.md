@@ -23,7 +23,7 @@
 - Счёт PDF: только товары, доставку оплачивает получатель при получении (как JooToon). Онлайн-оплата: товары + доставка отдельной строкой чека.
 - Тексты интерфейса — по-русски, «вы» со строчной.
 - Ключи и пароли — только из `.env` (`os.getenv`), с пустым значением по умолчанию; без ключа функция честно недоступна, а не падает 500.
-- Внешние HTTP в тестах — только моки. Django-тесты: `cd backend && ../.venv/Scripts/python.exe manage.py test --keepdb`; фронтенд: `cd frontend && pnpm test && pnpm build`.
+- Внешние HTTP в тестах — только моки. Django-тесты: `cd backend && .venv/Scripts/python.exe manage.py test --keepdb`; фронтенд: `cd frontend && pnpm test && pnpm build`.
 - Схема API и типы после изменений бэкенда: `cd frontend && pnpm schema && pnpm types`.
 - Коммиты — на русском, в ветку `feature/vehicles-from-1c`.
 

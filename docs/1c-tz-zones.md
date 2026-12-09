@@ -67,8 +67,16 @@ GET /hs/prokopov/zones
 ```json
 {
   "value": [
-    { "id": "8f1c2a4e-1b2c-4d5e-9f00-0a1b2c3d4e5f", "name": "Фары и фонари", "order": 10 },
-    { "id": "2b7d9e10-3c4d-4e5f-8a90-1b2c3d4e5f60", "name": "Зеркала заднего вида", "order": 20 }
+    {
+      "id": "8f1c2a4e-1b2c-4d5e-9f00-0a1b2c3d4e5f",
+      "name": "Фары и фонари",
+      "order": 10
+    },
+    {
+      "id": "2b7d9e10-3c4d-4e5f-8a90-1b2c3d4e5f60",
+      "name": "Зеркала заднего вида",
+      "order": 20
+    }
   ]
 }
 ```

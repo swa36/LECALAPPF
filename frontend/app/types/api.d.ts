@@ -888,8 +888,7 @@ export interface components {
             breadcrumbs: components["schemas"]["Crumb"][];
             zones: components["schemas"]["ProductZone"][];
             attributes: components["schemas"]["ProductAttribute"][];
-            /** Format: uri */
-            video_url: string | null;
+            videos: components["schemas"]["ProductVideo"][];
             vehicles: components["schemas"]["VehicleSummary"][];
             vehicle: components["schemas"]["ProductVehicle"];
             readonly cart_item: components["schemas"]["CartItemReference"];
@@ -1066,8 +1065,7 @@ export interface components {
             breadcrumbs: components["schemas"]["Crumb"][];
             zones: components["schemas"]["ProductZone"][];
             attributes: components["schemas"]["ProductAttribute"][];
-            /** Format: uri */
-            video_url: string | null;
+            videos: components["schemas"]["ProductVideo"][];
             vehicles: components["schemas"]["VehicleSummary"][];
             readonly vehicle: null | null;
             readonly cart_item: components["schemas"]["CartItemReference"];
@@ -1098,6 +1096,20 @@ export interface components {
             model: components["schemas"]["Crumb"];
             generation: components["schemas"]["VehicleSummary"];
         };
+        ProductVideo: {
+            kind: components["schemas"]["ProductVideoKindEnum"];
+            title: string;
+            provider: string;
+            url: string;
+            src: string | null;
+        };
+        /**
+         * @description * `embed` - embed
+         *     * `file` - file
+         *     * `link` - link
+         * @enum {string}
+         */
+        ProductVideoKindEnum: "embed" | "file" | "link";
         ProductZone: {
             slug: string;
             name: string;

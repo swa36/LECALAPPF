@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { components } from '../app/types/api.d.ts'
-import { productBreadcrumbs, productPageHead, videoInstructionUrl } from '../app/utils/productDetail.ts'
+import { playableVideos, productBreadcrumbs, productPageHead } from '../app/utils/productDetail.ts'
 
 const siteUrl = 'https://lekalappf.ru/'
 const detail: components['schemas']['LinkDetail'] = {
@@ -26,7 +26,7 @@ const detail: components['schemas']['LinkDetail'] = {
   ],
   zones: [],
   attributes: [],
-  video_url: null,
+  videos: [],
   vehicles: [],
   vehicle: {
     make: { name: 'AITO', path: '/cars/aito/' },
@@ -79,10 +79,24 @@ test('Сохраняет текст описания при безопасной
   assert.equal(JSON.parse(product.innerHTML).description, description)
 })
 
-test('Даёт ссылку на видео только для абсолютного HTTP или HTTPS URL', () => {
-  assert.equal(videoInstructionUrl('https://example.com/film?v=1'), 'https://example.com/film?v=1')
-  assert.equal(videoInstructionUrl('http://example.com/film'), 'http://example.com/film')
-  assert.equal(videoInstructionUrl(null), undefined)
-  assert.equal(videoInstructionUrl('javascript:void(0)'), undefined)
-  assert.equal(videoInstructionUrl('/film'), undefined)
+type Video = Parameters<typeof playableVideos>[0][number]
+const video = (kind: Video['kind'], url: string, src: string | null): Video => ({ kind, title: 'Видео', provider: 'X', url, src })
+
+test('Встраивает только плееры Rutube, VK и YouTube и только свои файлы из /media/', () => {
+  const good = [
+    video('embed', 'https://rutube.ru/video/a/', 'https://rutube.ru/play/embed/a/'),
+    video('embed', 'https://vkvideo.ru/video1_2', 'https://vkvideo.ru/video_ext.php?oid=1&id=2&hd=2'),
+    video('embed', 'https://youtu.be/x', 'https://www.youtube-nocookie.com/embed/x'),
+    video('file', '/media/video/a.mp4', '/media/video/a.mp4'),
+    video('link', 'https://dzen.ru/video/watch/1', null),
+  ]
+  assert.deepEqual(playableVideos(good), good)
+  assert.deepEqual(playableVideos([
+    video('embed', 'https://evil.example/', 'https://evil.example/embed'),
+    video('embed', 'https://rutube.ru/video/a/', 'http://rutube.ru/play/embed/a/'),
+    video('file', 'https://evil.example/a.mp4', 'https://evil.example/a.mp4'),
+    video('file', '/media/../secret', '/media/../secret'),
+    video('link', 'javascript:void(0)', null),
+    video('link', '/film', null),
+  ]), [])
 })

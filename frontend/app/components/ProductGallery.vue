@@ -1,19 +1,42 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
 
-const props = defineProps<{ images: components['schemas']['ProductImage'][] }>()
+type Image = components['schemas']['ProductImage']
+type Video = components['schemas']['ProductVideo']
+type Item = { type: 'image'; image: Image } | { type: 'video'; video: Video }
 
+const props = withDefaults(defineProps<{ images: Image[]; videos?: Video[] }>(), { videos: () => [] })
+
+// Как на VDF: видео — такие же элементы галереи, после фото.
+const items = computed<Item[]>(() => [
+  ...props.images.map(image => ({ type: 'image' as const, image })),
+  ...props.videos.map(video => ({ type: 'video' as const, video })),
+])
 const dialog = ref(false)
 const currentIndex = ref(0)
-const currentImage = computed(() => props.images[currentIndex.value])
+const lightboxIndex = ref(0)
+const current = computed(() => items.value[currentIndex.value])
 const unavailableImages = ref(new Set<string>())
-const photoUnavailable = computed(() => currentImage.value && unavailableImages.value.has(currentImage.value.url))
 
-watch(() => props.images, () => {
+watch(items, () => {
   dialog.value = false
   currentIndex.value = 0
   unavailableImages.value.clear()
 })
+
+// Фото в списке идут первыми, поэтому номер в просмотре совпадает с номером в галерее.
+watch(lightboxIndex, (index) => {
+  if (dialog.value) currentIndex.value = index
+})
+
+function openLightbox() {
+  lightboxIndex.value = currentIndex.value
+  dialog.value = true
+}
+
+function videoLabel(video: Video) {
+  return video.title.startsWith('Инструкция') ? 'Инструкция' : 'Видео'
+}
 
 function markUnavailable(event: Event) {
   const src = (event.currentTarget as HTMLImageElement).getAttribute('src')
@@ -24,17 +47,17 @@ function markUnavailable(event: Event) {
 <template>
   <div class="product-gallery">
     <button
-      v-if="currentImage"
+      v-if="current?.type === 'image'"
       class="gallery-stage gallery-preview"
       type="button"
       aria-label="Открыть фотографии во весь экран"
-      @click="dialog = true"
+      @click="openLightbox"
     >
       <img
-        v-if="!photoUnavailable"
-        :key="currentImage.url"
-        :src="currentImage.url"
-        :alt="currentImage.alt"
+        v-if="!unavailableImages.has(current.image.url)"
+        :key="current.image.url"
+        :src="current.image.url"
+        :alt="current.image.alt"
         @error="markUnavailable"
       >
       <span v-else class="gallery-placeholder">Фото недоступно</span>
@@ -43,24 +66,35 @@ function markUnavailable(event: Event) {
       </span>
     </button>
 
+    <div v-else-if="current?.type === 'video'" class="gallery-stage">
+      <ProductVideo :key="current.video.url" :video="current.video" />
+    </div>
+
     <div v-else class="gallery-stage gallery-placeholder">
       <v-icon icon="mdi-image-outline" size="48" aria-hidden="true" />
       <span>Фото пока нет</span>
     </div>
-    <ImageLightbox v-model="dialog" v-model:index="currentIndex" :images="images" />
+    <ImageLightbox v-if="images.length" v-model="dialog" v-model:index="lightboxIndex" :images="images" />
 
-    <div v-if="images.length > 1" class="gallery-thumbs" role="group" aria-label="Миниатюры фотографий">
+    <div v-if="items.length > 1" class="gallery-thumbs" role="group" aria-label="Фото и видео товара">
       <button
-        v-for="(image, index) in images"
+        v-for="(item, index) in items"
         :key="index"
         type="button"
         class="gallery-thumb"
-        :aria-label="`Фото ${index + 1} из ${images.length}`"
+        :class="{ 'gallery-thumb--video': item.type === 'video' }"
+        :aria-label="item.type === 'image' ? `Фото ${index + 1} из ${images.length}` : item.video.title"
         :aria-pressed="currentIndex === index"
         @click="currentIndex = index"
       >
-        <img v-if="!unavailableImages.has(image.url)" :src="image.url" alt="" loading="lazy" @error="markUnavailable">
-        <v-icon v-else icon="mdi-image-off-outline" aria-hidden="true" />
+        <template v-if="item.type === 'image'">
+          <img v-if="!unavailableImages.has(item.image.url)" :src="item.image.url" alt="" loading="lazy" @error="markUnavailable">
+          <v-icon v-else icon="mdi-image-off-outline" aria-hidden="true" />
+        </template>
+        <template v-else>
+          <v-icon icon="mdi-play-circle" size="26" aria-hidden="true" />
+          <span class="gallery-thumb-label">{{ videoLabel(item.video) }}</span>
+        </template>
       </button>
     </div>
   </div>
@@ -84,7 +118,6 @@ function markUnavailable(event: Event) {
 }
 
 .gallery-stage img,
-.gallery-dialog-image img,
 .gallery-thumb img {
   display: block;
   width: 100%;
@@ -116,23 +149,19 @@ function markUnavailable(event: Event) {
   text-align: center;
 }
 
+/* Миниатюры переносятся на новую строку: видео и инструкция в конце всегда на виду. */
 .gallery-thumbs {
   display: flex;
-  gap: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 8px -2px 0;
   padding: 2px;
 }
 
-.gallery-thumbs::-webkit-scrollbar {
-  display: none;
-}
-
 .gallery-thumb {
   display: grid;
-  flex: 0 0 76px;
-  height: 60px;
+  flex: 0 0 68px;
+  height: 56px;
   overflow: hidden;
   place-items: center;
   border: 2px solid rgb(var(--v-border-color));
@@ -140,6 +169,23 @@ function markUnavailable(event: Event) {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-muted));
   cursor: pointer;
+}
+
+.gallery-thumb--video {
+  align-content: center;
+  gap: 2px;
+  background: rgb(var(--v-theme-chip));
+  color: rgb(var(--v-theme-primary));
+}
+
+.gallery-thumb-label {
+  max-width: 68px;
+  overflow: hidden;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.625rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gallery-thumb[aria-pressed='true'],

@@ -1979,10 +1979,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductAttribute'
-        video_url:
-          type: string
-          format: uri
-          nullable: true
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVideo'
         vehicles:
           type: array
           items:
@@ -2012,7 +2012,7 @@ components:
       - slug
       - vehicle
       - vehicles
-      - video_url
+      - videos
       - zones
     LinkDetailNotFound:
       type: object
@@ -2494,10 +2494,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductAttribute'
-        video_url:
-          type: string
-          format: uri
-          nullable: true
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVideo'
         vehicles:
           type: array
           items:
@@ -2532,7 +2532,7 @@ components:
       - slug
       - vehicle
       - vehicles
-      - video_url
+      - videos
       - zones
     ProductDetailError:
       type: object
@@ -2601,6 +2601,36 @@ components:
       - generation
       - make
       - model
+    ProductVideo:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/ProductVideoKindEnum'
+        title:
+          type: string
+        provider:
+          type: string
+        url:
+          type: string
+        src:
+          type: string
+          nullable: true
+      required:
+      - kind
+      - provider
+      - src
+      - title
+      - url
+    ProductVideoKindEnum:
+      enum:
+      - embed
+      - file
+      - link
+      type: string
+      description: |-
+        * `embed` - embed
+        * `file` - file
+        * `link` - link
     ProductZone:
       type: object
       properties:

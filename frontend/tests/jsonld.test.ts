@@ -19,7 +19,7 @@ const product: components['schemas']['ProductDetail'] = {
   breadcrumbs: [],
   zones: [],
   attributes: [],
-  video_url: null,
+  videos: [],
   vehicles: [],
   vehicle: null,
   seo: {

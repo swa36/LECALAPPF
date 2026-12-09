@@ -26,13 +26,30 @@ export function productPageHead(detail: Detail, siteUrl: string) {
   }
 }
 
-export function videoInstructionUrl(value: string | null): string | undefined {
-  if (!value) return
+type Video = components['schemas']['ProductVideo']
 
+const EMBED_HOSTS = new Set(['rutube.ru', 'vkvideo.ru', 'www.youtube-nocookie.com'])
+
+function parsedUrl(value: string | null): URL | undefined {
+  if (!value) return
   try {
-    const url = new URL(value)
-    if (url.protocol === 'https:' || url.protocol === 'http:') return url.href
+    return new URL(value)
   } catch {
     return undefined
   }
+}
+
+/** Видео из API ещё раз проверяются перед тем, как попасть в iframe, video или ссылку. */
+export function playableVideos(videos: Video[]): Video[] {
+  return videos.filter((video) => {
+    if (video.kind === 'embed') {
+      const src = parsedUrl(video.src)
+      return src?.protocol === 'https:' && EMBED_HOSTS.has(src.hostname)
+    }
+    if (video.kind === 'file') {
+      return !!video.src && video.src.startsWith('/media/') && !video.src.includes('..')
+    }
+    const url = parsedUrl(video.url)
+    return url?.protocol === 'https:' || url?.protocol === 'http:'
+  })
 }

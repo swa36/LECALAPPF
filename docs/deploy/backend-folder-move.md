@@ -40,6 +40,10 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 - [ ] nginx: `alias`/`root` для `/static/` и `/media/` → `/var/www/LECALAPPF/backend/static/`
       и `/var/www/LECALAPPF/backend/media/`. Проверить `nginx -t`.
 - [ ] `systemctl daemon-reload && systemctl start gunicorn celery celerybeat && systemctl reload nginx`.
+- [ ] Видеоинструкции категорий для сайта: рядом с каждым `media/video/*.mov` положить `.mp4`
+      (без пересжатия, только переупаковка; нужен `ffmpeg`, при отсутствии — `apt install ffmpeg`):
+      `cd backend && .venv/bin/python manage.py prepare_category_videos`. Повторный запуск безопасен.
+      Пока `.mp4` нет, сайт отдаёт исходный `.mov` — он играет не во всех браузерах.
 
 ## Проверка
 

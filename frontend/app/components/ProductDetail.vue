@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
 import { formatPrice, formatProductionTime } from '~/utils/format'
-import { productBreadcrumbs, productPageHead, videoInstructionUrl } from '~/utils/productDetail'
+import { playableVideos, productBreadcrumbs, productPageHead } from '~/utils/productDetail'
 
 const props = defineProps<{
   detail: components['schemas']['ProductDetail'] | components['schemas']['LinkDetail']
@@ -10,7 +10,7 @@ const props = defineProps<{
 const { public: { siteUrl } } = useRuntimeConfig()
 const breadcrumbs = computed(() => productBreadcrumbs(props.detail))
 const currentGeneration = computed(() => props.detail.vehicle?.generation.path)
-const videoUrl = computed(() => videoInstructionUrl(props.detail.video_url))
+const videos = computed(() => playableVideos(props.detail.videos))
 const activeTab = ref('description')
 const tabsId = useId()
 
@@ -24,7 +24,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
     <p class="product-article">Артикул {{ detail.article }}</p>
 
     <div class="product-overview">
-      <ProductGallery :images="detail.images" />
+      <ProductGallery :images="detail.images" :videos="videos" />
 
       <div class="product-summary">
         <p class="product-price">{{ formatPrice(detail.price) }}</p>
@@ -61,9 +61,6 @@ useHead(() => productPageHead(props.detail, siteUrl))
       </v-tab>
       <v-tab :id="`${tabsId}-attributes`" :aria-controls="`${tabsId}-attributes-panel`" value="attributes">
         Характеристики
-      </v-tab>
-      <v-tab v-if="videoUrl" :id="`${tabsId}-video`" :aria-controls="`${tabsId}-video-panel`" value="video">
-        Видеоинструкция
       </v-tab>
 
       <template #window>
@@ -102,20 +99,6 @@ useHead(() => productPageHead(props.detail, siteUrl))
             </div>
           </dl>
           <p v-else class="text-muted">Характеристики пока не добавлены.</p>
-        </v-tabs-window-item>
-
-        <v-tabs-window-item
-          v-if="videoUrl"
-          :id="`${tabsId}-video-panel`"
-          :aria-labelledby="`${tabsId}-video`"
-          role="tabpanel"
-          value="video"
-          eager
-        >
-          <a class="video-link" :href="videoUrl" target="_blank" rel="noopener noreferrer">
-            Смотреть видео в новой вкладке
-            <v-icon icon="mdi-open-in-new" size="16" aria-hidden="true" />
-          </a>
         </v-tabs-window-item>
       </template>
     </v-tabs>
@@ -262,11 +245,6 @@ useHead(() => productPageHead(props.detail, siteUrl))
 .product-attributes dd {
   margin: 0;
   white-space: pre-wrap;
-}
-
-.video-link {
-  color: rgb(var(--v-theme-primary-darken));
-  text-underline-offset: 3px;
 }
 
 @media (max-width: 767px) {

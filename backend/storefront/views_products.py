@@ -25,6 +25,7 @@ from storefront.serializers import (
     generation_title,
     vehicle_title,
 )
+from storefront.video import PRODUCT_VIDEO_TITLE, category_instruction, video_source
 from storefront.visibility import is_visible, visible_links, visible_products
 from vehicles.models import CarModel, Generation, Make
 
@@ -181,7 +182,7 @@ def _product_links(product):
     )
 
 
-def _attributes_and_video(product):
+def _attributes_and_videos(product, categories):
     rows = (
         product.additional_attributes
         .filter(Q(attribute_name__show_on_site=True) | Q(attribute_name__name_attribute="URL"))
@@ -189,18 +190,20 @@ def _attributes_and_video(product):
         .values_list("attribute_name__name_attribute", "attribute_name__show_on_site", "value_attribute")
     )
     attributes = []
-    video_url = None
+    product_video = None
     for name, show, value in rows:
         value = value.strip()
         if not value:
             continue
         if show:
             attributes.append({"name": name, "value": value})
-        if name == "URL" and video_url is None:
-            video_url = value
-    if video_url is None and product.category is not None:
-        video_url = product.category.video_instruction_url or None
-    return attributes, video_url
+        if name == "URL" and product_video is None:
+            product_video = video_source(value, PRODUCT_VIDEO_TITLE)
+    instruction = category_instruction(categories)
+    videos = [video for video in (product_video, instruction) if video]
+    if len(videos) == 2 and videos[0]["url"] == videos[1]["url"]:
+        videos.pop()
+    return attributes, videos
 
 
 def _seo_description(description, name):
@@ -221,9 +224,9 @@ def _detail_response(request, product, links, link=None):
     section_path = category_path(category) if category is not None else None
     images = []
     vehicle = None
+    ancestors = list(category.get_ancestors(include_self=True)) if category is not None else []
     if link is None:
         name, path = product.name, product_path(product)
-        ancestors = category.get_ancestors(include_self=True) if category is not None else []
         breadcrumbs = [
             {"name": ancestor.name, "path": category_path(ancestor)}
             for ancestor in ancestors
@@ -246,7 +249,7 @@ def _detail_response(request, product, links, link=None):
         serializer = LinkDetailSerializer
 
     images.extend(product.images.exclude(image="").order_by("-main", "pk"))
-    attributes, video_url = _attributes_and_video(product)
+    attributes, videos = _attributes_and_videos(product, ancestors)
     data = {
         "product": product,
         "slug": product.slug,
@@ -260,7 +263,7 @@ def _detail_response(request, product, links, link=None):
         "breadcrumbs": breadcrumbs,
         "zones": product.zones.order_by("order", "pk"),
         "attributes": attributes,
-        "video_url": video_url,
+        "videos": videos,
         "vehicles": [
             {"title": vehicle_title(fitment.generation), "path": generation_path(fitment.generation)}
             for fitment in links

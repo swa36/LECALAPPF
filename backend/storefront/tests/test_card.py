@@ -1,6 +1,8 @@
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
+from django.conf import settings
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -51,7 +53,7 @@ class ProductDetailTests(MediaMixin, TestCase):
                 {"name": leaf.name, "path": f"/catalog/{leaf.slug_path}/"},
             ],
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
-            "attributes": [], "video_url": None, "vehicles": [], "vehicle": None,
+            "attributes": [], "videos": [], "vehicles": [], "vehicle": None,
             "cart_item": {"product": film.slug, "applicability": None},
             "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False},
         })
@@ -170,26 +172,57 @@ class ProductDetailTests(MediaMixin, TestCase):
             {"name": "Комплектация", "value": "Левая и правая"},
         ])
 
-    def test_video_url_from_attribute_then_category(self):
-        section = category("Фары")
-        section.video_instruction_url = "https://example.com/category-video"
+    def test_videos_product_link_then_nearest_category_instruction(self):
+        root = category("Готовые лекала")
+        section = category("Фары", parent=root)
+        brand = category("AUDI", parent=section)
+        section.video_instruction_url = "https://disk.yandex.ru/i/section"
         section.save(update_fields=["video_instruction_url"])
-        film = product("Плёнка", category=section)
-        self.attribute(film, "URL", " \t ")
-        video = self.attribute(film, "URL", " https://example.com/product-video\t")
-        self.attribute(film, "URL", "https://example.com/other-video")
+        root.video_instruction_url = "https://rutube.ru/video/fc3248ca03890261c46b7a94363d6f69/"
+        root.save(update_fields=["video_instruction_url"])
+        film = product("Плёнка", category=brand)
+        self.attribute(film, "URL", " 	 ")
+        video = self.attribute(film, "URL", " https://youtu.be/G8xaI99OW4Y	")
+        self.attribute(film, "URL", "https://dzen.ru/video/watch/676941de2711b2340f07ad43")
         url = f"/api/v1/products/{film.slug}/"
+        instruction_link = {
+            "kind": "link", "title": "Инструкция по оклейке", "provider": "Яндекс Диск",
+            "url": "https://disk.yandex.ru/i/section", "src": None,
+        }
 
         data = self.detail(url)
-        self.assertEqual(data["video_url"], "https://example.com/product-video")
+        self.assertEqual(data["videos"], [
+            {"kind": "embed", "title": "Видео", "provider": "YouTube", "url": "https://youtu.be/G8xaI99OW4Y",
+             "src": "https://www.youtube-nocookie.com/embed/G8xaI99OW4Y"},
+            instruction_link,
+        ])
         self.assertEqual(data["attributes"], [])
+
         film.additional_attributes.filter(attribute_name=video.attribute_name).update(value_attribute=" ")
-        self.assertEqual(self.detail(url)["video_url"], "https://example.com/other-video")
+        self.assertEqual(self.detail(url)["videos"][0]["provider"], "Дзен")
+
+        videos = Path(settings.MEDIA_ROOT, "video")
+        videos.mkdir()
+        (videos / "lekala_far.mov").write_bytes(b"mov")
+        section.file = "media/video/lekala_far.mov"
+        section.save(update_fields=["file"])
         film.additional_attributes.all().delete()
-        self.assertEqual(self.detail(url)["video_url"], section.video_instruction_url)
+        self.assertEqual(self.detail(url)["videos"], [{
+            "kind": "file", "title": "Инструкция по оклейке", "provider": "",
+            "url": "/media/video/lekala_far.mov", "src": "/media/video/lekala_far.mov",
+        }])
+        (videos / "lekala_far.mp4").write_bytes(b"mp4")
+        self.assertEqual(self.detail(url)["videos"][0]["src"], "/media/video/lekala_far.mp4")
+
+        (videos / "lekala_far.mov").unlink()
+        (videos / "lekala_far.mp4").unlink()
+        self.assertEqual(self.detail(url)["videos"], [instruction_link])
         section.video_instruction_url = ""
         section.save(update_fields=["video_instruction_url"])
-        self.assertIsNone(self.detail(url)["video_url"])
+        self.assertEqual(self.detail(url)["videos"][0]["provider"], "Rutube")
+        root.video_instruction_url = ""
+        root.save(update_fields=["video_instruction_url"])
+        self.assertEqual(self.detail(url)["videos"], [])
 
     def test_production_time_from_settings(self):
         film = product("Плёнка")
@@ -281,7 +314,7 @@ class ProductDetailTests(MediaMixin, TestCase):
                     data = self.detail(f"/api/v1{path}")
                 self.assertEqual(len(data["vehicles"]), 16)
                 self.assertEqual(len(data["attributes"]), 16)
-                self.assertLessEqual(len(queries), 12)
+                self.assertLessEqual(len(queries), 13)
 
     def test_detail_errors_in_schema(self):
         schema = SchemaGenerator().get_schema(public=True)

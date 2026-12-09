@@ -5,3 +5,10 @@ body,
 .v-application :is(h1, h2, h3) {
   font-family: 'Montserrat Variable', 'Montserrat', sans-serif;
 }
+
+/* Кнопки и вкладки пишем как обычный текст, без капса Vuetify по умолчанию.
+   html впереди: стили компонентов Vuetify подключаются позже этого файла. */
+html .v-btn {
+  letter-spacing: normal;
+  text-transform: none;
+}

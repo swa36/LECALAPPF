@@ -3,12 +3,12 @@ import { apiResponseStatus } from '~/utils/apiError'
 import { fieldErrors } from '~/utils/authForm'
 import { validateInquiry, type InquiryKind } from '~/utils/inquiry'
 
-const props = defineProps<{ kind: InquiryKind }>()
+const props = defineProps<{ kind: InquiryKind; title?: string; message?: string }>()
 
 const api = useStorefrontApi()
 const { me } = useAuth()
 
-const form = reactive({ name: '', phone: '', email: '', company: '', city: '', message: '' })
+const form = reactive({ name: '', phone: '', email: '', company: '', city: '', message: props.message ?? '' })
 const consent = ref(false)
 const website = ref('')
 const errors = ref<Record<string, string>>({})
@@ -16,7 +16,7 @@ const pending = ref(false)
 const sent = ref(false)
 
 const wholesale = computed(() => props.kind === 'wholesale')
-const title = computed(() => wholesale.value ? 'Заявка для оптовиков' : 'Напишите нам')
+const title = computed(() => props.title ?? (wholesale.value ? 'Заявка для оптовиков' : 'Напишите нам'))
 
 watch(me, (user) => {
   if (!user) return

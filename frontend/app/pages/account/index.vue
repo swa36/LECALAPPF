@@ -213,13 +213,26 @@ function signOut() {
 }
 
 .account-order-number {
+  color: rgb(var(--v-theme-primary-darken));
   font-weight: 700;
+  white-space: nowrap;
 }
 
+/* Телефон: номер и дата, ниже статус, ниже способ оплаты и сумма. */
 @media (max-width: 600px) {
   .account-orders li {
+    grid-template-areas:
+      "number date"
+      "status status"
+      "method total";
     grid-template-columns: 1fr auto;
   }
+
+  .account-orders li > :nth-child(1) { grid-area: number; }
+  .account-orders li > :nth-child(2) { grid-area: date; }
+  .account-orders li > :nth-child(3) { grid-area: method; }
+  .account-orders li > :nth-child(4) { grid-area: status; }
+  .account-orders li > :nth-child(5) { grid-area: total; }
 }
 
 .account {

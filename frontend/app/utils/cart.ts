@@ -10,3 +10,9 @@ export function clampQuantity(n: number): number {
 export function formatCartPrice(value: number): string {
   return rubles.format(value)
 }
+
+/** Шаг счётчика количества; 0 — убрать товар из корзины. */
+export function stepQuantity(current: number, delta: 1 | -1): number {
+  const next = current + delta
+  return next < 1 ? 0 : clampQuantity(next)
+}

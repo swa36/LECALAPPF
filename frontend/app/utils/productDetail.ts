@@ -53,3 +53,34 @@ export function playableVideos(videos: Video[]): Video[] {
     return url?.protocol === 'https:' || url?.protocol === 'http:'
   })
 }
+
+export type ProductSpec = { name: string; value: string }
+
+/** Строки таблицы характеристик в правой колонке (как на VDF): машина, зоны, свойства из 1С. */
+export function productSpecs(detail: Detail): ProductSpec[] {
+  const specs: ProductSpec[] = []
+  if (detail.vehicle) {
+    const { make, model, generation } = detail.vehicle
+    specs.push({ name: 'Автомобиль', value: `${make.name} ${model.name} ${generation.title}` })
+  }
+  if (detail.zones.length) {
+    specs.push({ name: 'Зоны оклейки', value: detail.zones.map(zone => zone.name).join(', ') })
+  }
+  return specs.concat(detail.attributes.filter(attribute => attribute.value.trim()))
+}
+
+export function priceRequestMessage(detail: Pick<Detail, 'name' | 'article'>): string {
+  return `Здравствуйте! Подскажите цену: ${detail.name}, артикул ${detail.article}.`
+}
+
+// Больше двух машин — список прячется в выпадающий, чтобы не отодвигать описание.
+export const FITS_LIST_LIMIT = 2
+
+export function fitsToggleLabel(count: number): string {
+  const tens = count % 100
+  const units = count % 10
+  const word = tens >= 11 && tens <= 14 ? 'автомобилей'
+    : units === 1 ? 'автомобиль'
+      : units >= 2 && units <= 4 ? 'автомобиля' : 'автомобилей'
+  return `${count} ${word}`
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { components } from '../app/types/api.d.ts'
-import { playableVideos, productBreadcrumbs, productPageHead } from '../app/utils/productDetail.ts'
+import { FITS_LIST_LIMIT, fitsToggleLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs } from '../app/utils/productDetail.ts'
 
 const siteUrl = 'https://lekalappf.ru/'
 const detail: components['schemas']['LinkDetail'] = {
@@ -99,4 +99,30 @@ test('Встраивает только плееры Rutube, VK и YouTube и т
     video('link', 'javascript:void(0)', null),
     video('link', '/film', null),
   ]), [])
+})
+
+test('Характеристики: машина, зоны, затем свойства из 1С; пустое не показываем', () => {
+  assert.deepEqual(productSpecs({
+    ...detail,
+    zones: [{ slug: 'front', name: 'Фары' }, { slug: 'rear', name: 'Фонари' }],
+    attributes: [{ name: 'Материал', value: 'Полиуретан' }, { name: 'Толщина, мкм', value: '190' }],
+  }), [
+    { name: 'Автомобиль', value: 'AITO M5 I 2023-' },
+    { name: 'Зоны оклейки', value: 'Фары, Фонари' },
+    { name: 'Материал', value: 'Полиуретан' },
+    { name: 'Толщина, мкм', value: '190' },
+  ])
+  assert.deepEqual(productSpecs({ ...detail, vehicle: null } as unknown as typeof detail), [])
+})
+
+test('Запрос цены называет товар и артикул', () => {
+  assert.equal(priceRequestMessage(detail), 'Здравствуйте! Подскажите цену: Бронеплёнка для фар AITO M5, артикул PPF-42.')
+})
+
+test('«Подходит также к»: до двух машин списком, больше — выпадающим, на кнопке число машин', () => {
+  assert.equal(FITS_LIST_LIMIT, 2)
+  assert.equal(fitsToggleLabel(3), '3 автомобиля')
+  assert.equal(fitsToggleLabel(5), '5 автомобилей')
+  assert.equal(fitsToggleLabel(21), '21 автомобиль')
+  assert.equal(fitsToggleLabel(12), '12 автомобилей')
 })

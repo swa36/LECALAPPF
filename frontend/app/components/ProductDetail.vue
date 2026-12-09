@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import { formatPrice, formatProductionTime } from '~/utils/format'
-import { playableVideos, productBreadcrumbs, productPageHead } from '~/utils/productDetail'
+import { formatProductionTime } from '~/utils/format'
+import {
+  FITS_LIST_LIMIT, fitsToggleLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs,
+} from '~/utils/productDetail'
 
 const props = defineProps<{
   detail: components['schemas']['ProductDetail'] | components['schemas']['LinkDetail']
@@ -11,8 +13,74 @@ const { public: { siteUrl } } = useRuntimeConfig()
 const breadcrumbs = computed(() => productBreadcrumbs(props.detail))
 const currentGeneration = computed(() => props.detail.vehicle?.generation.path)
 const videos = computed(() => playableVideos(props.detail.videos))
-const activeTab = ref('description')
-const tabsId = useId()
+const specs = computed(() => productSpecs(props.detail))
+// Длинный список прячем, чтобы кнопка покупки оставалась на первом экране.
+const SPECS_COLLAPSED = 5
+const specsExpanded = ref(false)
+const visibleSpecs = computed(() => specsExpanded.value ? specs.value : specs.value.slice(0, SPECS_COLLAPSED))
+const fitsDropdown = computed(() => props.detail.vehicles.length > FITS_LIST_LIMIT)
+const fitsOpen = ref(false)
+const fitsBox = ref<HTMLElement | null>(null)
+const fitsId = useId()
+
+function closeFitsOutside(event: Event) {
+  if (fitsBox.value && !fitsBox.value.contains(event.target as Node)) fitsOpen.value = false
+}
+
+function closeFitsOnEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !fitsOpen.value) return
+  fitsOpen.value = false
+  fitsBox.value?.querySelector<HTMLElement>('.fits-toggle')?.focus()
+}
+
+watch(fitsOpen, (open) => {
+  if (!import.meta.client) return
+  if (open) {
+    document.addEventListener('pointerdown', closeFitsOutside)
+    document.addEventListener('keydown', closeFitsOnEscape)
+  } else {
+    document.removeEventListener('pointerdown', closeFitsOutside)
+    document.removeEventListener('keydown', closeFitsOnEscape)
+  }
+})
+onBeforeUnmount(() => { fitsOpen.value = false })
+
+// Галерея высотой с правый блок от названия до кнопки покупки при свёрнутых характеристиках.
+// Раскрытые характеристики её не растягивают: высота запоминается до раскрытия.
+const GALLERY_MIN_HEIGHT = 300
+const titleEl = ref<HTMLElement | null>(null)
+const buyBox = ref<{ $el: HTMLElement } | null>(null)
+const overview = ref<HTMLElement | null>(null)
+const galleryHeight = ref<number | null>(null)
+let overviewObserver: ResizeObserver | undefined
+const twoColumns = import.meta.client ? window.matchMedia('(min-width: 768px)') : null
+
+function measureGallery() {
+  if (!twoColumns?.matches) {
+    galleryHeight.value = null
+    return
+  }
+  if (specsExpanded.value) return
+  const top = titleEl.value?.getBoundingClientRect().top
+  const bottom = buyBox.value?.$el.getBoundingClientRect().bottom
+  if (top === undefined || bottom === undefined) return
+  galleryHeight.value = Math.max(GALLERY_MIN_HEIGHT, Math.round(bottom - top))
+}
+
+onMounted(() => {
+  measureGallery()
+  if (overview.value && 'ResizeObserver' in window) {
+    overviewObserver = new ResizeObserver(measureGallery)
+    overviewObserver.observe(overview.value)
+  }
+})
+onBeforeUnmount(() => overviewObserver?.disconnect())
+
+watch(() => props.detail.path, () => {
+  specsExpanded.value = false
+  fitsOpen.value = false
+  nextTick(measureGallery)
+})
 
 useHead(() => productPageHead(props.detail, siteUrl))
 </script>
@@ -20,88 +88,90 @@ useHead(() => productPageHead(props.detail, siteUrl))
 <template>
   <article class="product-detail">
     <Breadcrumbs :items="breadcrumbs" />
-    <h1 class="product-heading">{{ detail.name }}</h1>
-    <p class="product-article">Артикул {{ detail.article }}</p>
 
-    <div class="product-overview">
-      <ProductGallery :images="detail.images" :videos="videos" />
+    <div ref="overview" class="product-overview">
+      <header ref="titleEl" class="product-title">
+        <h1 class="product-heading">{{ detail.name }}</h1>
+        <p class="product-article">Артикул {{ detail.article }}</p>
+      </header>
 
-      <div class="product-summary">
-        <p class="product-price">{{ formatPrice(detail.price) }}</p>
-        <p class="product-production">
-          <span>{{ formatProductionTime(detail.production_time) }}</span>
-        </p>
+      <ProductGallery
+        class="product-gallery-area"
+        :style="galleryHeight ? { '--gallery-height': `${galleryHeight}px` } : undefined"
+        :images="detail.images"
+        :videos="videos"
+      />
 
-        <AddToCartButton
-          :key="detail.path"
-          :item="detail.cart_item"
-          :disabled="(detail.price ?? 0) <= 0"
-          class="product-order"
-        />
-
-        <section v-if="detail.vehicles.length" class="product-fits">
-          <h2>Этот комплект подходит также к:</h2>
-          <ul>
-            <li v-for="vehicle in detail.vehicles" :key="vehicle.path">
-              <span v-if="vehicle.path === currentGeneration" class="vehicle-row vehicle-current" aria-current="true">
-                {{ vehicle.title }} <small>вы здесь</small>
-              </span>
-              <NuxtLink v-else :to="vehicle.path" class="vehicle-row">
-                {{ vehicle.title }} <v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" />
-              </NuxtLink>
-            </li>
-          </ul>
-        </section>
+      <div class="product-specs">
+      <dl id="product-specs-list" aria-label="Характеристики">
+        <div v-for="(spec, index) in visibleSpecs" :key="index" class="spec-row">
+          <dt>{{ spec.name }}</dt>
+          <span class="spec-leader" aria-hidden="true" />
+          <dd>{{ spec.value }}</dd>
+        </div>
+        <div class="spec-row">
+          <dt>Наличие</dt>
+          <span class="spec-leader" aria-hidden="true" />
+          <dd class="spec-stock">{{ formatProductionTime(detail.production_time) }}</dd>
+        </div>
+      </dl>
+      <button
+        v-if="specs.length > SPECS_COLLAPSED"
+        type="button"
+        class="specs-toggle"
+        aria-controls="product-specs-list"
+        :aria-expanded="specsExpanded"
+        @click="specsExpanded = !specsExpanded"
+      >
+        {{ specsExpanded ? 'Свернуть характеристики' : `Все характеристики (${specs.length})` }}
+      </button>
       </div>
+
+      <ProductBuyBox
+        :key="detail.path"
+        ref="buyBox"
+        class="product-buy"
+        :item="detail.cart_item"
+        :price="detail.price"
+        :price-request="priceRequestMessage(detail)"
+      />
+
+      <section v-if="detail.vehicles.length" ref="fitsBox" class="product-fits">
+        <h2 :id="`${fitsId}-title`">Этот комплект подходит также к:</h2>
+        <button
+          v-if="fitsDropdown"
+          type="button"
+          class="fits-toggle"
+          :aria-expanded="fitsOpen"
+          :aria-controls="`${fitsId}-list`"
+          @click="fitsOpen = !fitsOpen"
+        >
+          <span>{{ fitsToggleLabel(detail.vehicles.length) }}</span>
+          <v-icon icon="mdi-chevron-down" size="22" class="fits-chevron" aria-hidden="true" />
+        </button>
+        <!-- Ссылки всегда в разметке, даже в закрытом списке: их видят поисковики. -->
+        <ul
+          v-show="!fitsDropdown || fitsOpen"
+          :id="`${fitsId}-list`"
+          :class="{ 'fits-menu': fitsDropdown }"
+          :aria-labelledby="`${fitsId}-title`"
+        >
+          <li v-for="vehicle in detail.vehicles" :key="vehicle.path">
+            <span v-if="vehicle.path === currentGeneration" class="vehicle-row vehicle-current" aria-current="true">
+              {{ vehicle.title }} <small>вы здесь</small>
+            </span>
+            <NuxtLink v-else :to="vehicle.path" class="vehicle-row">
+              {{ vehicle.title }} <v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" />
+            </NuxtLink>
+          </li>
+        </ul>
+      </section>
     </div>
 
-    <v-tabs v-model="activeTab" class="product-tabs" color="primary-darken" aria-label="Информация о товаре">
-      <v-tab :id="`${tabsId}-description`" :aria-controls="`${tabsId}-description-panel`" value="description">
-        Описание
-      </v-tab>
-      <v-tab :id="`${tabsId}-attributes`" :aria-controls="`${tabsId}-attributes-panel`" value="attributes">
-        Характеристики
-      </v-tab>
-
-      <template #window>
-        <v-tabs-window-item
-          :id="`${tabsId}-description-panel`"
-          :aria-labelledby="`${tabsId}-description`"
-          role="tabpanel"
-          tabindex="0"
-          value="description"
-          eager
-        >
-          <p v-if="detail.description" class="product-description">{{ detail.description }}</p>
-          <p v-else class="text-muted">Описание пока не добавлено.</p>
-        </v-tabs-window-item>
-
-        <v-tabs-window-item
-          :id="`${tabsId}-attributes-panel`"
-          :aria-labelledby="`${tabsId}-attributes`"
-          role="tabpanel"
-          tabindex="0"
-          value="attributes"
-          eager
-        >
-          <dl v-if="detail.zones.length || detail.vehicle || detail.attributes.length" class="product-attributes">
-            <div v-if="detail.zones.length">
-              <dt>Зоны оклейки</dt>
-              <dd>{{ detail.zones.map(zone => zone.name).join(', ') }}</dd>
-            </div>
-            <div v-if="detail.vehicle">
-              <dt>Автомобиль</dt>
-              <dd>{{ detail.vehicle.make.name }} {{ detail.vehicle.model.name }} {{ detail.vehicle.generation.title }}</dd>
-            </div>
-            <div v-for="(attribute, index) in detail.attributes" :key="index">
-              <dt>{{ attribute.name }}</dt>
-              <dd>{{ attribute.value }}</dd>
-            </div>
-          </dl>
-          <p v-else class="text-muted">Характеристики пока не добавлены.</p>
-        </v-tabs-window-item>
-      </template>
-    </v-tabs>
+    <section v-if="detail.description" class="product-about" aria-labelledby="product-about-title">
+      <h2 id="product-about-title">Описание</h2>
+      <p class="product-description">{{ detail.description }}</p>
+    </section>
   </article>
 </template>
 
@@ -110,49 +180,111 @@ useHead(() => productPageHead(props.detail, siteUrl))
   overflow-wrap: anywhere;
 }
 
+/* Как на VDF: галерея слева, справа название, характеристики, покупка. На телефоне — по порядку важности. */
+.product-overview {
+  display: grid;
+  grid-template-areas:
+    "gallery title"
+    "gallery specs"
+    "gallery buy"
+    "gallery fits";
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1fr;
+  column-gap: clamp(20px, 3vw, 40px);
+  margin-top: 12px;
+}
+
+.product-title {
+  grid-area: title;
+}
+
+.product-gallery-area {
+  grid-area: gallery;
+  align-self: start;
+}
+
+.product-specs {
+  grid-area: specs;
+}
+
+.product-buy {
+  grid-area: buy;
+  margin-top: 20px;
+}
+
+.product-fits {
+  grid-area: fits;
+}
+
 .product-heading {
-  margin: 12px 0 6px;
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  font-weight: 750;
-  line-height: 1.25;
+  font-size: clamp(1.375rem, 2.6vw, 1.875rem);
+  font-weight: 800;
+  line-height: 1.22;
+  text-wrap: balance;
 }
 
 .product-article {
-  margin-bottom: 16px;
+  margin: 6px 0 18px;
   color: rgb(var(--v-theme-muted));
   font-size: 0.875rem;
 }
 
-.product-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(14px, 2.4vw, 28px);
-}
-
-.product-summary {
-  padding: clamp(16px, 2vw, 22px);
-  border-radius: 16px;
-  background: rgb(var(--v-theme-surface));
-}
-
-.product-price {
-  font-size: clamp(1.5rem, 3vw, 1.875rem);
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.product-production {
+/* Строки ведёт пунктир — та же «линия реза», что в логотипе: лекала и есть выкройки. */
+.spec-row {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 8px;
-  color: rgb(var(--v-theme-muted));
-  font-size: 0.875rem;
-  font-weight: 600;
+  padding-block: 5px;
+  font-size: 0.9375rem;
+  line-height: 1.4;
 }
 
-.product-production::before {
+.spec-row dt {
+  flex: 0 1 auto;
+  max-width: 48%;
+  color: rgb(var(--v-theme-muted));
+}
+
+.spec-leader {
+  flex: 1 1 24px;
+  min-width: 24px;
+  border-bottom: 1px dashed rgba(var(--v-theme-muted), 0.45);
+  transform: translateY(-0.3em);
+}
+
+.spec-row dd {
+  flex: 0 1 auto;
+  max-width: 52%;
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  white-space: pre-wrap;
+}
+
+.specs-toggle {
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgb(var(--v-theme-primary-darken));
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.specs-toggle:hover,
+.specs-toggle:focus-visible {
+  text-decoration: underline;
+}
+
+.spec-stock {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+
+.spec-stock::before {
   flex: 0 0 8px;
   height: 8px;
   border-radius: 50%;
@@ -160,13 +292,8 @@ useHead(() => productPageHead(props.detail, siteUrl))
   content: '';
 }
 
-.product-order {
-  max-width: 220px;
-  margin-top: 16px;
-}
-
 .product-fits {
-  margin-top: 16px;
+  margin-top: 20px;
   padding-top: 14px;
   border-top: 1px solid rgb(var(--v-border-color));
 }
@@ -177,11 +304,72 @@ useHead(() => productPageHead(props.detail, siteUrl))
   font-weight: 700;
 }
 
+.product-fits {
+  position: relative;
+}
+
 .product-fits ul {
   display: grid;
   gap: 4px;
   padding: 0;
   list-style: none;
+}
+
+.fits-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px 8px 14px;
+  border: 1px solid rgb(var(--v-border-color));
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  color: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fits-toggle:hover,
+.fits-toggle[aria-expanded='true'] {
+  border-color: rgb(var(--v-theme-primary));
+}
+
+.fits-toggle:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary-darken));
+  outline-offset: 2px;
+}
+
+.fits-chevron {
+  transition: transform 0.15s ease;
+}
+
+.fits-toggle[aria-expanded='true'] .fits-chevron {
+  transform: rotate(180deg);
+}
+
+/* Выпадает поверх описания, а не отодвигает его. */
+.product-fits .fits-menu {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  max-height: min(320px, 60vh);
+  margin-top: 6px;
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgb(var(--v-border-color));
+  border-radius: 12px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 12px 32px rgba(var(--v-theme-on-surface), 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fits-chevron {
+    transition: none;
+  }
 }
 
 .vehicle-row {
@@ -210,52 +398,37 @@ useHead(() => productPageHead(props.detail, siteUrl))
   white-space: nowrap;
 }
 
-.product-tabs {
-  margin-block: 26px 16px;
-  border-bottom: 1px solid rgb(var(--v-border-color));
+.product-about {
+  margin-top: clamp(28px, 4vw, 44px);
+  padding-top: clamp(20px, 3vw, 28px);
+  border-top: 1px solid rgb(var(--v-border-color));
 }
 
-.product-tabs :deep(.v-tab) {
-  letter-spacing: normal;
-  text-transform: none;
+.product-about h2 {
+  margin-bottom: 10px;
+  font-size: 1.25rem;
+  font-weight: 800;
 }
 
 .product-description {
-  max-width: 76ch;
   line-height: 1.65;
-  white-space: pre-wrap;
-}
-
-.product-attributes {
-  max-width: 640px;
-}
-
-.product-attributes > div {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-  gap: 12px;
-  padding-block: 8px;
-  border-bottom: 1px dashed rgb(var(--v-border-color));
-}
-
-.product-attributes dt {
-  color: rgb(var(--v-theme-muted));
-}
-
-.product-attributes dd {
-  margin: 0;
   white-space: pre-wrap;
 }
 
 @media (max-width: 767px) {
   .product-overview {
+    grid-template-areas:
+      "title"
+      "gallery"
+      "buy"
+      "specs"
+      "fits";
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
-  .product-tabs :deep(.v-tab) {
-    min-width: 0;
-    padding-inline: 8px;
-    font-size: 0.8125rem;
+  .product-buy {
+    margin-block: 16px 12px;
   }
 }
 </style>

@@ -17,11 +17,45 @@ const currentIndex = ref(0)
 const lightboxIndex = ref(0)
 const current = computed(() => items.value[currentIndex.value])
 const unavailableImages = ref(new Set<string>())
+const strip = ref<HTMLElement | null>(null)
+const canScrollBack = ref(false)
+const canScrollForward = ref(false)
+let resizeObserver: ResizeObserver | undefined
+
+// Миниатюры — колонкой слева от фото (на телефоне строкой под ним); если не влезают — листаются.
+function updateScrollButtons() {
+  const el = strip.value
+  if (!el) return
+  canScrollBack.value = el.scrollLeft > 4 || el.scrollTop > 4
+  canScrollForward.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    || el.scrollTop + el.clientHeight < el.scrollHeight - 4
+}
+
+function scrollStrip(direction: 1 | -1) {
+  const el = strip.value
+  el?.scrollBy({ left: direction * el.clientWidth * 0.8, top: direction * el.clientHeight * 0.8, behavior: 'smooth' })
+}
+
+onMounted(() => {
+  updateScrollButtons()
+  if (strip.value && 'ResizeObserver' in window) {
+    resizeObserver = new ResizeObserver(updateScrollButtons)
+    resizeObserver.observe(strip.value)
+  }
+})
+onBeforeUnmount(() => resizeObserver?.disconnect())
+
+watch(currentIndex, async (index) => {
+  await nextTick()
+  const thumb = strip.value?.children[index] as HTMLElement | undefined
+  thumb?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+})
 
 watch(items, () => {
   dialog.value = false
   currentIndex.value = 0
   unavailableImages.value.clear()
+  nextTick(updateScrollButtons)
 })
 
 // Фото в списке идут первыми, поэтому номер в просмотре совпадает с номером в галерее.
@@ -76,7 +110,22 @@ function markUnavailable(event: Event) {
     </div>
     <ImageLightbox v-if="images.length" v-model="dialog" v-model:index="lightboxIndex" :images="images" />
 
-    <div v-if="items.length > 1" class="gallery-thumbs" role="group" aria-label="Фото и видео товара">
+    <div
+      v-if="items.length > 1"
+      class="gallery-strip"
+      :class="{ 'gallery-strip--more': canScrollForward, 'gallery-strip--before': canScrollBack }"
+    >
+      <button
+        v-show="canScrollBack"
+        type="button"
+        class="gallery-scroll gallery-scroll--back"
+        aria-label="Предыдущие миниатюры"
+        tabindex="-1"
+        @click="scrollStrip(-1)"
+      >
+        <v-icon icon="mdi-chevron-left" size="22" class="gallery-scroll-icon" />
+      </button>
+      <div ref="strip" class="gallery-thumbs" role="group" aria-label="Фото и видео товара" @scroll.passive="updateScrollButtons">
       <button
         v-for="(item, index) in items"
         :key="index"
@@ -96,16 +145,40 @@ function markUnavailable(event: Event) {
           <span class="gallery-thumb-label">{{ videoLabel(item.video) }}</span>
         </template>
       </button>
+      </div>
+      <button
+        v-show="canScrollForward"
+        type="button"
+        class="gallery-scroll gallery-scroll--forward"
+        aria-label="Следующие миниатюры"
+        tabindex="-1"
+        @click="scrollStrip(1)"
+      >
+        <v-icon icon="mdi-chevron-right" size="22" class="gallery-scroll-icon" />
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
+.product-gallery {
+  /* Страница товара может задать высоту по правому блоку через --gallery-height. */
+  --stage-height: var(--gallery-height, clamp(240px, 42vw, 380px));
+  display: grid;
+  grid-template-areas:
+    "stage"
+    "thumbs";
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  row-gap: 8px;
+}
+
 .gallery-stage {
+  grid-area: stage;
   position: relative;
   display: grid;
   width: 100%;
-  height: clamp(240px, 42vw, 380px);
+  height: var(--stage-height);
   overflow: hidden;
   place-items: center;
   border: 1px solid rgb(var(--v-border-color));
@@ -149,18 +222,33 @@ function markUnavailable(event: Event) {
   text-align: center;
 }
 
-/* Миниатюры переносятся на новую строку: видео и инструкция в конце всегда на виду. */
+.gallery-strip {
+  position: relative;
+  grid-area: thumbs;
+  align-self: start;
+  min-width: 0;
+}
+
+/* Одна строка: на широком экране миниатюры чуть сжимаются, чтобы влезть; на узком — листаются. */
 .gallery-thumbs {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
-  margin: 8px -2px 0;
   padding: 2px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 2px;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.gallery-thumbs::-webkit-scrollbar {
+  display: none;
 }
 
 .gallery-thumb {
   display: grid;
-  flex: 0 0 68px;
+  flex: none;
+  width: 68px;
   height: 56px;
   overflow: hidden;
   place-items: center;
@@ -169,9 +257,12 @@ function markUnavailable(event: Event) {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-muted));
   cursor: pointer;
+  scroll-snap-align: start;
 }
 
 .gallery-thumb--video {
+  width: 76px;
+
   align-content: center;
   gap: 2px;
   background: rgb(var(--v-theme-chip));
@@ -179,13 +270,114 @@ function markUnavailable(event: Event) {
 }
 
 .gallery-thumb-label {
-  max-width: 68px;
+  max-width: 100%;
+  padding-inline: 2px;
   overflow: hidden;
   color: rgb(var(--v-theme-on-surface));
   font-size: 0.625rem;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.gallery-scroll {
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid rgb(var(--v-border-color));
+  border-radius: 50%;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 2px 8px rgba(var(--v-theme-on-surface), 0.12);
+  color: rgb(var(--v-theme-on-surface));
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.gallery-scroll--back {
+  left: -6px;
+}
+
+.gallery-scroll--forward {
+  right: -6px;
+}
+
+/* Край затухает, если дальше есть ещё миниатюры. */
+.gallery-strip--more .gallery-thumbs {
+  mask-image: linear-gradient(to right, #000 82%, transparent);
+}
+
+.gallery-strip--before .gallery-thumbs {
+  mask-image: linear-gradient(to left, #000 82%, transparent);
+}
+
+.gallery-strip--more.gallery-strip--before .gallery-thumbs {
+  mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+}
+
+/* Как на VDF: на широком экране миниатюры колонкой слева, высотой с основное фото. */
+@media (min-width: 600px) {
+  .product-gallery {
+    grid-template-areas: "thumbs stage";
+    grid-template-columns: 80px minmax(0, 1fr);
+    column-gap: 10px;
+  }
+
+  .gallery-thumbs {
+    flex-direction: column;
+    max-height: var(--stage-height);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: y proximity;
+  }
+
+  .gallery-thumb,
+  .gallery-thumb--video {
+    width: 76px;
+    height: 64px;
+  }
+
+  .gallery-strip--more .gallery-thumbs {
+    mask-image: linear-gradient(to bottom, #000 82%, transparent);
+  }
+
+  .gallery-strip--before .gallery-thumbs {
+    mask-image: linear-gradient(to top, #000 82%, transparent);
+  }
+
+  .gallery-strip--more.gallery-strip--before .gallery-thumbs {
+    mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+  }
+
+  .gallery-scroll {
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .gallery-scroll--back {
+    top: -6px;
+  }
+
+  .gallery-scroll--forward {
+    top: auto;
+    right: auto;
+    bottom: -6px;
+  }
+
+  .gallery-scroll-icon {
+    transform: rotate(90deg);
+  }
+}
+
+/* На телефоне листают пальцем; стрелки только мешали бы нажимать миниатюры. */
+@media (hover: none) {
+  .gallery-scroll {
+    display: none;
+  }
 }
 
 .gallery-thumb[aria-pressed='true'],

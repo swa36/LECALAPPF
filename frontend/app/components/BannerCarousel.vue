@@ -1,30 +1,63 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import { defaultBannerSubtitle } from '~/utils/home'
 
-defineProps<{ banners: components['schemas']['Banner'][] }>()
+type Banner = components['schemas']['Banner']
+type BannerSlide = Banner & {
+  buttonLabel?: string
+  photo?: { width: number; height: number; offset: string }
+}
 
+const props = defineProps<{ banners: Banner[] }>()
+
+const defaultSlides: BannerSlide[] = [
+  {
+    title: 'Защита салона автомобиля',
+    subtitle: 'Готовые лекала PPF для экранов, приборных панелей и глянцевых деталей салона.',
+    link: '/catalog/gotovye-lekala-dlya-okleyki/lekala-dlya-salona-avtomobilya/',
+    image: '/interior-banner.webp',
+    buttonLabel: 'Выбрать комплект',
+    photo: { width: 900, height: 1200, offset: '-44%' },
+  },
+  {
+    title: 'Защита кузова автомобиля',
+    subtitle: 'Готовые лекала PPF для кузова, фар и порогов. Плёнка защищает от сколов и царапин.',
+    link: '/catalog/gotovye-lekala-dlya-okleyki/',
+    image: '/paint-protection-banner.webp',
+    buttonLabel: 'Смотреть лекала',
+    photo: { width: 1275, height: 1589, offset: '-42%' },
+  },
+  {
+    title: 'Защитные стёкла для экранов',
+    subtitle: 'Прозрачные стёкла для дисплеев мультимедиа, приборных панелей и климат-контроля.',
+    link: '/catalog/zashchitnoe-steklo-ekranov-multimedia-pribornykh-paneley-klimat-kontrolya/',
+    image: '/screen-glass-banner.webp',
+    buttonLabel: 'Выбрать стекло',
+    photo: { width: 900, height: 1200, offset: '-42%' },
+  },
+]
+
+const slides = computed<BannerSlide[]>(() => props.banners.length ? props.banners : defaultSlides)
 const activeSlide = ref(0)
 </script>
 
 <template>
   <section class="home-banner" aria-label="Баннеры магазина">
     <v-carousel
-      v-if="banners.length"
       v-model="activeSlide"
       height="auto"
       :show-arrows="false"
-      :hide-delimiters="banners.length === 1"
+      :hide-delimiters="slides.length === 1"
       hide-delimiter-background
     >
-      <v-carousel-item v-for="(banner, index) in banners" :key="index" :value="index">
+      <v-carousel-item v-for="(banner, index) in slides" :key="index" :value="index">
         <div
           class="banner-slide"
           :class="{
-            'banner-slide--image': banner.image,
-            'banner-slide--controls': banners.length > 1,
+            'banner-slide--image': banner.image && !banner.photo,
+            'banner-slide--photo': banner.photo,
+            'banner-slide--controls': slides.length > 1,
           }"
-          :style="banner.image ? { '--banner-image': 'url(' + JSON.stringify(banner.image) + ')' } : undefined"
+          :style="banner.image && !banner.photo ? { '--banner-image': 'url(' + JSON.stringify(banner.image) + ')' } : undefined"
         >
           <div class="banner-copy">
             <component :is="index === 0 ? 'h1' : 'p'" class="banner-title">
@@ -32,8 +65,18 @@ const activeSlide = ref(0)
             </component>
             <p v-if="banner.subtitle" class="banner-subtitle">{{ banner.subtitle }}</p>
             <NuxtLink :to="banner.link || '/cars/'" class="banner-link">
-              {{ banner.link && banner.link !== '/cars/' ? 'Подробнее' : 'Подобрать по авто' }}
+              {{ banner.buttonLabel || (banner.link && banner.link !== '/cars/' ? 'Подробнее' : 'Подобрать по авто') }}
             </NuxtLink>
+          </div>
+          <div v-if="banner.photo && banner.image" class="banner-photo">
+            <img
+              :src="banner.image"
+              :width="banner.photo.width"
+              :height="banner.photo.height"
+              :style="{ '--banner-photo-offset': banner.photo.offset }"
+              :fetchpriority="index === 0 ? 'high' : undefined"
+              alt=""
+            >
           </div>
         </div>
       </v-carousel-item>
@@ -43,19 +86,12 @@ const activeSlide = ref(0)
           v-bind="buttonProps"
           type="button"
           class="banner-dot"
+          :aria-label="typeof item.value === 'number' ? slides[item.value]?.title : undefined"
           :aria-pressed="item.value === activeSlide"
         />
       </template>
     </v-carousel>
 
-    <div v-else class="banner-slide">
-      <div class="banner-copy">
-        <h1 class="banner-title">Бронирование авто плёнкой — это просто!</h1>
-        <p class="banner-subtitle">{{ defaultBannerSubtitle }}</p>
-        <NuxtLink to="/cars/" class="banner-link">Подобрать по авто</NuxtLink>
-      </div>
-      <v-icon class="banner-car" icon="mdi-car-side" aria-hidden="true" />
-    </div>
   </section>
 </template>
 
@@ -131,13 +167,27 @@ const activeSlide = ref(0)
   outline-offset: 3px;
 }
 
-.banner-car {
+.banner-slide.banner-slide--photo {
+  background: #101832;
+}
+
+.banner-slide--photo .banner-copy {
+  max-width: 46%;
+}
+
+.banner-photo {
   position: absolute;
-  inset-inline-end: 8%;
-  inset-block-end: 0;
-  color: #c5d5ff;
-  font-size: clamp(12rem, 23vw, 19rem);
-  opacity: 0.8;
+  inset: 0 0 0 40%;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, #000 29%);
+}
+
+.banner-photo img {
+  display: block;
+  width: max(100%, 750px);
+  height: auto;
+  margin-left: auto;
+  transform: translateY(var(--banner-photo-offset));
 }
 
 .home-banner :deep(.v-carousel__controls) {
@@ -169,8 +219,27 @@ const activeSlide = ref(0)
 }
 
 @media (max-width: 850px) {
-  .banner-car {
-    display: none;
+  .banner-slide.banner-slide--photo {
+    display: block;
+    min-height: 0;
+    padding: 28px 0 0;
+  }
+
+  .banner-slide--photo .banner-copy {
+    max-width: 35rem;
+    padding-inline: clamp(20px, 4vw, 48px);
+  }
+
+  .banner-photo {
+    position: relative;
+    inset: auto;
+    aspect-ratio: 5 / 2;
+    margin-top: 16px;
+    mask-image: linear-gradient(transparent, #000 22% 74%, #0008);
+  }
+
+  .banner-photo img {
+    width: 100%;
   }
 }
 

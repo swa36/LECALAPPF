@@ -103,7 +103,19 @@ function openLightbox() {
       <div v-if="card.kind === 'link'" class="product-meta">{{ card.vehicle.title }}</div>
       <div class="product-price">{{ formatPrice(card.price) }}</div>
     </NuxtLink>
-    <AddToCartButton :item="card.cart_item" :disabled="(card.price ?? 0) <= 0" />
+    <AddToCartButton v-if="(card.price ?? 0) > 0" :item="card.cart_item" />
+    <!-- Как на странице товара: без цены — «Узнать цену», форма запроса там. -->
+    <v-btn
+      v-else
+      :to="card.path"
+      color="primary"
+      variant="tonal"
+      block
+      size="small"
+      :aria-label="`Узнать цену: ${card.name}`"
+    >
+      Узнать цену
+    </v-btn>
     <ImageLightbox v-if="photos.length" v-model="lightbox" v-model:index="lightboxIndex" :images="lightboxImages" />
   </article>
 </template>

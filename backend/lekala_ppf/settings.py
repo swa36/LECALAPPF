@@ -226,8 +226,9 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # REDIS
 
-CELERY_BROKER_URL = 'redis://localhost:6379/0'  # если Redis
-CELERY_RESULT_BACKEND = 'redis://localhost:6379/0'
+# Локально можно направить Celery в свой Redis (например, контейнер на 6380), не трогая чужой на 6379.
+CELERY_BROKER_URL = env('CELERY_BROKER_URL', default='redis://localhost:6379/0')
+CELERY_RESULT_BACKEND = env('CELERY_RESULT_BACKEND', default=CELERY_BROKER_URL)
 CELERY_ACCEPT_CONTENT = ['json']
 CELERY_TASK_SERIALIZER = 'json'
 # acks_late задаём per-task (см. catalog/tasks.py) только для идемпотентных

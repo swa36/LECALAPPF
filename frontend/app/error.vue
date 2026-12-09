@@ -31,8 +31,8 @@ useHead(() => ({
 </script>
 
 <template>
-  <v-app class="error-page">
-    <main class="error-main">
+  <NuxtLayout name="default">
+    <section class="error-main">
       <div class="error-card">
         <p class="error-code">{{ statusCode }}</p>
         <h1 class="error-title">{{ copy.title }}</h1>
@@ -62,20 +62,14 @@ useHead(() => ({
           </v-btn>
         </div>
       </div>
-    </main>
-  </v-app>
+    </section>
+  </NuxtLayout>
 </template>
 
 <style scoped>
-.error-page {
-  font-family: 'Montserrat', sans-serif;
-}
-
 .error-main {
   display: grid;
   place-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
   padding: 24px 12px;
 }
 

@@ -34,8 +34,8 @@ watch(query, (q, _, onCleanup) => {
     if (!data) return
 
     suggestions.value = [
-      ...data.vehicles.map(({ name, path, kind }) => ({
-        name, path, subtitle: kind === 'make' ? 'Марка' : 'Модель',
+      ...data.vehicles.map(({ title, path, kind }) => ({
+        name: title, path, subtitle: kind === 'make' ? 'Марка' : 'Модель',
       })),
       ...data.results.slice(0, 5).map(({ name, path, price }) => ({
         name, path, subtitle: formatPrice(price),

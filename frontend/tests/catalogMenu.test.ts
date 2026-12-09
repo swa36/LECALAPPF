@@ -4,11 +4,11 @@ import type { components } from '../app/types/api.d.ts'
 import { filterMakes } from '../app/utils/catalogMenu.ts'
 
 const makes: components['schemas']['MakeList'][] = [
-  { name: 'Mazda', slug: 'mazda', path: '/cars/mazda/', logo: null, count: 12 },
-  { name: 'AITO', slug: 'aito', path: '/cars/aito/', logo: null, count: 8 },
-  { name: 'Jaguar', slug: 'jaguar', path: '/cars/jaguar/', logo: null, count: 4 },
-  { name: 'Alfa Romeo', slug: 'alfa-romeo', path: '/cars/alfa-romeo/', logo: null, count: 3 },
-  { name: 'Елка', slug: 'elka', path: '/cars/elka/', logo: null, count: 1 },
+  { name: 'Mazda', slug: 'mazda', path: '/cars/mazda/', logo: null, count: 12, aliases: [] },
+  { name: 'AITO', slug: 'aito', path: '/cars/aito/', logo: null, count: 8, aliases: [] },
+  { name: 'Jaguar', slug: 'jaguar', path: '/cars/jaguar/', logo: null, count: 4, aliases: [] },
+  { name: 'Alfa Romeo', slug: 'alfa-romeo', path: '/cars/alfa-romeo/', logo: null, count: 3, aliases: [] },
+  { name: 'Елка', slug: 'elka', path: '/cars/elka/', logo: null, count: 1, aliases: [] },
 ]
 
 test('Возвращает все марки в исходном порядке при пустом запросе', () => {
@@ -30,4 +30,14 @@ test('Ставит совпадения с началом названия пе�
 
 test('Находит марку по slug', () => {
   assert.deepEqual(filterMakes(makes, 'alfa-romeo'), [makes[3]])
+})
+
+test('Находит марки по началу русского алиаса', () => {
+  const toyota = { name: 'Toyota', slug: 'toyota', path: '/cars/toyota/', logo: null, count: 2, aliases: ['тойота'] }
+  const mercedes = {
+    name: 'Mercedes-Benz', slug: 'mercedes-benz', path: '/cars/mercedes-benz/',
+    logo: null, count: 3, aliases: ['мерседес', 'мерс'],
+  }
+  assert.deepEqual(filterMakes([toyota, mercedes], '  ТОЙО '), [toyota])
+  assert.deepEqual(filterMakes([toyota, mercedes], 'мерс'), [mercedes])
 })

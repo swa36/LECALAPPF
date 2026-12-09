@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCategoriesTree } from '~/composables/useCategoriesTree'
+import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import { toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
 import { absoluteSiteUrl } from '~/utils/seo'
@@ -12,8 +12,8 @@ const canonical = absoluteSiteUrl(catalog.path, siteUrl)
 useSeoMeta({ title: catalog.name, description, ogTitle: catalog.name, ogDescription: description, ogUrl: canonical })
 useHead({ link: [{ rel: 'canonical', href: canonical }] })
 
-const { data: categories, error, execute } = useCategoriesTree()
-if (!categories.value) await execute()
+const { data: categories, error, execute } = useCategoriesRoots()
+if (!categories.value && (!import.meta.server || !error.value)) await execute()
 if (error.value) {
   const { statusCode, message } = toPageError(error.value)
   throw createError({ statusCode, message, fatal: true })

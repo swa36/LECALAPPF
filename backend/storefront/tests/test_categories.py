@@ -63,6 +63,20 @@ class CategoryTests(TestCase):
             with self.subTest(section=section):
                 self.assertEqual(self.api.get(f"/api/v1/categories/lekala/{section}/").status_code, 404)
 
+    def test_depth_one_returns_only_roots_with_descendant_counts(self):
+        root = category("Лекала")
+        child = category("Фары", parent=root)
+        product("Плёнка", category=child)
+        product("Архивная плёнка", category=child, archive=True)
+        category("Пустой раздел")
+
+        response = self.api.get("/api/v1/categories/", {"depth": 1})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [{
+            "name": "Лекала", "slug": "lekala", "path": "/catalog/lekala/", "count": 1, "children": [],
+        }])
+
     def test_detail_breadcrumbs_and_children(self):
         root = category("Готовые лекала")
         lights = category("Фары", parent=root)

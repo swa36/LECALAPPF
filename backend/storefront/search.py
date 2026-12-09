@@ -5,6 +5,7 @@ from unicodedata import name as unicode_name
 from django.db.models import Exists, OuterRef, Q
 
 from catalog.models import Product
+from storefront.make_aliases import MAKE_ALIASES
 from storefront.paths import make_path, model_path
 from storefront.serializers import card_queryset_links, card_queryset_products
 from storefront.visibility import visible_links, visible_products
@@ -13,6 +14,7 @@ from vehicles.models import Applicability, CarModel, Make
 
 STOP_WORDS = {"для", "на", "в", "во", "и", "с", "со", "по", "к", "от", "под"}
 STEM_ENDINGS = "аеиоуыэюяйь"
+VEHICLE_LIMIT = 10
 
 
 def normalize_query(q: str) -> list[str]:
@@ -96,29 +98,50 @@ def _prefix_regex(words):
     return "^(?:" + "|".join(_literal_regex(word) for word in words) + ")"
 
 
+def _make_prefix_matches(words, *, field_prefix=""):
+    prefixes = tuple(word for word in words if len(word) >= 3 and word.isalpha())
+    aliases = [
+        slug for slug, names in MAKE_ALIASES.items()
+        if prefixes and any(name.replace("ё", "е").startswith(prefixes) for name in names)
+    ]
+    return Q(**{f"{field_prefix}name__iregex": _prefix_regex(words)}) | Q(**{f"{field_prefix}slug__in": aliases})
+
+
+def _model_suggestions(models, matches, limit):
+    return [
+        {"kind": "model", "name": model.name, "title": f"{model.make.name} {model.name}", "path": model_path(model)}
+        for model in models.filter(matches)[:limit]
+    ]
+
+
 def search_vehicles(words: list[str]) -> list[dict]:
     if not words:
         return []
 
     words = list(dict.fromkeys(words))
     links = visible_links()
+    models = (
+        CarModel.objects.filter(Exists(links.filter(generation__car_model=OuterRef("pk"))))
+        .select_related("make").order_by("name", "pk")
+    )
     if len(words) > 1:
         matches = Q()
         for make_word in words:
-            matches |= Q(
-                make__name__iregex="^" + _literal_regex(make_word),
+            matches |= _make_prefix_matches([make_word], field_prefix="make__") & Q(
                 name__iregex=_prefix_regex(word for word in words if word != make_word),
             )
-        models = (
-            CarModel.objects.filter(matches, Exists(links.filter(generation__car_model=OuterRef("pk"))))
-            .select_related("make").order_by("name", "pk")[:10]
-        )
-        suggestions = [{"kind": "model", "name": model.name, "path": model_path(model)} for model in models]
+        suggestions = _model_suggestions(models, matches, VEHICLE_LIMIT)
         if suggestions:
             return suggestions
 
     makes = Make.objects.filter(
         Exists(links.filter(generation__car_model__make=OuterRef("pk"))),
-        name__iregex=_prefix_regex(words),
-    ).order_by("sort_order", "name", "pk")[:10]
-    return [{"kind": "make", "name": make.name, "path": make_path(make)} for make in makes]
+    ).filter(_make_prefix_matches(words)).order_by("sort_order", "name", "pk")[:VEHICLE_LIMIT]
+    suggestions = [
+        {"kind": "make", "name": make.name, "title": make.name, "path": make_path(make)} for make in makes
+    ]
+    if len(words) == 1 and len(suggestions) < VEHICLE_LIMIT:
+        suggestions.extend(_model_suggestions(
+            models, Q(name__iregex=_prefix_regex(words)), VEHICLE_LIMIT - len(suggestions),
+        ))
+    return suggestions

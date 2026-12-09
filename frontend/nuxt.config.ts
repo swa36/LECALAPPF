@@ -18,7 +18,7 @@ export default defineNuxtConfig({
       ],
     },
   },
-  css: ['vuetify/styles', '@mdi/font/css/materialdesignicons.css'],
+  css: ['vuetify/styles', '@mdi/font/css/materialdesignicons.css', '~/assets/storefront.css'],
   build: {
     transpile: ['vuetify'],
   },

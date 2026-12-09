@@ -78,7 +78,10 @@ onUnmounted(() => {
         </nav>
         <ThemeSwitch />
         <div class="phone-section">
-          <a :href="SITE.phoneHref">{{ SITE.phone }}</a>
+          <a :href="SITE.phoneHref" :aria-label="`Позвонить: ${SITE.phone}`">
+            <v-icon class="phone-icon" icon="mdi-phone" size="20" aria-hidden="true" />
+            <span class="phone-number">{{ SITE.phone }}</span>
+          </a>
         </div>
       </div>
     </div>
@@ -161,6 +164,10 @@ onUnmounted(() => {
 .phone-section a {
   color: inherit;
   text-decoration: none;
+}
+
+.phone-section .phone-icon {
+  display: none;
 }
 
 .top-link:hover,
@@ -265,6 +272,27 @@ onUnmounted(() => {
 @media (prefers-reduced-motion: reduce) {
   .storefront-header {
     transition: none;
+  }
+}
+
+@media (width < 600px) {
+  .top-container {
+    flex-wrap: nowrap;
+  }
+
+  .phone-section a {
+    display: grid;
+    min-width: 34px;
+    min-height: 34px;
+    place-items: center;
+  }
+
+  .phone-section .phone-icon {
+    display: inline-flex;
+  }
+
+  .phone-number {
+    display: none;
   }
 }
 </style>

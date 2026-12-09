@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import { formatPrice } from '~/utils/format'
+import { formatPrice, formatProductionTime } from '~/utils/format'
 import { productBreadcrumbs, productPageHead, videoInstructionUrl } from '~/utils/productDetail'
 
 const props = defineProps<{
@@ -29,7 +29,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
       <div class="product-summary">
         <p class="product-price">{{ formatPrice(detail.price) }}</p>
         <p class="product-production">
-          <span>Под заказ<template v-if="detail.production_time"> · {{ detail.production_time }}</template></span>
+          <span>{{ formatProductionTime(detail.production_time) }}</span>
         </p>
 
         <section v-if="detail.vehicles.length" class="product-fits">

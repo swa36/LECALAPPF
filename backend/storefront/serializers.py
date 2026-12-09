@@ -58,6 +58,7 @@ class MakeSummarySerializer(CrumbSerializer):
 class MakeListSerializer(MakeSummarySerializer):
     slug = serializers.SlugField()
     count = serializers.IntegerField()
+    aliases = serializers.ListField(child=serializers.CharField())
 
 
 class CarModelSummarySerializer(CrumbSerializer):

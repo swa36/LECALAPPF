@@ -162,6 +162,13 @@ paths:
   /api/v1/categories/:
     get:
       operationId: categories_list
+      parameters:
+      - in: query
+        name: depth
+        schema:
+          type: integer
+        description: При depth=1 возвращаются только корневые категории с пустыми
+          children.
       tags:
       - categories
       security:
@@ -810,7 +817,12 @@ components:
           pattern: ^[-a-zA-Z0-9_]+$
         count:
           type: integer
+        aliases:
+          type: array
+          items:
+            type: string
       required:
+      - aliases
       - count
       - logo
       - name
@@ -1192,10 +1204,13 @@ components:
             - make
             - model
           readOnly: true
+        title:
+          type: string
       required:
       - kind
       - name
       - path
+      - title
     VehicleSummary:
       type: object
       properties:

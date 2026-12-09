@@ -99,9 +99,9 @@ class SearchTests(TestCase):
         link(product("Фары", archive=True), model="M55")
         link(product("Фары"), make="Другой бренд", model="M5")
         for query, expected in (
-            ("ait m5", [{"kind": "model", "name": "M5", "path": model_path(m5)}]),
-            ("aito m5", [{"kind": "model", "name": "M5", "path": model_path(m5)}]),
-            ("aito", [{"kind": "make", "name": "AITO", "path": make_path(m5.make)}]),
+            ("ait m5", [{"kind": "model", "name": "M5", "title": "AITO M5", "path": model_path(m5)}]),
+            ("aito m5", [{"kind": "model", "name": "M5", "title": "AITO M5", "path": model_path(m5)}]),
+            ("aito", [{"kind": "make", "name": "AITO", "title": "AITO", "path": make_path(m5.make)}]),
             ("фары", []),
         ):
             with self.subTest(query=query):
@@ -110,9 +110,40 @@ class SearchTests(TestCase):
     def test_vehicle_suggestions_are_limited(self):
         item = product("Плёнка")
         models = [link(item, model=f"M5{number:02}").generation.car_model for number in range(11)]
-        self.assertEqual(self.search(q="aito m5")["vehicles"], [
-            {"kind": "model", "name": model.name, "path": model_path(model)} for model in models[:10]
-        ])
+        for query in ("aito m5", "m5"):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(q=query)["vehicles"], [
+                    {"kind": "model", "name": model.name, "title": f"AITO {model.name}", "path": model_path(model)}
+                    for model in models[:10]
+                ])
+
+    def test_vehicle_suggestions_match_make_aliases_and_model_prefixes(self):
+        film = product("Плёнка")
+        camry = link(film, make="Toyota", model="Camry").generation.car_model
+        hyundai = link(film, make="Hyundai", model="Solaris").generation.car_model.make
+        link(product("Архивная плёнка", archive=True), make="Другая марка", model="Camry")
+        toyota_suggestion = {"kind": "make", "name": "Toyota", "title": "Toyota", "path": make_path(camry.make)}
+        camry_suggestion = {"kind": "model", "name": "Camry", "title": "Toyota Camry", "path": model_path(camry)}
+        for query, expected in (
+            ("ТОЙО", [toyota_suggestion]),
+            ("то", []),
+            ("тойота cam", [camry_suggestion]),
+            ("camry", [camry_suggestion]),
+            ("хендэ", [{"kind": "make", "name": "Hyundai", "title": "Hyundai", "path": make_path(hyundai)}]),
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.search(q=query)["vehicles"], expected)
+
+    def test_single_word_suggestions_put_makes_before_models_within_limit(self):
+        film = product("Плёнка")
+        make = link(film, make="Ford", model="Focus").generation.car_model.make
+        for number in range(10):
+            link(film, make="Toyota", model=f"Focus {number}")
+
+        suggestions = self.search(q="fo")["vehicles"]
+
+        self.assertEqual([row["kind"] for row in suggestions], ["make", *(["model"] * 9)])
+        self.assertEqual(suggestions[0]["path"], make_path(make))
 
     def test_search_finds_generation_by_title(self):
         item = product("Фары")
@@ -159,7 +190,8 @@ class SearchTests(TestCase):
             link_path(fitment), *map(product_path, products),
         ])
         self.assertLessEqual(len(many_queries), len(few_queries))
-        self.assertLessEqual(len(many_queries), 10)
+        # Однословный запрос ищет марки и модели отдельными ограниченными выборками.
+        self.assertLessEqual(len(many_queries), 11)
         self.assertEqual(loaded_products.call_count, 5)
         self.assertEqual(loaded_links.call_count, 1)
 

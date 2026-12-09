@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useTheme } from '~/composables/useTheme'
 import type { ThemePref } from '~/utils/theme'
 
 const { pref, setPref } = useTheme()
@@ -16,11 +17,12 @@ const options: { value: ThemePref; label: string; icon: string }[] = [
       :key="option.value"
       type="button"
       :aria-pressed="pref === option.value"
+      :aria-label="option.value === 'system' ? 'Как в системе' : option.label"
       :title="option.value === 'system' ? 'Как в системе' : undefined"
       @click="setPref(option.value)"
     >
       <v-icon :icon="option.icon" :size="14" aria-hidden="true" />
-      {{ option.label }}
+      <span class="theme-label">{{ option.label }}</span>
     </button>
   </div>
 </template>
@@ -62,5 +64,20 @@ const options: { value: ThemePref; label: string; icon: string }[] = [
 .theme-switch button:focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));
   outline-offset: -2px;
+}
+
+@media (width < 600px) {
+  .theme-switch {
+    flex-wrap: nowrap;
+  }
+
+  .theme-switch button {
+    min-width: 34px;
+    justify-content: center;
+  }
+
+  .theme-label {
+    display: none;
+  }
 }
 </style>

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useDisplay } from 'vuetify'
-import { useCategoriesTree } from '~/composables/useCategoriesTree'
+import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import type { components } from '~/types/api'
 import { filterMakes } from '~/utils/catalogMenu'
 import { formatCount } from '~/utils/format'
 
 type Make = components['schemas']['MakeList']
 type MakeDetail = components['schemas']['MakeDetail']
+type SearchResults = components['schemas']['SearchResults']
 type ModelRequest =
   | { status: 'pending' | 'error' }
   | { status: 'success', models: MakeDetail['models'] }
@@ -29,8 +30,9 @@ const {
   data: categories,
   status: categoriesStatus,
   execute: fetchCategories,
-} = useCategoriesTree()
+} = useCategoriesRoots()
 
+const tab = ref<'makes' | 'sections'>('makes')
 const search = ref('')
 const query = computed(() => search.value.trim())
 const visibleMakes = computed(() => filterMakes(makes.value ?? [], query.value))
@@ -46,26 +48,55 @@ const modelsByMake = shallowReactive(new Map<string, ModelRequest>())
 const modelRequest = computed(() =>
   selectedMake.value ? modelsByMake.get(selectedMake.value.slug) : undefined,
 )
+const modelSearchQuery = computed(() =>
+  open.value && tab.value === 'makes' && makesStatus.value === 'success' &&
+  !visibleMakes.value.length && query.value.length >= 2 ? query.value : '',
+)
+const foundModels = shallowRef<SearchResults['vehicles']>([])
+const modelSearchStatus = ref<'idle' | 'pending' | 'success' | 'error'>('idle')
+const emptyMakesMessage = computed(() => {
+  if (modelSearchStatus.value === 'error') return 'Не удалось найти модели'
+  return query.value ? 'Ничего не нашлось' : 'Марок пока нет'
+})
 
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
 const makeList = useTemplateRef<HTMLElement>('makeList')
 const modelPanel = useTemplateRef<HTMLElement>('modelPanel')
-const catalogTitle = useTemplateRef<HTMLElement>('catalogTitle')
+const backButton = useTemplateRef<HTMLButtonElement>('backButton')
 const unavailableImages = ref(new Set<string>())
 const productForms = { one: 'товар', few: 'товара', many: 'товаров' }
 
 watch(open, (isOpen) => {
   if (!isOpen) return
+  tab.value = 'makes'
   search.value = ''
   selectedSlug.value = null
   mobileModelsOpen.value = false
   if (!makes.value && makesStatus.value !== 'pending') void fetchMakes()
-  if (!categories.value && categoriesStatus.value !== 'pending') void fetchCategories()
 })
 
 watch(query, () => {
   selectedSlug.value = null
   makeList.value?.scrollTo({ top: 0 })
+})
+
+watch(modelSearchQuery, (q, _, onCleanup) => {
+  foundModels.value = []
+  modelSearchStatus.value = q ? 'pending' : 'idle'
+  if (!q) return
+
+  let outdated = false
+  const timer = setTimeout(async () => {
+    const data = await api.get<SearchResults>('/api/v1/search/', { q, page_size: 1 }).catch(() => null)
+    if (outdated || q !== modelSearchQuery.value) return
+    foundModels.value = data?.vehicles.filter(vehicle => vehicle.kind === 'model') ?? []
+    modelSearchStatus.value = data ? 'success' : 'error'
+  }, 300)
+
+  onCleanup(() => {
+    outdated = true
+    clearTimeout(timer)
+  })
 })
 
 watch(mobile, () => { mobileModelsOpen.value = false })
@@ -98,7 +129,7 @@ async function selectMake(make: Make) {
   if (!mobile.value) return
   mobileModelsOpen.value = true
   await nextTick()
-  catalogTitle.value?.focus({ preventScroll: true })
+  backButton.value?.focus({ preventScroll: true })
 }
 
 async function backToMakes() {
@@ -114,19 +145,17 @@ async function backToMakes() {
     v-model="open"
     aria-labelledby="storefront-catalog-title"
     :fullscreen="mobile"
-    max-width="1100"
-    height="min(720px, 80dvh)"
-    max-height="80vh"
+    :class="{ 'catalog-desktop': !mobile }"
     @after-enter="focusSearch"
   >
     <div class="catalog-dialog" :class="{ 'catalog-mobile': mobile }">
       <div class="catalog-heading">
         <div class="catalog-heading-text">
-          <button v-if="modelsOnly" type="button" class="catalog-action" @click="backToMakes">
+          <button v-if="modelsOnly" ref="backButton" type="button" class="catalog-action" @click="backToMakes">
             <v-icon icon="mdi-arrow-left" size="18" aria-hidden="true" />
             Все марки
           </button>
-          <h2 id="storefront-catalog-title" ref="catalogTitle" tabindex="-1">
+          <h2 id="storefront-catalog-title">
             {{ showModels && selectedMake ? 'Лекала для ' + selectedMake.name : 'Каталог' }}
           </h2>
           <NuxtLink
@@ -143,67 +172,93 @@ async function backToMakes() {
       </div>
 
       <div v-if="!modelsOnly" class="catalog-sidebar">
-        <label class="catalog-search">
-          <v-icon icon="mdi-magnify" size="20" aria-hidden="true" />
-          <input
-            ref="searchInput"
-            v-model="search"
-            type="search"
-            aria-label="Марка или модель"
-            placeholder="Марка или модель"
-            autocomplete="off"
-          >
-        </label>
+        <v-tabs v-model="tab" class="catalog-tabs" grow density="compact" aria-label="Разделы окна каталога">
+          <v-tab id="catalog-tab-makes" value="makes" aria-controls="catalog-panel-makes">Марки</v-tab>
+          <v-tab id="catalog-tab-sections" value="sections" aria-controls="catalog-panel-sections">Разделы</v-tab>
+        </v-tabs>
 
-        <div ref="makeList" class="make-list">
-          <p v-if="makesStatus === 'idle' || makesStatus === 'pending'" class="catalog-status" role="status">
-            Загружаем марки…
-          </p>
-          <div v-else-if="makesStatus === 'error'" class="catalog-status">
-            <p role="status">Не удалось загрузить марки</p>
-            <button type="button" class="catalog-action" @click="fetchMakes()">Повторить</button>
-          </div>
-          <div v-else-if="!visibleMakes.length" class="catalog-status">
-            <p role="status">{{ query ? 'Ничего не нашлось' : 'Марок пока нет' }}</p>
-            <NuxtLink
-              v-if="query"
-              :to="{ path: '/search/', query: { q: query } }"
-              class="catalog-action"
-              @click="open = false"
+        <div
+          v-show="tab === 'makes'"
+          id="catalog-panel-makes"
+          class="catalog-makes"
+          role="tabpanel"
+          aria-labelledby="catalog-tab-makes"
+        >
+          <label class="catalog-search">
+            <v-icon icon="mdi-magnify" size="20" aria-hidden="true" />
+            <input
+              ref="searchInput"
+              v-model="search"
+              type="search"
+              aria-label="Марка или модель"
+              placeholder="Марка или модель"
+              autocomplete="off"
             >
-              Искать «{{ query }}» по сайту
-            </NuxtLink>
-          </div>
-          <ul v-else aria-label="Марки автомобилей">
-            <li v-for="make in visibleMakes" :key="make.slug">
-              <button
-                type="button"
-                class="catalog-row make-button"
-                :aria-pressed="selectedMake?.slug === make.slug"
-                @click="selectMake(make)"
-                @pointerenter="!mobile && $event.pointerType === 'mouse' && selectMake(make)"
+          </label>
+
+          <div ref="makeList" class="make-list">
+            <p v-if="makesStatus === 'idle' || makesStatus === 'pending'" class="catalog-status" role="status">
+              Загружаем марки…
+            </p>
+            <div v-else-if="makesStatus === 'error'" class="catalog-status">
+              <p role="status">Не удалось загрузить марки</p>
+              <button type="button" class="catalog-action" @click="fetchMakes()">Повторить</button>
+            </div>
+            <div v-else-if="!visibleMakes.length" class="catalog-status">
+              <p v-if="modelSearchStatus === 'pending'" role="status">Ищем модели…</p>
+              <ul v-else-if="foundModels.length" aria-label="Найденные модели">
+                <li v-for="model in foundModels" :key="model.path">
+                  <NuxtLink :to="model.path" class="catalog-row" no-prefetch @click="open = false">
+                    {{ model.title }}
+                  </NuxtLink>
+                </li>
+              </ul>
+              <p v-else role="status">{{ emptyMakesMessage }}</p>
+              <NuxtLink
+                v-if="query"
+                :to="{ path: '/search/', query: { q: query } }"
+                class="catalog-action"
+                @click="open = false"
               >
-                <span class="make-logo" aria-hidden="true">
-                  <img
-                    v-if="make.logo && !unavailableImages.has(make.logo)"
-                    :src="make.logo"
-                    alt=""
-                    loading="lazy"
-                    @error="make.logo && unavailableImages.add(make.logo)"
-                  >
-                  <span v-else>{{ make.name.charAt(0).toUpperCase() }}</span>
-                </span>
-                <span>{{ make.name }}</span>
-                <span class="catalog-count">{{ make.count }}</span>
-              </button>
-            </li>
-          </ul>
+                Искать «{{ query }}» по сайту
+              </NuxtLink>
+            </div>
+            <ul v-else aria-label="Марки автомобилей">
+              <li v-for="make in visibleMakes" :key="make.slug">
+                <button
+                  type="button"
+                  class="catalog-row make-button"
+                  :aria-pressed="selectedMake?.slug === make.slug"
+                  @click="selectMake(make)"
+                  @pointerenter="!mobile && $event.pointerType === 'mouse' && selectMake(make)"
+                >
+                  <span class="make-logo" aria-hidden="true">
+                    <img
+                      v-if="make.logo && !unavailableImages.has(make.logo)"
+                      :src="make.logo"
+                      alt=""
+                      loading="lazy"
+                      @error="make.logo && unavailableImages.add(make.logo)"
+                    >
+                    <span v-else>{{ make.name.charAt(0).toUpperCase() }}</span>
+                  </span>
+                  <span>{{ make.name }}</span>
+                  <span class="catalog-count">{{ make.count }}</span>
+                </button>
+              </li>
+            </ul>
+          </div>
         </div>
 
-        <div class="catalog-sections">
-          <nav aria-labelledby="storefront-catalog-sections">
-            <h3 id="storefront-catalog-sections">Разделы каталога</h3>
-            <p v-if="categoriesStatus === 'idle' || categoriesStatus === 'pending'" class="catalog-status" role="status">
+        <div
+          v-show="tab === 'sections'"
+          id="catalog-panel-sections"
+          class="catalog-sections"
+          role="tabpanel"
+          aria-labelledby="catalog-tab-sections"
+        >
+          <nav aria-label="Разделы каталога">
+            <p v-if="categoriesStatus === 'pending'" class="catalog-status" role="status">
               Загружаем категории…
             </p>
             <div v-else-if="categoriesStatus === 'error'" class="catalog-status">
@@ -266,6 +321,34 @@ async function backToMakes() {
   </v-dialog>
 </template>
 
+<style>
+@media (width >= 600px) {
+  #storefront-catalog.catalog-desktop {
+    --catalog-gutter: 20px;
+    inset-block-start: var(--app-header-height, 114px);
+    align-items: flex-start;
+  }
+
+  #storefront-catalog.catalog-desktop > .v-overlay__scrim {
+    position: absolute;
+  }
+
+  #storefront-catalog.catalog-desktop > .v-overlay__content {
+    width: calc(min(100%, 1200px) - 2 * var(--catalog-gutter));
+    max-width: none;
+    height: min(720px, 100%);
+    max-height: 100%;
+    margin: 0;
+  }
+}
+
+@media (600px <= width <= 767px) {
+  #storefront-catalog.catalog-desktop {
+    --catalog-gutter: 12px;
+  }
+}
+</style>
+
 <style scoped>
 .catalog-dialog {
   display: grid;
@@ -279,7 +362,6 @@ async function backToMakes() {
   border-radius: 16px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  font-family: 'Montserrat', sans-serif;
 }
 
 .catalog-heading {
@@ -300,6 +382,10 @@ async function backToMakes() {
 .catalog-heading h2 {
   font-size: clamp(1.125rem, 2.4vw, 1.75rem);
   line-height: 1.25;
+}
+
+.catalog-heading h2:not(:focus-visible) {
+  outline: none;
 }
 
 .catalog-action {
@@ -325,9 +411,21 @@ async function backToMakes() {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 16px 12px 0;
+  padding: 6px 12px 0;
   border-inline-end: 1px solid rgb(var(--v-border-color));
   background: rgb(var(--v-theme-chip));
+}
+
+.catalog-tabs {
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.catalog-makes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .catalog-search {
@@ -375,14 +473,9 @@ async function backToMakes() {
 }
 
 .catalog-sections {
-  max-height: 42%;
-  padding: 10px 3px;
-  border-top: 1px solid rgb(var(--v-border-color));
-}
-
-.catalog-sections h3 {
-  padding: 0 8px;
-  font-size: 0.8125rem;
+  flex: 1;
+  min-height: 0;
+  padding: 2px 3px 6px;
 }
 
 .catalog-sidebar ul,
@@ -445,10 +538,12 @@ async function backToMakes() {
 }
 
 .catalog-count {
+  flex-shrink: 0;
   margin-inline-start: auto;
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .catalog-status {
@@ -513,8 +608,10 @@ async function backToMakes() {
 }
 
 .model-caption span {
+  flex-shrink: 0;
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
+  white-space: nowrap;
 }
 
 @media (max-width: 767px) {

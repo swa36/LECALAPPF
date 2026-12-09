@@ -18,6 +18,7 @@ from vehicles.models import Applicability
 
 class VehicleSuggestionSerializer(CrumbSerializer):
     kind = serializers.SerializerMethodField()
+    title = serializers.CharField()
 
     # Вложенный enum сохраняет прежние имена enum-компонентов карточек.
     @extend_schema_field({"type": "string", "allOf": [{"enum": ["make", "model"]}]})

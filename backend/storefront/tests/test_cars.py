@@ -16,6 +16,7 @@ class CarTests(MediaMixin, TestCase):
         link(product("Плёнка для стоек"))
         link(product("Архивная плёнка", archive=True))
         link(product("Плёнка для Geely"), make="Geely")
+        link(product("Плёнка для неизвестной марки"), make="Unknown")
         lada = link(product("Плёнка для LADA"), make="LADA", model="Vesta").generation.car_model.make
         lada.sort_order = 1
         lada.save(update_fields=["sort_order"])
@@ -25,9 +26,13 @@ class CarTests(MediaMixin, TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [
-            {"name": "LADA", "slug": "lada", "path": "/cars/lada/", "logo": None, "count": 1},
-            {"name": "AITO", "slug": "aito", "path": "/cars/aito/", "logo": "/media/vehicles/makes/aito.png", "count": 3},
-            {"name": "Geely", "slug": "geely", "path": "/cars/geely/", "logo": None, "count": 1},
+            {"name": "LADA", "slug": "lada", "path": "/cars/lada/", "logo": None, "count": 1, "aliases": ["лада"]},
+            {
+                "name": "AITO", "slug": "aito", "path": "/cars/aito/", "logo": "/media/vehicles/makes/aito.png",
+                "count": 3, "aliases": ["айто"],
+            },
+            {"name": "Geely", "slug": "geely", "path": "/cars/geely/", "logo": None, "count": 1, "aliases": ["джили"]},
+            {"name": "Unknown", "slug": "unknown", "path": "/cars/unknown/", "logo": None, "count": 1, "aliases": []},
         ])
 
     def test_make_with_only_hidden_products_absent(self):

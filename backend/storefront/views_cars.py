@@ -5,6 +5,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
+from storefront.make_aliases import MAKE_ALIASES
 from storefront.paths import generation_path, make_path, model_path
 from storefront.serializers import (
     CarModelDetailSerializer,
@@ -46,7 +47,10 @@ def _make_data(make):
 
 
 def visible_make_data():
-    return [{**_make_data(make), "slug": make.slug, "count": make.count} for make in visible_makes()]
+    return [
+        {**_make_data(make), "slug": make.slug, "count": make.count, "aliases": MAKE_ALIASES.get(make.slug, [])}
+        for make in visible_makes()
+    ]
 
 
 def _generation_image(generation):

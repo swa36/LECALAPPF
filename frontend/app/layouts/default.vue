@@ -1,48 +1,22 @@
 <script setup lang="ts">
-import { useCategoriesTree } from '~/composables/useCategoriesTree'
+import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import type { components } from '~/types/api'
 
 const api = useStorefrontApi()
-const route = useRoute()
 const pagesRequest = useAsyncData('pages-menu', () =>
   api.get<components['schemas']['PageMenu'][]>('/api/v1/pages/'),
 )
 const {
   data: categories,
-  status: categoriesStatus,
+  error: categoriesError,
   execute: fetchCategories,
-} = useCategoriesTree()
+} = useCategoriesRoots()
 
-// На главной дерево нужно уже при SSR для плиток и подвала. Окно каталога использует те же данные.
 await Promise.all([
   pagesRequest,
-  route.path === '/' && !categories.value ? fetchCategories() : undefined,
+  !categories.value && !categoriesError.value ? fetchCategories() : undefined,
 ])
 const { data: pages } = pagesRequest
-
-function loadCategories() {
-  if (!categories.value && categoriesStatus.value !== 'pending') void fetchCategories()
-}
-
-const footerRef = useTemplateRef<HTMLElement>('footerRef')
-let footerObserver: IntersectionObserver | undefined
-
-onMounted(() => {
-  if (!footerRef.value) return
-  if (!('IntersectionObserver' in window)) {
-    loadCategories()
-    return
-  }
-
-  footerObserver = new IntersectionObserver(([entry]) => {
-    if (!entry?.isIntersecting) return
-    footerObserver?.disconnect()
-    loadCategories()
-  })
-  footerObserver.observe(footerRef.value)
-})
-
-onUnmounted(() => footerObserver?.disconnect())
 
 useHead({
   script: [{
@@ -63,17 +37,11 @@ useHead({
         <slot />
       </div>
     </v-main>
-    <div ref="footerRef">
-      <AppFooter :pages="pages ?? []" :categories="categories ?? []" />
-    </div>
+    <AppFooter :pages="pages ?? []" :categories="categories ?? []" />
   </v-app>
 </template>
 
 <style>
-.storefront {
-  font-family: 'Montserrat', sans-serif;
-}
-
 .storefront-container {
   max-width: 1200px;
   margin-inline: auto;

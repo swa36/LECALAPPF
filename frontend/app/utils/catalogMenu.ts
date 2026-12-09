@@ -14,7 +14,7 @@ export function filterMakes(makes: MakeList[], query: string): MakeList[] {
   const matches: MakeList[] = []
   for (const make of makes) {
     const name = normalize(make.name)
-    if (name.startsWith(search)) {
+    if (name.startsWith(search) || make.aliases?.some(alias => normalize(alias).startsWith(search))) {
       prefixes.push(make)
     } else if (name.includes(search) || normalize(make.slug).includes(search)) {
       matches.push(make)

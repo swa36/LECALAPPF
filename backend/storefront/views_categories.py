@@ -1,7 +1,7 @@
 from operator import attrgetter
 
 from django.db.models import Count
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
@@ -12,7 +12,7 @@ from storefront.serializers import CategoryDetailSerializer, CategoryNotFoundSer
 from storefront.visibility import visible_products
 
 
-def _category_nodes():
+def _category_nodes(*, roots_only=False):
     counts = dict(
         visible_products()
         .filter(category_id__isnull=False)
@@ -47,15 +47,21 @@ def _category_nodes():
         while parent_id is not None and parent_id not in nodes:
             parent_id = parent_ids[parent_id]
         node["parent_id"] = parent_id
-        if parent_id is not None:
+        if parent_id is not None and not roots_only:
             nodes[parent_id]["children"].append(node)
     return nodes
 
 
-@extend_schema(responses=CategoryTreeSerializer(many=True))
+@extend_schema(
+    parameters=[OpenApiParameter(
+        "depth", int, description="При depth=1 возвращаются только корневые категории с пустыми children.",
+    )],
+    responses=CategoryTreeSerializer(many=True),
+)
 @api_view(["GET"])
 def category_tree(request):
-    roots = [node for node in _category_nodes().values() if node["parent_id"] is None]
+    roots_only = request.query_params.get("depth") == "1"
+    roots = [node for node in _category_nodes(roots_only=roots_only).values() if node["parent_id"] is None]
     return Response(CategoryTreeSerializer(roots, many=True).data)
 
 

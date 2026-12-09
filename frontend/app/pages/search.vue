@@ -46,7 +46,7 @@ useSeoMeta({ title, robots: 'noindex, follow' })
           variant="tonal"
           color="primary-darken"
         >
-          {{ vehicle.kind === 'make' ? 'Марка' : 'Модель' }}: {{ vehicle.name }}
+          {{ vehicle.kind === 'make' ? 'Марка' : 'Модель' }}: {{ vehicle.title }}
         </v-chip>
       </nav>
 

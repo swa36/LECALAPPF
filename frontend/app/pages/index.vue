@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useApiPage } from '~/composables/useApiPage'
+import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import type { components } from '~/types/api'
 import { toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
@@ -17,7 +19,7 @@ const benefits = [
 
 const api = useStorefrontApi()
 const homeRequest = useApiPage<Home>('home', '/api/v1/home/')
-const categoryRequest = useCategoriesTree()
+const categoryRequest = useCategoriesRoots()
 const aboutRequest = useAsyncData('home-about', async () => {
   try {
     const { content } = await api.get<PageDetail>('/api/v1/pages/home/')
@@ -28,7 +30,6 @@ const aboutRequest = useAsyncData('home-about', async () => {
   }
 })
 
-// При клиентском переходе с другой страницы layout может ещё не загрузить дерево.
 const needsCategories = !categoryRequest.data.value && (!import.meta.server || !categoryRequest.error.value)
 const [home] = await Promise.all([
   homeRequest,

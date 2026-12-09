@@ -362,6 +362,7 @@ export interface components {
             logo: string | null;
             slug: string;
             count: number;
+            aliases: string[];
         };
         PageDetail: {
             /** Адрес */
@@ -488,6 +489,7 @@ export interface components {
             name: string;
             path: string;
             readonly kind: string & ("make" | "model");
+            title: string;
         };
         VehicleSummary: {
             title: string;
@@ -658,7 +660,10 @@ export interface operations {
     };
     categories_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description При depth=1 возвращаются только корневые категории с пустыми children. */
+                depth?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;

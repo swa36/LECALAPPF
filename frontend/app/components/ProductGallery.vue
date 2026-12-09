@@ -170,8 +170,13 @@ function movePhoto(direction: -1 | 1) {
   display: flex;
   gap: 10px;
   overflow-x: auto;
+  scrollbar-width: none;
   margin: 8px -2px 0;
   padding: 2px;
+}
+
+.gallery-thumbs::-webkit-scrollbar {
+  display: none;
 }
 
 .gallery-thumb {

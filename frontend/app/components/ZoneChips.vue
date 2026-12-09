@@ -74,4 +74,18 @@ defineEmits<{ 'update:modelValue': [zone: string | undefined] }>()
   background: rgba(var(--v-theme-primary), 0.12);
   font-weight: 600;
 }
+
+@media (width < 960px) {
+  .zone-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-block: 2px;
+  }
+
+  .zone-chips button {
+    flex: none;
+    max-width: none;
+    white-space: nowrap;
+  }
+}
 </style>

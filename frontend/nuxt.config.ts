@@ -7,18 +7,15 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'ru' },
       titleTemplate: '%s | LEKALA PPF',
-      link: [
-        { rel: 'icon', href: '/favicon.ico' },
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: 'anonymous' },
-        {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Montserrat:wght@400..800&display=swap',
-        },
-      ],
+      link: [{ rel: 'icon', href: '/favicon.ico' }],
     },
   },
-  css: ['vuetify/styles', '@mdi/font/css/materialdesignicons.css', '~/assets/storefront.css'],
+  css: [
+    'vuetify/styles',
+    '@mdi/font/css/materialdesignicons.css',
+    '@fontsource-variable/montserrat',
+    '~/assets/storefront.css',
+  ],
   build: {
     transpile: ['vuetify'],
   },

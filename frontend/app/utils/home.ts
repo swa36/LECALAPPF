@@ -1,5 +1,9 @@
 export const defaultBannerSubtitle = 'Готовые лекала PPF под вашу машину: вырезаны по точному шаблону, клеятся без ножа на кузове.'
 
+export function homeSectionData<T>(data: T, error: unknown): T | undefined {
+  return error ? undefined : data
+}
+
 const entities = new Map(Object.entries({
   amp: '&',
   apos: "'",

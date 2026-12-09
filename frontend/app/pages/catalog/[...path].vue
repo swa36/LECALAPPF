@@ -8,7 +8,7 @@ const category = categorySlugPath(useRoute().params.path)
 if (!category) throw createError({ statusCode: 404, message: pageErrorTitles[404], fatal: true })
 
 const apiPath = `/api/v1/categories/${category}/`
-const page = await useApiPage<components['schemas']['CategoryDetail']>(apiPath, apiPath)
+const page = await useApiPage<components['schemas']['CategoryDetail']>(apiPath, apiPath, { paginated: true })
 const crumbs = computed(() => [
   { name: 'Каталог', path: '/catalog/' },
   ...(page.value?.breadcrumbs ?? []),

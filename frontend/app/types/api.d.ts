@@ -238,8 +238,7 @@ export interface components {
             /** Подзаголовок */
             readonly subtitle: string;
             readonly image: string | null;
-            /** Ссылка */
-            readonly link: string;
+            readonly link: string | null;
         };
         CarModelDetail: {
             name: string;
@@ -369,8 +368,7 @@ export interface components {
             slug: string;
             /** Заголовок */
             title: string;
-            /** Содержимое (HTML) */
-            content: string;
+            readonly content: string;
             readonly seo: components["schemas"]["PageSeo"];
         };
         PageMenu: {

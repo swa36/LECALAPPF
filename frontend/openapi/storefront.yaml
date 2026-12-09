@@ -440,8 +440,8 @@ components:
           readOnly: true
         link:
           type: string
+          nullable: true
           readOnly: true
-          title: Ссылка
       required:
       - image
       - link
@@ -842,7 +842,7 @@ components:
           maxLength: 255
         content:
           type: string
-          title: Содержимое (HTML)
+          readOnly: true
         seo:
           allOf:
           - $ref: '#/components/schemas/PageSeo'

@@ -19,9 +19,12 @@ test('Явный выбор темы имеет приоритет над сох
   assert.equal(resolveTheme('light', { resolvedCookie: 'dark', hint: 'dark' }), 'light')
 })
 
-test('В системном режиме сохранённая тема имеет приоритет над подсказкой браузера', () => {
+test('В системном режиме подсказка браузера имеет приоритет над сохранённой темой', () => {
   assert.equal(resolveTheme('system', { resolvedCookie: 'dark' }), 'dark')
-  assert.equal(resolveTheme('system', { resolvedCookie: 'light', hint: 'dark' }), 'light')
+  assert.equal(resolveTheme('system', { resolvedCookie: 'light', hint: 'dark' }), 'dark')
+  assert.equal(resolveTheme('system', { resolvedCookie: 'light', hint: '"dark"' }), 'dark')
+  assert.equal(resolveTheme('system', { resolvedCookie: 'dark', hint: 'light' }), 'light')
+  assert.equal(resolveTheme('system', { resolvedCookie: 'dark', hint: 'unknown' }), 'dark')
 })
 
 test('В системном режиме учитывает подсказку браузера при недействительной cookie', () => {

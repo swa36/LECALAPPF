@@ -13,6 +13,8 @@ export function resolveTheme(
   { resolvedCookie, hint }: { resolvedCookie?: string; hint?: string | null },
 ): ThemeName {
   if (pref !== 'system') return pref
+  if (hint === 'light' || hint === '"light"') return 'light'
+  if (hint === 'dark' || hint === '"dark"') return 'dark'
   if (resolvedCookie === 'light' || resolvedCookie === 'dark') return resolvedCookie
-  return hint === 'dark' ? 'dark' : 'light'
+  return 'light'
 }

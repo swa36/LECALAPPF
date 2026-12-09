@@ -1,13 +1,22 @@
 <script setup lang="ts">
-import type { components } from '~/types/api'
+import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
+import { usePagesMenu } from '~/composables/usePagesMenu'
 import { SITE } from '~/utils/site'
 
-defineProps<{
-  pages: components['schemas']['PageMenu'][]
-  categories: components['schemas']['CategoryTree'][]
-}>()
+const props = defineProps<{ loadNavigation: boolean }>()
+const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
+const categoriesRequest = props.loadNavigation ? useCategoriesRoots() : undefined
+const pages = computed(() => pagesRequest?.data.value ?? [])
+const categories = computed(() => categoriesRequest?.data.value ?? [])
 
 const year = new Date().getFullYear()
+
+await Promise.all([
+  pagesRequest,
+  categoriesRequest && !categoriesRequest.data.value && !categoriesRequest.error.value
+    ? categoriesRequest.execute()
+    : undefined,
+])
 </script>
 
 <template>

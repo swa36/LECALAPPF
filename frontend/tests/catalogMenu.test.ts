@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { components } from '../app/types/api.d.ts'
-import { filterMakes } from '../app/utils/catalogMenu.ts'
+import * as catalogMenu from '../app/utils/catalogMenu.ts'
+
+const { filterMakes } = catalogMenu
 
 const makes: components['schemas']['MakeList'][] = [
   { name: 'Mazda', slug: 'mazda', path: '/cars/mazda/', logo: null, count: 12, aliases: [] },
@@ -40,4 +42,12 @@ test('Находит марки по началу русского алиаса'
   }
   assert.deepEqual(filterMakes([toyota, mercedes], '  ТОЙО '), [toyota])
   assert.deepEqual(filterMakes([toyota, mercedes], 'мерс'), [mercedes])
+})
+
+test('Пустой поиск сохраняет последнюю показанную марку в панели моделей', () => {
+  const selected = catalogMenu.selectCatalogMake(makes, 'jaguar')
+  assert.equal(selected, makes[2])
+  assert.equal(catalogMenu.selectCatalogMake(filterMakes(makes, 'zxc'), null, selected), selected)
+  assert.equal(catalogMenu.selectCatalogMake(filterMakes(makes, 'alfa'), null, selected), makes[3])
+  assert.equal(catalogMenu.selectCatalogMake([], null), undefined)
 })

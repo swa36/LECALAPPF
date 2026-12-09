@@ -7,16 +7,16 @@ import { searchQueryFromRoute, searchRouteQuery } from '~/utils/searchQuery'
 definePageMeta({ key: route => searchQueryFromRoute(route.query).q })
 
 const route = useRoute()
-const router = useRouter()
 const q = searchQueryFromRoute(route.query).q
 const pageNumber = computed(() => searchQueryFromRoute(route.query).page)
 const title = q ? `Результаты поиска: «${q}»` : 'Поиск'
 const searchStart = useTemplateRef<HTMLElement>('searchStart')
 
-async function setPage(page: number) {
-  const failure = await router.push({ path: '/search/', query: searchRouteQuery(q, page) })
-  if (failure) return
+function pageTo(page: number) {
+  return { path: '/search/', query: searchRouteQuery(q, page) }
+}
 
+function focusResults() {
   searchStart.value?.focus({ preventScroll: true })
   searchStart.value?.scrollIntoView()
 }
@@ -25,7 +25,7 @@ const listing = q
   ? await useApiPage<components['schemas']['SearchResults']>(
       `search:${q}`,
       '/api/v1/search/',
-      () => searchRouteQuery(q, pageNumber.value),
+      { query: () => searchRouteQuery(q, pageNumber.value) },
     )
   : undefined
 
@@ -50,7 +50,7 @@ useSeoMeta({ title, robots: 'noindex, follow' })
         </v-chip>
       </nav>
 
-      <ProductResults :listing="listing" @update:page="setPage">
+      <ProductResults :listing="listing" :page-to="pageTo" @page-navigated="focusResults">
         <template v-if="!listing.vehicles.length" #empty>
           <p>Ничего не нашлось</p>
           <NuxtLink to="/cars/">Подбор по авто</NuxtLink>

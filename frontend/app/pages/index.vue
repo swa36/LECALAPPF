@@ -2,9 +2,8 @@
 import { useApiPage } from '~/composables/useApiPage'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import type { components } from '~/types/api'
-import { toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
-import { defaultBannerSubtitle, firstParagraphText } from '~/utils/home'
+import { defaultBannerSubtitle, firstParagraphText, homeSectionData } from '~/utils/home'
 import { absoluteSiteUrl } from '~/utils/seo'
 
 type Home = components['schemas']['Home']
@@ -22,13 +21,8 @@ const api = useStorefrontApi()
 const homeRequest = useApiPage<Home>('home', '/api/v1/home/')
 const categoryRequest = useCategoriesRoots()
 const aboutRequest = useAsyncData('home-about', async () => {
-  try {
-    const { content } = await api.get<PageDetail>('/api/v1/pages/home/')
-    return { content }
-  } catch (error) {
-    if ((error as { statusCode?: number } | null)?.statusCode === 404) return { content: '' }
-    throw error
-  }
+  const { content } = await api.get<PageDetail>('/api/v1/pages/home/')
+  return { content }
 })
 
 const needsCategories = !categoryRequest.data.value && (!import.meta.server || !categoryRequest.error.value)
@@ -38,14 +32,8 @@ const [home] = await Promise.all([
   needsCategories ? categoryRequest.execute() : undefined,
 ])
 
-const supportingError = categoryRequest.error.value ?? aboutRequest.error.value
-if (supportingError) {
-  const { statusCode, message } = toPageError(supportingError)
-  throw createError({ statusCode, message, fatal: true })
-}
-
-const categories = categoryRequest.data
-const about = computed(() => aboutRequest.data.value?.content.trim() ?? '')
+const categories = computed(() => homeSectionData(categoryRequest.data.value, categoryRequest.error.value))
+const about = computed(() => homeSectionData(aboutRequest.data.value, aboutRequest.error.value)?.content.trim() ?? '')
 const makeCount = computed(() => home.value?.makes.length ?? 0)
 const showMakesLabel = computed(() => {
   const count = formatCount(makeCount.value, { one: 'марку', few: 'марки', many: 'марок' })

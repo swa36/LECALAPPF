@@ -67,7 +67,8 @@ def _patterns_with_make_aliases(words: list[str]) -> list[str]:
     names = dict(Make.objects.filter(slug__in=all_slugs).values_list("slug", "name")) if all_slugs else {}
     patterns = []
     for word in words:
-        alternatives = [word_regex(word), *(re.escape(names[slug]) for slug in slugs_by_word[word] if slug in names)]
+        alternatives = [word_regex(word)]
+        alternatives.extend(rf"\y{re.escape(names[slug])}\y" for slug in slugs_by_word[word] if slug in names)
         patterns.append(alternatives[0] if len(alternatives) == 1 else "(?:" + "|".join(alternatives) + ")")
     return patterns
 
@@ -121,11 +122,7 @@ def _prefix_regex(words):
 
 
 def _make_prefix_matches(words, *, field_prefix=""):
-    prefixes = tuple(word for word in words if len(word) >= 3 and word.isalpha())
-    aliases = [
-        slug for slug, names in MAKE_ALIASES.items()
-        if prefixes and any(name.replace("ё", "е").startswith(prefixes) for name in names)
-    ]
+    aliases = sorted({slug for word in words for slug in _alias_slugs(word)})
     return Q(**{f"{field_prefix}name__iregex": _prefix_regex(words)}) | Q(**{f"{field_prefix}slug__in": aliases})
 
 

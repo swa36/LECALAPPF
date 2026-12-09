@@ -1,15 +1,20 @@
 import type { Ref } from 'vue'
 import { toPageError } from '~/utils/apiError'
 import { apiDataKey } from '~/utils/apiPage'
-import { pageSeo, type SeoFields } from '~/utils/seo'
+import { listQueryFromRoute } from '~/utils/listQuery'
+import { pageSeo, paginatedCanonical, type SeoFields } from '~/utils/seo'
 
 export async function useApiPage<T>(
   key: string,
   path: string | (() => string),
-  query?: () => Record<string, string | number | undefined>,
+  { query, paginated = false }: {
+    query?: () => Record<string, string | number | undefined>
+    paginated?: boolean
+  } = {},
 ): Promise<Ref<T | undefined>> {
   const nuxtApp = useNuxtApp()
   const { public: { siteUrl } } = useRuntimeConfig()
+  const route = useRoute()
   const api = useStorefrontApi()
   const getPath = typeof path === 'string' ? () => path : path
   // Ключ следует за адресом: смена адреса — новая запись данных и новый запрос.
@@ -19,7 +24,12 @@ export async function useApiPage<T>(
 
   const seo = computed(() => {
     const rawSeo = (request.data.value as { seo?: SeoFields } | undefined)?.seo
-    return rawSeo ? pageSeo(rawSeo, siteUrl) : undefined
+    if (!rawSeo) return
+
+    const canonical = paginated
+      ? paginatedCanonical(rawSeo.canonical, listQueryFromRoute(route.query).page)
+      : rawSeo.canonical
+    return pageSeo({ ...rawSeo, canonical }, siteUrl)
   })
   useSeoMeta({
     title: () => seo.value?.title,

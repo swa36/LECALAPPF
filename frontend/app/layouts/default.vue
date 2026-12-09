@@ -1,22 +1,8 @@
 <script setup lang="ts">
-import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
-import type { components } from '~/types/api'
+import { shouldLoadPageNavigation } from '~/utils/apiPage'
 
-const api = useStorefrontApi()
-const pagesRequest = useAsyncData('pages-menu', () =>
-  api.get<components['schemas']['PageMenu'][]>('/api/v1/pages/'),
-)
-const {
-  data: categories,
-  error: categoriesError,
-  execute: fetchCategories,
-} = useCategoriesRoots()
-
-await Promise.all([
-  pagesRequest,
-  !categories.value && !categoriesError.value ? fetchCategories() : undefined,
-])
-const { data: pages } = pagesRequest
+// Данные шапки и подвала загружаются параллельно с основной страницей.
+const loadNavigation = shouldLoadPageNavigation(useError().value?.statusCode)
 
 useHead({
   script: [{
@@ -31,13 +17,13 @@ useHead({
 
 <template>
   <v-app class="storefront">
-    <AppHeader :pages="pages ?? []" />
+    <AppHeader :load-navigation="loadNavigation" />
     <v-main class="storefront-main">
       <div class="storefront-container storefront-content">
         <slot />
       </div>
     </v-main>
-    <AppFooter :pages="pages ?? []" :categories="categories ?? []" />
+    <AppFooter :load-navigation="loadNavigation" />
   </v-app>
 </template>
 

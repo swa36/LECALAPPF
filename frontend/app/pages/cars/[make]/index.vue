@@ -2,10 +2,11 @@
 import { useApiPage } from '~/composables/useApiPage'
 import type { components } from '~/types/api'
 import { formatCount } from '~/utils/format'
+import { slugSegment } from '~/utils/routeSlug'
 
-const make = String(useRoute().params.make)
-const apiPath = '/api/v1/cars/' + encodeURIComponent(make) + '/'
-const page = await useApiPage<components['schemas']['MakeDetail']>(apiPath, apiPath)
+const make = slugSegment(useRoute().params.make)
+const apiPath = '/api/v1/cars/' + make + '/'
+const page = await useApiPage<components['schemas']['MakeDetail']>(apiPath, apiPath, { paginated: true })
 
 const crumbs = computed(() => [
   { name: 'Подбор по авто', path: '/cars/' },

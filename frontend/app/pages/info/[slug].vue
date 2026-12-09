@@ -1,10 +1,18 @@
 <script setup lang="ts">
+import { useApiPage } from '~/composables/useApiPage'
 import type { components } from '~/types/api'
+import { slugSegment } from '~/utils/routeSlug'
 
-const route = useRoute()
+definePageMeta({
+  middleware: (to) => {
+    if (to.params.slug === 'home') return navigateTo('/', { redirectCode: 301, replace: true })
+  },
+})
+
+const slug = slugSegment(useRoute().params.slug)
 const page = await useApiPage<components['schemas']['PageDetail']>(
   'info-page',
-  () => '/api/v1/pages/' + encodeURIComponent(String(route.params.slug)) + '/',
+  '/api/v1/pages/' + slug + '/',
 )
 </script>
 

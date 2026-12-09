@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { buildRobots, buildSitemapXml } from '../server/utils/sitemap.ts'
+import * as sitemap from '../server/utils/sitemap.ts'
 
 const siteUrl = 'https://lekalappf.ru'
 const data = {
@@ -11,6 +12,15 @@ const data = {
   products: ['/product/film/'],
   pages: ['/info/about/'],
 }
+
+test('Адрес из запроса используется только в режиме разработки', () => {
+  const origin = 'http://localhost:3000'
+  assert.equal(sitemap.resolveSiteUrl(siteUrl, origin, false), siteUrl)
+  assert.equal(sitemap.resolveSiteUrl(siteUrl, origin, true), siteUrl)
+  assert.equal(sitemap.resolveSiteUrl('', origin, true), origin)
+  assert.equal(sitemap.resolveSiteUrl('', origin, false), null)
+  assert.equal(sitemap.resolveSiteUrl('  ', origin, false), null)
+})
 
 test('Карта сайта экранирует специальные символы XML в адресах', () => {
   const xml = buildSitemapXml({ ...data, pages: [`/info/?q=a&x=<>'"`] }, siteUrl)

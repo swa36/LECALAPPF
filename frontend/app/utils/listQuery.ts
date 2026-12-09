@@ -43,3 +43,14 @@ export function routeQueryFor(q: ListQuery): Record<string, string> {
     ...(q.page !== 1 && { page: String(q.page) }),
   }
 }
+
+export function listResetQuery<T>(statusCode: number | undefined, query: Record<string, T>) {
+  if (statusCode !== 404 || (!Object.hasOwn(query, 'zone') && listQueryFromRoute(query).page === 1)) return
+
+  const { zone, page, ...remaining } = query
+  return remaining
+}
+
+export function listPageQuery(query: ListQuery, page: number): Record<string, string> {
+  return routeQueryFor({ ...query, page })
+}

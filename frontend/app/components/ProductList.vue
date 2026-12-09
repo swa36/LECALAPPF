@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import { toPageError } from '~/utils/apiError'
+import { apiResponseStatus, toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
 import {
   listApiParams,
+  listPageQuery,
   listQueryFromRoute,
+  listResetQuery,
   routeQueryFor,
   type ListBase,
   type ListQuery,
 } from '~/utils/listQuery'
 
 const props = defineProps<{ base: ListBase; title?: string }>()
+const nuxtApp = useNuxtApp()
 const route = useRoute()
 const router = useRouter()
 const api = useStorefrontApi()
@@ -22,7 +25,6 @@ const key = computed(() => 'products:' + JSON.stringify(params.value))
 const request = useAsyncData(
   key,
   () => api.get<components['schemas']['ProductList']>('/api/v1/products/', params.value),
-  { watch: [() => route.query] },
 )
 const { data: listing, error, status } = request
 
@@ -31,10 +33,23 @@ function listingError(reason: unknown) {
   return createError({ statusCode, message, fatal: true })
 }
 
+async function resetListingUrl(reason: unknown) {
+  const reset = listResetQuery(apiResponseStatus(reason), route.query)
+  if (!reset) return false
+
+  await nuxtApp.runWithContext(() => navigateTo(
+    { path: route.path, query: reset, hash: route.hash },
+    { redirectCode: 302, replace: true },
+  ))
+  return true
+}
+
 let initialLoadDone = false
 if (import.meta.client) {
-  watch(error, (reason) => {
-    if (initialLoadDone && reason) showError(listingError(reason))
+  watch(error, async (reason) => {
+    if (initialLoadDone && reason && !await resetListingUrl(reason)) {
+      showError(listingError(reason))
+    }
   })
 }
 
@@ -57,17 +72,18 @@ function setOrdering(ordering: ListQuery['ordering']) {
   return pushQuery({ ...query.value, ordering, page: 1 })
 }
 
-async function setPage(page: number) {
-  const failure = await pushQuery({ ...query.value, page })
-  if (failure) return
+function pageTo(page: number) {
+  return { path: route.path, query: listPageQuery(query.value, page) }
+}
 
+function focusList() {
   listStart.value?.focus({ preventScroll: true })
   listStart.value?.scrollIntoView()
 }
 
 await request
 initialLoadDone = true
-if (error.value) throw listingError(error.value)
+if (error.value && !await resetListingUrl(error.value)) throw listingError(error.value)
 </script>
 
 <template>
@@ -103,8 +119,9 @@ if (error.value) throw listingError(error.value)
         <ProductResults
           v-if="listing"
           :listing="listing"
+          :page-to="pageTo"
           :compact="hasZoneFilter || !!$slots.filters"
-          @update:page="setPage"
+          @page-navigated="focusList"
         >
           <template #empty>
             <p>Товаров пока нет</p>

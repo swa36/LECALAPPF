@@ -1,12 +1,26 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
 import type { components } from '~/types/api'
 
-defineProps<{
+const props = defineProps<{
   listing: { results: components['schemas']['Card'][]; page: number; pages: number }
+  pageTo: (page: number) => RouteLocationRaw
   compact?: boolean
 }>()
+const emit = defineEmits<{ 'page-navigated': [] }>()
+const router = useRouter()
+const directions = [{ slot: 'prev', offset: -1 }, { slot: 'next', offset: 1 }] as const
+const paginationButton = { density: 'comfortable', size: 'small', rounded: 'lg', variant: 'text' } as const
 
-defineEmits<{ 'update:page': [page: number] }>()
+async function followPage(event: MouseEvent, navigate: (event: MouseEvent) => Promise<unknown>) {
+  const failure = await navigate(event)
+  if (event.defaultPrevented && !failure) emit('page-navigated')
+}
+
+async function navigatePage(page: number) {
+  const failure = await router.push(props.pageTo(page))
+  if (!failure) emit('page-navigated')
+}
 </script>
 
 <template>
@@ -28,8 +42,52 @@ defineEmits<{ 'update:page': [page: number] }>()
     size="small"
     rounded="lg"
     active-color="primary"
-    @update:model-value="$emit('update:page', $event)"
-  />
+    @update:model-value="navigatePage"
+  >
+    <template #item="{ key, isActive, page, props: buttonProps }">
+      <NuxtLink v-if="typeof key === 'number'" :to="pageTo(key)" no-prefetch custom v-slot="{ href, navigate }">
+        <v-btn
+          :ref="buttonProps.ref"
+          v-bind="paginationButton"
+          tag="a"
+          :href="href"
+          icon
+          :color="buttonProps.color"
+          :aria-label="buttonProps['aria-label']"
+          :aria-current="isActive ? 'page' : undefined"
+          @click="followPage($event, navigate)"
+        >
+          {{ page }}
+        </v-btn>
+      </NuxtLink>
+      <v-btn v-else v-bind="paginationButton" icon disabled aria-hidden="true">{{ page }}</v-btn>
+    </template>
+    <template v-for="{ slot, offset } in directions" #[slot]="control">
+      <NuxtLink
+        v-if="!control.disabled"
+        :to="pageTo(listing.page + offset)"
+        no-prefetch
+        custom
+        v-slot="{ href, navigate }"
+      >
+        <v-btn
+          v-bind="paginationButton"
+          tag="a"
+          :href="href"
+          :icon="control.icon"
+          :aria-label="control['aria-label']"
+          @click="followPage($event, navigate)"
+        />
+      </NuxtLink>
+      <v-btn
+        v-else
+        v-bind="paginationButton"
+        :icon="control.icon"
+        :aria-label="control['aria-label']"
+        disabled
+      />
+    </template>
+  </v-pagination>
 </template>
 
 <style scoped>

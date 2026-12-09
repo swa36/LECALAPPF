@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { components } from '~/types/api'
+import { usePagesMenu } from '~/composables/usePagesMenu'
 import { SITE } from '~/utils/site'
 
-defineProps<{
-  pages: components['schemas']['PageMenu'][]
-}>()
+const props = defineProps<{ loadNavigation: boolean }>()
+const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
+const pages = computed(() => pagesRequest?.data.value ?? [])
 
 const headerRef = useTemplateRef<HTMLElement>('headerRef')
 const catalogButton = useTemplateRef<HTMLButtonElement>('catalogButton')
@@ -61,6 +61,8 @@ onUnmounted(() => {
   window.removeEventListener('scroll', onScroll)
   document.documentElement.style.removeProperty('--app-header-height')
 })
+
+await pagesRequest
 </script>
 
 <template>

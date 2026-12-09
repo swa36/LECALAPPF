@@ -1,11 +1,11 @@
 import type { components } from '../../app/types/api.d.ts'
 import { pageErrorTitles } from '../../app/utils/apiError.ts'
 import { API_RETRY, API_TIMEOUT_MS } from '../../app/utils/apiPage.ts'
-import { buildSitemapXml } from '../utils/sitemap.ts'
+import { buildSitemapXml, requireSiteUrl } from '../utils/sitemap.ts'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig(event)
-  const siteUrl = config.public.siteUrl || getRequestURL(event).origin
+  const siteUrl = requireSiteUrl(config.public.siteUrl, event)
   let xml: string
 
   try {

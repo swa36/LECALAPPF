@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { API_RETRY, API_TIMEOUT_MS, apiDataKey } from '../app/utils/apiPage.ts'
+import * as apiPage from '../app/utils/apiPage.ts'
+
+const { API_RETRY, API_TIMEOUT_MS, apiDataKey } = apiPage
 
 test('Ключ данных страницы различается для разных адресов API', () => {
   const dostavka = apiDataKey('info-page', '/api/v1/pages/dostavka/')
@@ -20,4 +22,11 @@ test('Запросы к API ограничены тайм-аутом: при SSR
 
 test('При SSR запрос к API не повторяется: подвисший Django даёт 503 за один тайм-аут', () => {
   assert.equal(API_RETRY.server, 0)
+})
+
+test('При 503 пропускает загрузку меню и категорий', () => {
+  assert.equal(apiPage.shouldLoadPageNavigation(503), false)
+  assert.equal(apiPage.shouldLoadPageNavigation(404), true)
+  assert.equal(apiPage.shouldLoadPageNavigation(410), true)
+  assert.equal(apiPage.shouldLoadPageNavigation(undefined), true)
 })

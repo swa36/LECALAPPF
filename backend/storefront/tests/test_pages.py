@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -39,6 +40,24 @@ class StaticPageTests(TestCase):
         response = APIClient().get("/api/v1/pages/draft/")
 
         self.assertEqual(response.status_code, 404)
+
+    def test_page_html_is_sanitized_for_info_and_home(self):
+        content = (
+            '<p class="custom" onclick="alert(1)">Текст</p>'
+            '<script>alert(2)</script>'
+            '<a href="javascript:alert(3)">Ссылка</a>'
+            '<a href="/catalog/">Каталог</a>'
+        )
+        for slug in ("dostavka", "home"):
+            with self.subTest(slug=slug):
+                StaticPage.objects.create(slug=slug, title="Страница", content=content)
+                response = APIClient().get(f"/api/v1/pages/{slug}/")
+                self.assertEqual(response.status_code, 200)
+                html = response.json()["content"]
+                for forbidden in ("<script", "alert(", "onclick", "javascript:", 'class="custom"'):
+                    self.assertNotIn(forbidden, html)
+                self.assertIn("<p>Текст</p>", html)
+                self.assertIn('href="/catalog/"', html)
 
     @override_settings(DEBUG=True)
     def test_schema_describes_page_not_found(self):
@@ -89,7 +108,7 @@ class HomeAndSitemapTests(TestCase):
         self.assertEqual([make["name"] for make in makes], ["Chery", "AITO"])
         self.assertEqual(response.json(), {
             "banners": [
-                {"title": "Подбор", "subtitle": "По марке", "image": "/media/pages/banners/cars.webp", "link": ""},
+                {"title": "Подбор", "subtitle": "По марке", "image": "/media/pages/banners/cars.webp", "link": None},
                 {"title": "Оплата", "subtitle": "", "image": "/media/pages/banners/payment.webp",
                  "link": "/info/pay/"},
                 {"title": "Каталог", "subtitle": "", "image": "/media/pages/banners/catalog.webp", "link": "/catalog/"},
@@ -107,7 +126,39 @@ class HomeAndSitemapTests(TestCase):
         self.assertEqual(image["type"], "string")
         self.assertNotIn("format", image)
         self.assertTrue(image["nullable"])
+        self.assertTrue(banner["properties"]["link"]["nullable"])
         self.assertCountEqual(banner["required"], ["title", "subtitle", "image", "link"])
+
+    def test_banner_links_use_same_validation_in_model_and_api(self):
+        cases = (
+            ("/catalog/", True),
+            ("http://example.test/offer", True),
+            ("https://example.test/offer", True),
+            ("", False),
+            ("catalog/", False),
+            ("//example.test/offer", False),
+            ("/" + chr(92) + "example.test", False),
+            ("/\t/example.test/offer", False),
+            ("https://", False),
+            ("javascript:alert(1)", False),
+        )
+        for index, (url, allowed) in enumerate(cases):
+            with self.subTest(url=url):
+                banner = Banner(title=str(index), image="pages/banners/offer.webp", link=url, order=index)
+                if allowed or not url:
+                    banner.clean()
+                else:
+                    with self.assertRaises(ValidationError) as error:
+                        banner.clean()
+                    self.assertIn("link", error.exception.message_dict)
+                banner.save()
+
+        response = APIClient().get("/api/v1/home/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [banner["link"] for banner in response.json()["banners"]],
+            [url if allowed else None for url, allowed in cases],
+        )
 
     def test_sitemap_contains_visible_only(self):
         root = category("Kits")
@@ -124,6 +175,7 @@ class HomeAndSitemapTests(TestCase):
         link(archived, generation="II")
         link(product("Hidden item", hidden_child, price=None), model="M7")
         StaticPage.objects.create(slug="delivery", title="Доставка", show_in_menu=False)
+        StaticPage.objects.create(slug="home", title="О магазине", content="<p>О магазине</p>")
         StaticPage.objects.create(slug="draft", title="Черновик", is_published=False)
 
         response = APIClient().get("/api/v1/sitemap/")

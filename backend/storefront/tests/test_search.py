@@ -126,8 +126,10 @@ class SearchTests(TestCase):
         camry_suggestion = {"kind": "model", "name": "Camry", "title": "Toyota Camry", "path": model_path(camry)}
         for query, expected in (
             ("ТОЙО", [toyota_suggestion]),
+            ("тойоту", [toyota_suggestion]),
             ("то", []),
             ("тойота cam", [camry_suggestion]),
+            ("тойоту cam", [camry_suggestion]),
             ("camry", [camry_suggestion]),
             ("хендэ", [{"kind": "make", "name": "Hyundai", "title": "Hyundai", "path": make_path(hyundai)}]),
         ):
@@ -142,6 +144,13 @@ class SearchTests(TestCase):
             with self.subTest(query=query):
                 data = self.search(q=query)
                 self.assertEqual([row["path"] for row in data["results"]], [link_path(camry)])
+
+    def test_make_alias_matches_whole_latin_name_in_product_results(self):
+        ram = link(product("Плёнка"), make="RAM", model="1500")
+        product("Volkswagen Teramont")
+        for query in ("рам", "рама"):
+            with self.subTest(query=query):
+                self.assertEqual([row["path"] for row in self.search(q=query)["results"]], [link_path(ram)])
 
     def test_single_word_suggestions_put_makes_before_models_within_limit(self):
         film = product("Плёнка")

@@ -10,14 +10,21 @@ interface PageError {
   message: string
 }
 
+interface ApiError {
+  statusCode?: number
+  status?: number
+  response?: { status?: number }
+  data?: { product_path?: unknown }
+}
+
+export function apiResponseStatus(err: unknown): number | undefined {
+  const error = err as ApiError | null | undefined
+  return error?.response?.status ?? error?.statusCode ?? error?.status
+}
+
 export function toPageError(err: unknown): PageError {
-  const error = err as {
-    statusCode?: number
-    status?: number
-    response?: { status?: number }
-    data?: { product_path?: unknown }
-  } | null | undefined
-  const status = error?.response?.status ?? error?.statusCode ?? error?.status
+  const error = err as ApiError | null | undefined
+  const status = apiResponseStatus(error)
   const productPath = error?.data?.product_path
 
   if (status === 404 && typeof productPath === 'string' && /^\/(?!\/)[^\s\\]*$/u.test(productPath)) {

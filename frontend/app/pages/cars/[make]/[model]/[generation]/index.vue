@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { useApiPage } from '~/composables/useApiPage'
 import type { components } from '~/types/api'
+import { slugSegment } from '~/utils/routeSlug'
 
 const { params } = useRoute()
-const make = String(params.make)
-const model = String(params.model)
-const generation = String(params.generation)
-const apiPath = '/api/v1/cars/' + [make, model, generation].map(encodeURIComponent).join('/') + '/'
-const page = await useApiPage<components['schemas']['GenerationDetail']>(apiPath, apiPath)
+const make = slugSegment(params.make)
+const model = slugSegment(params.model)
+const generation = slugSegment(params.generation)
+const apiPath = '/api/v1/cars/' + [make, model, generation].join('/') + '/'
+const page = await useApiPage<components['schemas']['GenerationDetail']>(apiPath, apiPath, { paginated: true })
 
 const crumbs = computed(() => [
   { name: 'Подбор по авто', path: '/cars/' },

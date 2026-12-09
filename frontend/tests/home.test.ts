@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { firstParagraphText } from '../app/utils/home.ts'
+import * as home from '../app/utils/home.ts'
+
+const { firstParagraphText } = home
 
 test('Берёт первый содержательный абзац для описания главной', () => {
   const html = '<h2>О магазине</h2><p>&nbsp;</p>'
@@ -18,4 +20,16 @@ test('Превращает HTML-сущности в обычный текст д
 
 test('Возвращает пустую строку, когда для метатега нет абзаца', () => {
   assert.equal(firstParagraphText('<h2>О магазине</h2><!-- <p>Черновик</p> --><p><br></p>'), '')
+})
+
+test('Ошибка вспомогательного запроса скрывает только его блок, включая старые данные', () => {
+  const about = { content: '<p>О магазине</p>' }
+  const categories = [{ name: 'Лекала' }]
+  for (const statusCode of [404, 410, 500, 503]) {
+    const error = { statusCode }
+    assert.equal(home.homeSectionData(about, error), undefined)
+    assert.equal(home.homeSectionData(categories, error), undefined)
+    assert.equal(home.homeSectionData(categories, undefined), categories)
+    assert.equal(home.homeSectionData(about, undefined), about)
+  }
 })

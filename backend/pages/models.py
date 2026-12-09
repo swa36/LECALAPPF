@@ -1,4 +1,20 @@
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ValidationError
 from django.db import models
+
+
+def is_banner_link_allowed(link: str) -> bool:
+    if "\\" in link or any(char.isspace() or ord(char) < 32 or ord(char) == 127 for char in link):
+        return False
+    if link.startswith("/"):
+        return not link.startswith("//")
+    if not link.startswith(("http://", "https://")):
+        return False
+    try:
+        return bool(urlsplit(link).hostname)
+    except ValueError:
+        return False
 
 
 class StaticPage(models.Model):
@@ -35,6 +51,11 @@ class Banner(models.Model):
 
     def __str__(self):
         return self.title
+
+    def clean(self):
+        super().clean()
+        if self.link and not is_banner_link_allowed(self.link):
+            raise ValidationError({"link": "Укажите путь от корня сайта или полный адрес с http:// или https://."})
 
 
 class SiteSettings(models.Model):

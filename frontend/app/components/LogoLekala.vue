@@ -31,7 +31,7 @@ withDefaults(defineProps<{ height?: number }>(), { height: 40 })
       x="0"
       y="85"
       fill="rgb(var(--v-theme-muted))"
-      font-family="Montserrat, sans-serif"
+      font-family="'Montserrat Variable', 'Montserrat', sans-serif"
       font-size="15"
       font-weight="800"
       textLength="214"

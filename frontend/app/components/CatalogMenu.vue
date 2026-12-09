@@ -2,7 +2,7 @@
 import { useDisplay } from 'vuetify'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import type { components } from '~/types/api'
-import { filterMakes } from '~/utils/catalogMenu'
+import { filterMakes, selectCatalogMake } from '~/utils/catalogMenu'
 import { formatCount } from '~/utils/format'
 
 type Make = components['schemas']['MakeList']
@@ -37,8 +37,8 @@ const search = ref('')
 const query = computed(() => search.value.trim())
 const visibleMakes = computed(() => filterMakes(makes.value ?? [], query.value))
 const selectedSlug = ref<string | null>(null)
-const selectedMake = computed(() =>
-  visibleMakes.value.find(make => make.slug === selectedSlug.value) ?? visibleMakes.value[0],
+const selectedMake = computed<Make | undefined>(previous =>
+  selectCatalogMake(visibleMakes.value, selectedSlug.value, previous),
 )
 
 const mobileModelsOpen = ref(false)

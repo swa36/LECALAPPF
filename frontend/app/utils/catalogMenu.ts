@@ -22,3 +22,7 @@ export function filterMakes(makes: MakeList[], query: string): MakeList[] {
   }
   return prefixes.concat(matches)
 }
+
+export function selectCatalogMake(makes: MakeList[], selectedSlug: string | null, previous?: MakeList) {
+  return makes.find(make => make.slug === selectedSlug) ?? makes[0] ?? previous
+}

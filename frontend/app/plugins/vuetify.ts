@@ -9,7 +9,7 @@ export default defineNuxtPlugin({
       ssr: true,
       defaults: {
         global: {
-          style: { fontFamily: "'Montserrat', sans-serif" },
+          style: { fontFamily: "'Montserrat Variable', 'Montserrat', sans-serif" },
         },
       },
       icons: { defaultSet: 'mdi', aliases, sets: { mdi } },

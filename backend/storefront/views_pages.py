@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import nh3
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -7,7 +8,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from catalog.models import Category
-from pages.models import Banner, StaticPage
+from pages.models import Banner, StaticPage, is_banner_link_allowed
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, page_path, product_path
 from storefront.serializers import MakeListSerializer, SeoSerializer
 from storefront.views_cars import visible_make_data
@@ -16,6 +17,7 @@ from storefront.visibility import visible_links, visible_products
 
 class BannerSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
+    link = serializers.SerializerMethodField()
 
     class Meta:
         model = Banner
@@ -24,6 +26,9 @@ class BannerSerializer(serializers.ModelSerializer):
 
     def get_image(self, banner) -> str | None:
         return banner.image.url if banner.image else None
+
+    def get_link(self, banner) -> str | None:
+        return banner.link if is_banner_link_allowed(banner.link) else None
 
 
 class HomeSerializer(serializers.Serializer):
@@ -59,11 +64,15 @@ class PageSeoSerializer(SeoSerializer):
 
 
 class PageDetailSerializer(serializers.ModelSerializer):
+    content = serializers.SerializerMethodField()
     seo = PageSeoSerializer(source="*", read_only=True)
 
     class Meta:
         model = StaticPage
         fields = ["slug", "title", "content", "seo"]
+
+    def get_content(self, page) -> str:
+        return nh3.clean(page.content)
 
 
 class PageNotFoundSerializer(serializers.Serializer):
@@ -122,7 +131,9 @@ def sitemap(request):
         if product.category_id is not None:
             category_ids.add(product.category_id)
 
-    pages = StaticPage.objects.filter(is_published=True).order_by("pk").values_list("slug", named=True)
+    pages = StaticPage.objects.filter(is_published=True).exclude(slug="home").order_by("pk").values_list(
+        "slug", named=True,
+    )
     data = {
         "categories": _sitemap_categories(category_ids),
         "cars": cars,

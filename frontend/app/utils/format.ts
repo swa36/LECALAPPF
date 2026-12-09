@@ -8,10 +8,9 @@ export function formatPrice(value: number | null): string {
   return value === null ? 'Цена по запросу' : rubles.format(value)
 }
 
+/** Наличие на карточке: текст из настроек сайта как есть (владелец: «В наличии»). */
 export function formatProductionTime(value: string): string {
-  const time = value.trim()
-  if (!time) return 'Под заказ'
-  return /заказ/i.test(time) ? time : `Под заказ · ${time}`
+  return value.trim() || 'В наличии'
 }
 
 const integers = new Intl.NumberFormat('ru-RU')

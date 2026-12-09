@@ -183,12 +183,21 @@ class DeliveryTests(TestCase):
         self.dadata.assert_not_called()
 
     @override_settings(DADATA_API_TOKEN="")
-    def test_missing_dadata_key_returns_no_suggestions(self):
-        for endpoint in ("suggest-cities/", "suggest-address/"):
-            with self.subTest(endpoint=endpoint):
-                response = self.client.get(DELIVERY_URL + endpoint, {"q": "Калуга", "city_guid": CITY_GUID})
-                self.assertEqual((response.status_code, response.json()), (200, []))
+    def test_without_dadata_key_delivery_is_off_and_cities_unavailable(self):
+        # Без подсказок городов покупатель не выберет город: доставка выключена, остаётся самовывоз.
+        self.assertFalse(self.client.get(DELIVERY_URL + "options/").json()["delivery_enabled"])
+        response = self.client.get(DELIVERY_URL + "suggest-cities/", {"q": "Калуга"})
+        self.assertEqual((response.status_code, response.json()), (503, DELIVERY_ERROR))
+        response = self.client.get(DELIVERY_URL + "suggest-address/", {"q": "Ленина", "city_guid": CITY_GUID})
+        self.assertEqual((response.status_code, response.json()), (200, []))
         self.dadata.assert_not_called()
+
+    def test_dadata_failure_makes_cities_unavailable_but_address_stays_free_text(self):
+        self.dadata.side_effect = requests.ConnectionError
+        response = self.client.get(DELIVERY_URL + "suggest-cities/", {"q": "Калуга"})
+        self.assertEqual((response.status_code, response.json()), (503, DELIVERY_ERROR))
+        response = self.client.get(DELIVERY_URL + "suggest-address/", {"q": "Ленина", "city_guid": CITY_GUID})
+        self.assertEqual((response.status_code, response.json()), (200, []))
 
     def test_city_suggestions_include_city_and_settlement_guids(self):
         self.dadata.return_value = http_response({"suggestions": [
@@ -221,11 +230,6 @@ class DeliveryTests(TestCase):
             {"city_fias_id": CITY_GUID}, {"settlement_fias_id": CITY_GUID},
         ])
 
-    def test_dadata_failure_returns_no_suggestions(self):
-        self.dadata.side_effect = requests.Timeout()
-        response = self.client.get(DELIVERY_URL + "suggest-cities/", {"q": "Калуга"})
-        self.assertEqual((response.status_code, response.json()), (200, []))
-
     def test_points_are_normalized_and_cached_per_city_for_an_hour(self):
         self.apiship.return_value = http_response({"rows": [
             {"code": "KLU1", "providerKey": "cdek", "address": "Калуга, Кирова 1",
@@ -245,7 +249,11 @@ class DeliveryTests(TestCase):
         with patch.object(cache, "set", wraps=cache.set) as cache_set:
             response = self.client.get(url, {"city_guid": CITY_GUID})
             self.assertEqual((response.status_code, response.json()), (200, expected))
-            cache_set.assert_called_once_with(f"delivery:points:{CITY_GUID}", expected, timeout=3600)
+            # Второй вызов set — счётчик лимита запросов; пункты кладутся в кэш один раз.
+            points_sets = [c for c in cache_set.call_args_list if c.args[0] == f"delivery:points:{CITY_GUID}"]
+            self.assertEqual(len(points_sets), 1)
+            self.assertEqual(points_sets[0].args[1:], (expected,))
+            self.assertEqual(points_sets[0].kwargs, {"timeout": 3600})
         self.assertEqual(self.client.get(url, {"city_guid": CITY_GUID}).json(), expected)
         self.apiship.assert_called_once()
         self.assertEqual(self.apiship.call_args.kwargs["params"]["filter"],

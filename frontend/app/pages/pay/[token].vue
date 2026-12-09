@@ -55,7 +55,7 @@ const statusLabel = computed(() => ({ new: 'Ожидает оплаты', paid: 
         <span>{{ formatCartPrice(item.price * item.quantity) }}</span>
       </li>
     </ul>
-    <p class="pay-total mb-4"><span>Итого</span><strong>{{ formatCartPrice(order.total) }}</strong></p>
+    <p class="pay-total mb-4"><span>К оплате</span><strong>{{ formatCartPrice(order.total) }}</strong></p>
 
     <v-alert v-if="paid || order.status === 'paid'" type="success" variant="tonal" role="status">
       Заказ оплачен. Спасибо!

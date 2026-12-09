@@ -184,6 +184,10 @@ class AccountView(APIView):
 
 
 class RegisterView(AccountView):
+    # Каждая регистрация шлёт письмо на указанный адрес: без лимита бот рассылает спам с нашего SMTP.
+    throttle_classes = [AccountRateThrottle]
+    throttle_scope = "register"
+
     @extend_schema(request=RegisterSerializer, responses={201: MeSerializer, 400: FIELD_ERRORS})
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)

@@ -28,7 +28,7 @@ def create_order(**overrides):
             "number": f"LP-{uuid4().int % 10**16:016d}",
             "email": "buyer@example.com", "first_name": "Иван", "last_name": "Иванов",
             "phone": "+79001234567", "address": "ул. Ленина, д. 5", "delivery_method": "courier",
-            "delivery_price": Decimal("350.50"), "goods_total": Decimal("2400.50"), "total": Decimal("2751.00"),
+            "delivery_price": Decimal("350.50"), "goods_total": Decimal("2400.50"), "total": Decimal("2400.50"),
             "payment_method": "card", "receipt_consent_at": timezone.now(),
             "personal_data_consent_at": timezone.now(), "idempotency_key": uuid4(),
             **overrides,
@@ -94,16 +94,18 @@ class PaymentTests(TestCase):
             enqueue.assert_called_once_with(args=[self.order.pk], retry=False)
         self.order.refresh_from_db()
         self.assertEqual(self.order.paid_at, paid_at)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual([message.to for message in mail.outbox], [[self.order.email], ["manager@example.com"]])
-        for message in mail.outbox:
+        # Вторая транзакция по оплаченному заказу (двойная оплата) — отдельное письмо менеджерам.
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual([message.to for message in mail.outbox[1:]], [["manager@example.com"]] * 2)
+        self.assertIn("123457", mail.outbox[0].body + mail.outbox[1].body + mail.outbox[2].body)
+        for message in [m for m in mail.outbox if "123457" not in m.body]:
             self.assertIn("Заказ оплачен", message.subject)
             self.assertIn(self.order.number, message.body)
 
     def test_webhook_rejects_bad_signature_amount_number_and_payment_details(self):
         for overrides, code in (
             ({"secret": "wrong"}, 13), ({"InvoiceId": "LP-999999"}, 10),
-            ({"Amount": "2751.01"}, 12), ({"Amount": "sNaN"}, 12),
+            ({"Amount": "2751.00"}, 12), ({"Amount": "2400.51"}, 12), ({"Amount": "sNaN"}, 12),
             ({"Amount": "Infinity"}, 12), ({"Currency": "USD"}, 12),
             ({"AccountId": "other@example.com"}, 11), ({"TransactionId": ""}, 13),
             ({"Status": "Authorized"}, 13), ({"omit_status": True}, 13), ({"OperationType": "Refund"}, 13),
@@ -125,6 +127,25 @@ class PaymentTests(TestCase):
                 self.order.refresh_from_db()
                 self.assertIsNone(self.order.paid_at)
 
+    def test_rejected_payment_for_a_real_order_is_logged_and_reported_to_managers(self):
+        # Уведомление Pay приходит после списания: отказ не возвращает деньги, менеджер должен узнать.
+        with self.assertLogs("shop.views_payments", level="ERROR") as logs:
+            self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=777).json(), {"code": 12})
+        self.assertIn(self.order.number, logs.output[0])
+        self.assertIn("777", logs.output[0])
+        self.assertEqual([message.to for message in mail.outbox], [["manager@example.com"]])
+        self.assertIn(self.order.number, mail.outbox[0].subject)
+        self.assertIn("777", mail.outbox[0].body)
+        self.assertIn("12", mail.outbox[0].body)
+
+    def test_unknown_order_is_logged_and_forged_signature_only_warned(self):
+        with self.assertLogs("shop.views_payments", level="WARNING") as logs:
+            self.assertEqual(self.post_webhook(InvoiceId="LP-999999").json(), {"code": 10})
+            self.assertEqual(self.post_webhook(secret="wrong").json(), {"code": 13})
+        self.assertIn("LP-999999", logs.output[0])
+        self.assertTrue(logs.output[1].startswith("WARNING"))
+        self.assertEqual(mail.outbox, [])
+
     def test_transaction_cannot_pay_two_orders(self):
         self.assertEqual(self.post_webhook().json(), {"code": 0})
         other = create_order()
@@ -133,7 +154,7 @@ class PaymentTests(TestCase):
         self.assertEqual(other.status, SiteOrder.Status.NEW)
         self.assertIsNone(other.paid_at)
 
-    def test_token_payment_data_uses_saved_total_and_delivery_in_receipt(self):
+    def test_token_payment_data_charges_goods_only_without_delivery_line(self):
         response = self.client.get(self.public_url + "payment-data/")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertIn("no-store", response.headers["Cache-Control"])
@@ -142,22 +163,19 @@ class PaymentTests(TestCase):
         self.assertEqual(data["public_id"], "pk_test")
         self.assertEqual(data["invoice_id"], self.order.number)
         self.assertEqual(data["account_id"], self.order.email)
-        self.assertEqual((data["currency"], data["amount"]), ("RUB", 2751))
+        self.assertEqual((data["currency"], data["amount"]), ("RUB", 2400.50))
         self.assertEqual(data["receipt"], {
             "Items": [
                 {"label": "Лекало бампера для Camry", "price": 1200.25, "quantity": 2, "amount": 2400.50,
                  "vat": 20, "method": 4, "object": 1},
-                {"label": "Доставка", "price": 350.50, "quantity": 1, "amount": 350.50,
-                 "vat": 20, "method": 4, "object": 4},
             ],
             "taxationSystem": 1, "email": self.order.email, "phone": self.order.phone,
-            "amounts": {"electronic": 2751},
+            "amounts": {"electronic": 2400.50},
         })
         self.assertEqual(sum(row["amount"] for row in data["receipt"]["Items"]), data["amount"])
 
     @override_settings(CLOUDPAYMENTS_VAT=None)
-    def test_receipt_without_delivery_and_vat(self):
-        SiteOrder.objects.filter(pk=self.order.pk).update(delivery_price=0, total=self.order.goods_total)
+    def test_receipt_without_vat(self):
         data = self.client.get(self.public_url + "payment-data/").json()
         self.assertEqual(len(data["receipt"]["Items"]), 1)
         self.assertIsNone(data["receipt"]["Items"][0]["vat"])
@@ -177,7 +195,7 @@ class PaymentTests(TestCase):
         self.assertIn("no-store", response.headers["Cache-Control"])
         self.assertEqual(response.headers["X-Robots-Tag"], "noindex")
         self.assertEqual(response.json(), {
-            "number": self.order.number, "status": "new", "total": 2751,
+            "number": self.order.number, "status": "new", "total": 2400.50,
             "items": [{"name": "Лекало бампера для Camry", "quantity": 2, "price": 1200.25}],
         })
         self.assertEqual(self.client.get(f"/api/v1/pay/{uuid4()}/").status_code, 404)

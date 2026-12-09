@@ -51,13 +51,18 @@ function debounce(action: () => void, ms = 300) {
   }
 }
 
+// Подсказки городов (DaData) недоступны — без города доставку не выбрать, предлагаем самовывоз.
+const CITIES_UNAVAILABLE = 'Доставку сейчас не рассчитать, выберите самовывоз или напишите нам.'
+
 const searchCities = debounce(async () => {
   const q = cityQuery.value.trim()
   if (q.length < 2 || (city.value && q === cityTitle(city.value))) return
   try {
     cities.value = await api.get<City[]>(`${deliveryUrl}suggest-cities/`, { q })
+    if (message.value === CITIES_UNAVAILABLE) message.value = ''
   } catch {
     cities.value = []
+    message.value = CITIES_UNAVAILABLE
   }
 })
 watch(cityQuery, searchCities)
@@ -177,6 +182,7 @@ watch(() => props.goodsTotal, () => {
       :error-messages="errors['delivery.tariff_id']"
       @update:model-value="chooseTariff"
     >
+      <p class="text-body-2 text-muted mb-2">Стоимость доставки примерная, её оплачивают перевозчику при получении.</p>
       <template v-for="group in [{ title: 'Курьером', items: courierTariffs }, { title: 'До пункта выдачи', items: pointTariffs }]" :key="group.title">
         <p v-if="group.items.length" class="tariff-group">{{ group.title }}</p>
         <v-radio v-for="item in group.items" :key="tariffKey(item)" :value="tariffKey(item)">
@@ -184,7 +190,7 @@ watch(() => props.goodsTotal, () => {
             <span class="tariff-label">
               <span>{{ item.provider_name }}<template v-if="item.name"> — {{ item.name }}</template></span>
               <span class="text-muted">{{ days(item) }}</span>
-              <strong>{{ formatCartPrice(item.price) }}</strong>
+              <strong>≈ {{ formatCartPrice(item.price) }}</strong>
             </span>
           </template>
         </v-radio>

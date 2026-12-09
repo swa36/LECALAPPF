@@ -114,7 +114,10 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
-    'DEFAULT_THROTTLE_RATES': {'login': '10/min', 'password_reset': '10/min', 'inquiry': '5/hour'},
+    'DEFAULT_THROTTLE_RATES': {
+        'login': '10/min', 'password_reset': '10/min', 'register': '10/hour', 'inquiry': '5/hour',
+        'delivery': '60/min',
+    },
     # При выкладке перед Django один доверенный nginx, который передаёт адрес клиента в X-Forwarded-For.
     'NUM_PROXIES': env.int('DRF_NUM_PROXIES', default=0 if DEBUG else 1),
     'COERCE_DECIMAL_TO_STRING': False,

@@ -1,0 +1,7 @@
+<p>CloudPayments прислал оплату заказа <strong>{{ order.number }}</strong>, но сайт её не принял (код {{ code }}: {{ reason }}).</p>
+<p>Деньги могли быть списаны: проверьте транзакцию в личном кабинете CloudPayments и при необходимости сделайте возврат.</p>
+<p>Транзакция: {{ transaction_id }}<br>
+Сумма в уведомлении: {{ amount }}<br>
+Сумма заказа: {{ order.total }} ₽<br>
+Статус заказа на сайте: {{ order.get_status_display }}</p>
+<p><a href="{{ admin_url }}">Открыть заказ в админке</a></p>

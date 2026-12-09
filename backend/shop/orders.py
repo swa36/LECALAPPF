@@ -58,7 +58,7 @@ class CreateSiteOrderSerializer(ProfileSerializer, AccountEmailSerializer):
     comment = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     payment_method = serializers.ChoiceField(choices=SiteOrder.PaymentMethod.choices)
     expected_total = serializers.DecimalField(
-        max_digits=24, decimal_places=2, min_value=ZERO, help_text="Ожидаемая сумма товаров и доставки.",
+        max_digits=24, decimal_places=2, min_value=ZERO, help_text="Ожидаемая сумма товаров — к оплате; доставка оплачивается при получении.",
     )
     receipt_consent = serializers.BooleanField(required=False)
     personal_data_consent = serializers.BooleanField()
@@ -234,11 +234,13 @@ class SiteOrdersView(SiteOrderView):
         if not available:
             return Response({"detail": "В корзине нет товаров для заказа"}, status=status.HTTP_400_BAD_REQUEST)
         goods_total = snapshot["total"]
-        delivery = _priced_delivery(data["delivery"], len(available), goods_total, wholesale=is_wholesale(request.user))
-        total = goods_total + delivery["delivery_price"]
-        if total != data["expected_total"]:
+        # Оплачиваются только товары (картой или по счёту). Доставку покупатель платит при получении,
+        # delivery_price — примерная стоимость для справки, её изменение заказ не останавливает.
+        if goods_total != data["expected_total"]:
             conflict = OrderPricesChangedSerializer({"code": "prices_changed", "cart": snapshot})
             return Response(conflict.data, status=status.HTTP_409_CONFLICT)
+        delivery = _priced_delivery(data["delivery"], len(available), goods_total, wholesale=is_wholesale(request.user))
+        total = goods_total
 
         user = request.user if request.user.is_authenticated else None
         now = timezone.now()

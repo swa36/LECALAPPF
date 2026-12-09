@@ -17,13 +17,10 @@ test('Округляет дробную цену до целого рубля', 
   assert.equal(formatPrice(1499.5), '1\u00a0500\u00a0₽')
 })
 
-test('Добавляет «Под заказ», если срок ещё не содержит этого слова', () => {
-  assert.equal(formatProductionTime(''), 'Под заказ')
-  assert.equal(formatProductionTime('  '), 'Под заказ')
-  assert.equal(formatProductionTime('2–3 рабочих дня'), 'Под заказ · 2–3 рабочих дня')
-})
-
-test('Показывает срок со словом «заказ» без повторной подписи', () => {
-  assert.equal(formatProductionTime('Изготавливаем под заказ'), 'Изготавливаем под заказ')
-  assert.equal(formatProductionTime('ПОД ЗАКАЗ за 2 дня'), 'ПОД ЗАКАЗ за 2 дня')
+test('Наличие: показывает текст из настроек как есть, пустое — «В наличии»', () => {
+  assert.equal(formatProductionTime('В наличии'), 'В наличии')
+  assert.equal(formatProductionTime('  В наличии  '), 'В наличии')
+  assert.equal(formatProductionTime(''), 'В наличии')
+  assert.equal(formatProductionTime('  '), 'В наличии')
+  assert.equal(formatProductionTime('2–3 рабочих дня'), '2–3 рабочих дня')
 })

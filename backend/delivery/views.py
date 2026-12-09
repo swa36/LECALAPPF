@@ -11,6 +11,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 from rest_framework.response import Response
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from shop.cart import cart_snapshot, get_cart
@@ -23,7 +24,17 @@ from .tariffs import calculate
 
 POINTS_CACHE_TTL = 3600
 POINTS_PAGE_SIZE = 1000
-CITY_GUID_PATTERN = r"^[0-9a-zA-Z-]{1,64}$"
+# ФИАС-код города из DaData — UUID; произвольные строки не доходят до ApiShip и не засоряют кэш.
+CITY_GUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+
+
+class DeliveryRateThrottle(SimpleRateThrottle):
+    """Подсказки DaData и запросы к ApiShip: лимит по IP, чтобы чужой скрипт не выбрал суточную квоту."""
+
+    scope = "delivery"
+
+    def get_cache_key(self, request, view):
+        return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
 class CityGuidSerializer(serializers.Serializer):
@@ -107,7 +118,8 @@ class OptionsView(APIView):
         if delivery_settings.pickup_enabled:
             pickup = {"enabled": True, "address": delivery_settings.pickup_address}
         return Response(DeliveryOptionsSerializer({
-            "delivery_enabled": bool(settings.APISHIP_API_TOKEN),
+            # Без DaData покупатель не выберет город, без ApiShip — тариф: доставка только с обоими ключами.
+            "delivery_enabled": bool(settings.APISHIP_API_TOKEN and settings.DADATA_API_TOKEN),
             "pickup": pickup,
             "maps_enabled": bool(settings.YANDEX_MAPS_API_KEY),
             "maps_key": settings.YANDEX_MAPS_API_KEY or None,
@@ -115,18 +127,25 @@ class OptionsView(APIView):
 
 
 class SuggestCitiesView(APIView):
-    @extend_schema(parameters=[SuggestQuerySerializer], responses={200: CitySerializer(many=True), 400: FIELD_ERRORS})
+    throttle_classes = [DeliveryRateThrottle]
+
+    @extend_schema(parameters=[SuggestQuerySerializer], responses={
+        200: CitySerializer(many=True), 400: FIELD_ERRORS, 503: UNAVAILABLE,
+    })
     def get(self, request):
         serializer = SuggestQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         query = serializer.validated_data.get("q", "")
         if len(query) < 2:
             return Response([])
-        suggestions = dadata_suggest({
-            "query": query, "count": 10,
-            "from_bound": {"value": "city"}, "to_bound": {"value": "settlement"},
-            "locations": [{"country_iso_code": "RU"}],
-        })
+        try:
+            suggestions = dadata_suggest({
+                "query": query, "count": 10,
+                "from_bound": {"value": "city"}, "to_bound": {"value": "settlement"},
+                "locations": [{"country_iso_code": "RU"}],
+            })
+        except DeliveryUnavailable as error:
+            raise DeliveryServiceUnavailable from error
         cities = []
         for suggestion in suggestions:
             data = suggestion.get("data")
@@ -140,6 +159,8 @@ class SuggestCitiesView(APIView):
 
 
 class SuggestAddressView(APIView):
+    throttle_classes = [DeliveryRateThrottle]
+
     @extend_schema(parameters=[AddressQuerySerializer], responses={
         200: AddressSerializer(many=True), 400: FIELD_ERRORS,
     })
@@ -150,11 +171,15 @@ class SuggestAddressView(APIView):
         serializer = AddressQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         city_guid = serializer.validated_data["city_guid"]
-        suggestions = dadata_suggest({
-            "query": query, "count": 10,
-            "from_bound": {"value": "street"}, "to_bound": {"value": "house"},
-            "locations": [{"city_fias_id": city_guid}, {"settlement_fias_id": city_guid}],
-        })
+        try:
+            suggestions = dadata_suggest({
+                "query": query, "count": 10,
+                "from_bound": {"value": "street"}, "to_bound": {"value": "house"},
+                "locations": [{"city_fias_id": city_guid}, {"settlement_fias_id": city_guid}],
+            })
+        except DeliveryUnavailable:
+            # Адрес можно ввести вручную: без подсказок оформление не останавливаем.
+            return Response([])
         addresses = [
             {"value": suggestion["value"]} for suggestion in suggestions
             if isinstance(suggestion.get("value"), str) and suggestion["value"]
@@ -199,13 +224,15 @@ def _get_points(city_guid: str) -> list[dict]:
 
 
 class PointsView(APIView):
+    throttle_classes = [DeliveryRateThrottle]
+
     @extend_schema(parameters=[CityGuidSerializer], responses={
         200: PointSerializer(many=True), 400: FIELD_ERRORS, 503: UNAVAILABLE,
     })
     def get(self, request):
         serializer = CityGuidSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
-        city_guid = serializer.validated_data["city_guid"]
+        city_guid = serializer.validated_data["city_guid"].lower()
         if not settings.APISHIP_API_TOKEN:
             raise DeliveryServiceUnavailable
         cache_key = f"delivery:points:{city_guid}"
@@ -226,6 +253,8 @@ class PointsView(APIView):
 @method_decorator(vary_on_cookie, name="dispatch")
 @method_decorator(csrf_protect, name="dispatch")
 class CalculateView(APIView):
+    throttle_classes = [DeliveryRateThrottle]
+
     @extend_schema(request=CalculateSerializer, responses={
         200: TariffSerializer(many=True), 400: FIELD_ERRORS, 503: UNAVAILABLE,
     })

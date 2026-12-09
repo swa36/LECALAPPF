@@ -30,7 +30,7 @@ const product: components['schemas']['ProductDetail'] = {
   },
 }
 
-test('Передаёт цену и доступность товара под заказ в JSON-LD', () => {
+test('Передаёт цену и наличие товара в JSON-LD', () => {
   const url = 'https://lekalappf.ru/product/aito-m5/'
 
   assert.deepEqual(productJsonLd(product, siteUrl), {

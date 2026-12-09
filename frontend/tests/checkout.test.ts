@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkoutErrors, checkoutTotal, phoneDigits, validateCheckout, type CheckoutFields } from '../app/utils/checkout.ts'
+import { checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutFields } from '../app/utils/checkout.ts'
 import { openCloudPaymentsWidget } from '../app/utils/cloudpayments.ts'
 
 const form: CheckoutFields = {
@@ -97,8 +97,20 @@ test('ошибки оформления: сохраняет поля получ�
   })
 })
 
-test('итог для сверки с сервером: складывает суммы без дробных долей копейки', () => {
-  assert.equal(checkoutTotal(108.1, 0.2), 108.3)
+test('ключ заказа один на все попытки, пока заказ не создан: повтор после обрыва связи не создаёт второй заказ', () => {
+  let n = 0
+  const keys = idempotencyKeys(() => `key-${++n}`)
+  assert.equal(keys.current, 'key-1')
+  assert.equal(keys.current, 'key-1')
+  keys.rotate()
+  assert.equal(keys.current, 'key-2')
+})
+
+test('доставка — примерная стоимость, оплачивается при получении; у самовывоза без цены', () => {
+  assert.equal(deliveryEstimateText('pickup', 350.5), 'Самовывоз')
+  assert.equal(deliveryEstimateText('courier', 350.5), '≈ 350,50 ₽, оплачивается при получении')
+  assert.equal(deliveryEstimateText('point', 0), '—')
+  assert.equal(deliveryEstimateText('point', null), '—')
 })
 
 test('виджет получает серверную сумму, номер и чек и различает результат оплаты', async (t) => {

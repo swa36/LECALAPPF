@@ -2,6 +2,7 @@
 import type { components } from '~/types/api'
 import { apiResponseStatus, pageErrorTitles } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
+import { deliveryEstimateText } from '~/utils/checkout'
 import { canPayByCard, orderStatusLabel, paymentMethodLabel } from '~/utils/orders'
 
 type Order = components['schemas']['SiteOrderDetail']
@@ -36,11 +37,9 @@ async function pay() {
   }
 }
 
-const deliveryPriceText = computed(() => {
-  if (!order.value || order.value.delivery.method === 'pickup') return 'Самовывоз'
-  const price = formatCartPrice(order.value.delivery_price)
-  return order.value.payment_method === 'invoice' ? `${price}, оплачивается при получении` : price
-})
+const deliveryPriceText = computed(() => order.value
+  ? deliveryEstimateText(order.value.delivery.method, order.value.delivery_price)
+  : '')
 
 const deliveryText = computed(() => {
   const delivery = order.value?.delivery
@@ -80,7 +79,7 @@ const deliveryText = computed(() => {
       <div class="order-total mb-4">
         <p><span>Товары</span><span>{{ formatCartPrice(order.goods_total) }}</span></p>
         <p><span>Доставка</span><span>{{ deliveryPriceText }}</span></p>
-        <p class="order-sum"><span>Итого</span><strong>{{ formatCartPrice(order.total) }}</strong></p>
+        <p class="order-sum"><span>К оплате</span><strong>{{ formatCartPrice(order.total) }}</strong></p>
       </div>
 
       <v-alert v-if="paid" type="success" variant="tonal" class="mb-3" role="status">Оплата принята. Спасибо!</v-alert>

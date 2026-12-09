@@ -45,8 +45,9 @@ def response_rows(value) -> list[dict]:
 
 
 def dadata_suggest(body: dict) -> list[dict]:
+    """Подсказки DaData. Нет ключа или сбой — DeliveryUnavailable: без города доставку не выбрать."""
     if not settings.DADATA_API_TOKEN:
-        return []
+        raise DeliveryUnavailable("Не задан ключ DaData")
     try:
         response = requests.post(
             DADATA_ADDRESS_URL, json=body,
@@ -55,9 +56,9 @@ def dadata_suggest(body: dict) -> list[dict]:
         )
         response.raise_for_status()
         if not 200 <= response.status_code < 300:
-            return []
+            raise DeliveryUnavailable(f"DaData ответила {response.status_code}")
         data = response.json()
     except (requests.RequestException, ValueError) as error:
         logger.warning("Сбой подсказок DaData: %s", type(error).__name__)
-        return []
+        raise DeliveryUnavailable("Сбой подсказок DaData") from error
     return response_rows(data.get("suggestions")) if isinstance(data, dict) else []

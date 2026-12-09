@@ -2,7 +2,7 @@
 import type { components } from '~/types/api'
 import { apiResponseStatus } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
-import { checkoutErrors, checkoutTotal, phoneDigits, validateCheckout, type CheckoutDelivery, type CheckoutFields } from '~/utils/checkout'
+import { checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutDelivery, type CheckoutFields } from '~/utils/checkout'
 
 type Schemas = components['schemas']
 
@@ -27,6 +27,8 @@ const deliveryPrice = ref(0)
 const errors = ref<Record<string, string>>({})
 const pending = ref<'card' | 'invoice' | null>(null)
 const notice = ref('')
+// Форма рисуется только в браузере (<ClientOnly>), поэтому crypto.randomUUID доступен.
+const orderKeys = idempotencyKeys()
 
 watch(me, (user) => {
   if (!user) return
@@ -55,8 +57,8 @@ onMounted(async () => {
 const deliveryEnabled = computed(() => options.value?.delivery_enabled ?? false)
 const pickup = computed(() => options.value?.pickup ?? null)
 const delivery = computed<CheckoutDelivery>(() => tab.value === 'pickup' ? { method: 'pickup' } : courierDelivery.value)
-const shippingPrice = computed(() => tab.value === 'pickup' ? 0 : deliveryPrice.value)
-const total = computed(() => checkoutTotal(props.goodsTotal, shippingPrice.value))
+// К оплате — только товары; доставку покупатель платит при получении.
+const deliveryText = computed(() => deliveryEstimateText(delivery.value.method, deliveryPrice.value))
 
 function fields(paymentMethod: 'card' | 'invoice'): CheckoutFields {
   return {
@@ -80,10 +82,10 @@ function requestBody(paymentMethod: 'card' | 'invoice'): Schemas['CreateSiteOrde
     comment: comment.value.trim(),
     delivery: Object.fromEntries(Object.entries(delivery.value).filter(([, value]) => value !== undefined && value !== '')) as Schemas['OrderDeliveryInput'],
     payment_method: paymentMethod,
-    expected_total: total.value,
+    expected_total: props.goodsTotal,
     receipt_consent: receiptConsent.value,
     personal_data_consent: personalDataConsent.value,
-    idempotency_key: crypto.randomUUID(),
+    idempotency_key: orderKeys.current,
   }
 }
 
@@ -107,6 +109,7 @@ async function submit(paymentMethod: 'card' | 'invoice') {
   try {
     await api.get<void>('/api/v1/account/csrf/')
     const order = await api.request<Schemas['SiteOrderCreated']>('/api/v1/orders/', { method: 'POST', body: requestBody(paymentMethod) })
+    orderKeys.rotate()
     if (order.payment_method === 'card') {
       await payByCard(order)
     } else {
@@ -206,8 +209,8 @@ async function submit(paymentMethod: 'card' | 'invoice') {
 
       <div class="checkout-total" aria-live="polite">
         <p><span>Товары</span><span>{{ formatCartPrice(goodsTotal) }}</span></p>
-        <p><span>Доставка</span><span>{{ tab === 'pickup' ? 'Самовывоз' : deliveryPrice ? formatCartPrice(deliveryPrice) : '—' }}</span></p>
-        <p class="checkout-sum"><span>Итого</span><strong>{{ formatCartPrice(total) }}</strong></p>
+        <p><span>Доставка</span><span>{{ deliveryText }}</span></p>
+        <p class="checkout-sum"><span>К оплате</span><strong>{{ formatCartPrice(goodsTotal) }}</strong></p>
       </div>
 
       <v-alert v-if="notice" type="warning" variant="tonal" class="mb-4" role="alert">{{ notice }}</v-alert>

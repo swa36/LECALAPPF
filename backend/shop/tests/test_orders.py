@@ -78,7 +78,8 @@ class SiteOrderTests(TestCase):
             **({"point_code": "TUL1"} if method == "point" else {"address": "ул. Ленина, д. 5"}),
             "price": 1, "provider": "fake", "point_address": "Подменённый адрес",
         }
-        self.payload["expected_total"] = "2751.00"
+        # Покупатель платит только за товары; доставка — примерная, при получении.
+        self.payload["expected_total"] = "2400.50"
 
     def test_guest_order_saves_snapshot_clears_cart_and_sends_two_emails(self):
         fitment = link(self.product)
@@ -185,9 +186,17 @@ class SiteOrderTests(TestCase):
             order = self.created_order(self.post_order())
         find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12, wholesale=False)
         self.assertEqual((order.goods_total, order.delivery_price, order.total), (
-            Decimal("2400.50"), Decimal("350.50"), Decimal("2751.00"),
+            Decimal("2400.50"), Decimal("350.50"), Decimal("2400.50"),
         ))
         self.assertEqual((order.provider, order.tariff_name, order.address), ("cdek", "Посылка", "ул. Ленина, д. 5"))
+
+    def test_changed_delivery_estimate_does_not_block_the_order(self):
+        # Стоимость доставки примерная и оплачивается при получении: сверяется только сумма товаров.
+        self.add_item()
+        self.set_delivery()
+        with patch("shop.orders.find_tariff", return_value={**TARIFF, "price": Decimal("999.00")}):
+            order = self.created_order(self.post_order())
+        self.assertEqual((order.delivery_price, order.total), (Decimal("999.00"), Decimal("2400.50")))
 
     def test_point_order_uses_point_from_selected_city_and_provider(self):
         self.add_item()
@@ -326,7 +335,7 @@ class SiteOrderTests(TestCase):
         }])
         for text in (
             "+79001234567", "buyer@example.com", "7707083893", "Счёт", "Посылка",
-            "Тула", "ул. Ленина, д. 5", "350.50", "Позвоните заранее",
+            "Тула", "ул. Ленина, д. 5", "≈ 350.50 ₽ при получении", "Позвоните заранее",
         ):
             self.assertIn(text, data["Комментарий"])
 

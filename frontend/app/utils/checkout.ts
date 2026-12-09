@@ -1,4 +1,5 @@
 import type { components } from '~/types/api'
+import { formatCartPrice } from './cart.ts'
 
 type DeliveryMethod = components['schemas']['MethodEnum']
 type PaymentMethod = components['schemas']['PaymentMethodEnum']
@@ -98,7 +99,23 @@ export function checkoutErrors(data: unknown): Record<string, string> {
   return errors
 }
 
-/** Итог «товары + доставка» в рублях с копейками — его сервер сверяет с expected_total. */
-export function checkoutTotal(goods: number, delivery: number): number {
-  return Math.round((goods + delivery) * 100) / 100
+/**
+ * Доставка в итогах: оплачиваются только товары, доставку покупатель платит перевозчику
+ * при получении — на сайте показываем примерную стоимость.
+ */
+export function deliveryEstimateText(method: DeliveryMethod, price: number | null): string {
+  if (method === 'pickup') return 'Самовывоз'
+  return price ? `≈ ${formatCartPrice(price)}, оплачивается при получении` : '—'
+}
+
+/**
+ * Ключ идемпотентности заказа: один на все попытки, пока заказ не создан. Если ответ сервера потерялся
+ * (таймаут), повторное нажатие получает уже созданный заказ, а не «корзина пуста». Новый ключ — после успеха.
+ */
+export function idempotencyKeys(make: () => string = () => crypto.randomUUID()) {
+  let key = make()
+  return {
+    get current() { return key },
+    rotate() { key = make() },
+  }
 }

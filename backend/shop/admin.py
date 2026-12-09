@@ -45,7 +45,7 @@ class SiteOrderAdmin(admin.ModelAdmin):
         "personal_data_consent_at", "receipt_consent_at",
     )
     inlines = (SiteOrderItemInline,)
-    actions = ("send_to_1c",)
+    actions = ("send_to_1c", "cancel_orders")
 
     def has_add_permission(self, request):
         return False
@@ -60,6 +60,22 @@ class SiteOrderAdmin(admin.ModelAdmin):
     @admin.display(description="Ссылка на оплату")
     def payment_link(self, order):
         return format_html('<a href="{}">{}</a>', order.payment_url, order.payment_url) if order.payment_url else None
+
+    @admin.action(description="Отменить заказ (неоплаченный)", permissions=["change"])
+    def cancel_orders(self, request, queryset):
+        # Отменённый заказ нельзя оплатить по ссылке /pay/: PaymentDataView и webhook принимают только «new».
+        canceled = queryset.filter(status=SiteOrder.Status.NEW).update(status=SiteOrder.Status.CANCELED)
+        if canceled:
+            self.message_user(
+                request,
+                f"Отменено: {canceled}. Если заказ уже передан в 1С, отмените его и там.",
+                level=messages.SUCCESS,
+            )
+        skipped = queryset.count() - canceled
+        if skipped:
+            self.message_user(
+                request, f"Пропущено: {skipped} — оплаченные не отменяются, нужен возврат.", level=messages.WARNING,
+            )
 
     @admin.action(description="Отправить в 1С сейчас", permissions=["change"])
     def send_to_1c(self, request, queryset):

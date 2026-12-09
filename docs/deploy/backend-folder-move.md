@@ -70,11 +70,16 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 ```nginx
 proxy_set_header Host $host;
 proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-For $remote_addr;
 ```
 
 - [ ] В `.env`: `CSRF_TRUSTED_ORIGINS=https://lekalappf.ru` и `DEBUG=False`
       (тогда cookie сессии и CSRF уходят только по HTTPS).
 - [ ] Django доверяет `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), поэтому nginx должен
       **сам выставлять** этот заголовок, а не пропускать присланный клиентом.
+- [ ] Лимиты запросов (вход, регистрация, сброс пароля, заявки, подсказки доставки) считаются по IP
+      из `X-Forwarded-For` (`DRF_NUM_PROXIES=1`). nginx должен **перезаписывать** его на `$remote_addr`:
+      если пропускать присланный клиентом, бот обходит лимиты, меняя заголовок. Если перед nginx
+      есть ещё один прокси (CDN), используйте `$proxy_add_x_forwarded_for` и `DRF_NUM_PROXIES=2`.
 - [ ] Проверка после выкладки: войти на сайте и добавить товар в корзину — без ошибки
       «Не удалось добавить товар».

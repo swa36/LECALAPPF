@@ -21,7 +21,9 @@ def _site_order_comment(order):
     if order.point_code:
         destination += f" (ПВЗ {order.point_code})"
     delivery = ", ".join(part for part in (
-        order.get_delivery_method_display(), order.tariff_name, destination, f"{order.delivery_price:.2f} ₽",
+        order.get_delivery_method_display(), order.tariff_name, destination,
+        # Покупатель платит доставку перевозчику; в заказе — примерная стоимость для менеджера.
+        f"≈ {order.delivery_price:.2f} ₽ при получении" if order.delivery_method != "pickup" else "",
     ) if part)
     lines = [f"Телефон: {order.phone}", f"E-mail: {order.email}"]
     if order.inn:

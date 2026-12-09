@@ -784,7 +784,7 @@ export interface components {
             payment_method: components["schemas"]["PaymentMethodEnum"];
             /**
              * Format: double
-             * @description Ожидаемая сумма товаров и доставки.
+             * @description Ожидаемая сумма товаров — к оплате; доставка оплачивается при получении.
              */
             expected_total: number;
             receipt_consent?: boolean;
@@ -2147,6 +2147,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Доставку сейчас не рассчитать */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryError"];
                 };
             };
         };

@@ -107,7 +107,9 @@ def build_invoice_pdf(order, requisites):
         story.append(Spacer(1, 8))
     story.extend([
         Paragraph(escape(heading), title),
-        Paragraph(f"Счёт действителен до {deadline:%d.%m.%Y}. Доставка оплачивается при получении.", body),
+        Paragraph(f"Счёт действителен до {deadline:%d.%m.%Y}." + (
+            "" if order.delivery_method == "pickup" else " Доставка оплачивается при получении."
+        ), body),
         Spacer(1, 12),
     ])
 

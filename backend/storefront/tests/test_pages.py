@@ -44,6 +44,7 @@ class InitialPageTests(TestCase):
                 forbidden = ("jootoon", "доводчик", "<script", "под заказ") + (() if slug == "policy" else ("apiship",))
                 for forbidden in forbidden:
                     self.assertNotIn(forbidden, page.content.lower())
+                self.assertNotIn("под заказ", page.meta_description.lower())
                 if slug in {"rules", "policy"}:
                     self.assertIn("Прокопов", page.content)
                     self.assertIn("402916149469", page.content)

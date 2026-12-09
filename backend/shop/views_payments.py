@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .accounts import AccountErrorSerializer
+from .emails import send_payment_problem_email
 from .invoice import InvoiceUnavailable, build_invoice_pdf
 from .models import InvoiceSettings, SiteOrder
 from .payments import build_payment_data, cloudpayments_public_id, mark_paid, valid_cloudpayments_signature
@@ -172,48 +173,62 @@ class InvoiceView(OrderPaymentView):
 
 
 def _cloudpayments_code(body, content_type):
+    """Код ответа CloudPayments, заказ (если нашёлся) и данные уведомления."""
+    order, data = None, {}
     try:
         if content_type.split(";", 1)[0].strip().lower() == "application/json":
             data = json.loads(body.decode("utf-8"), parse_float=Decimal)
         else:
             data = QueryDict(body, encoding="utf-8").dict()
     except (UnicodeDecodeError, ValueError):
-        return 10
+        return 10, order, data
     if not isinstance(data, dict):
-        return 10
+        return 10, order, {}
 
     number = data.get("InvoiceId")
     if not isinstance(number, str) or not number or len(number) > 23:
-        return 10
+        return 10, order, data
     order = SiteOrder.objects.filter(number=number).first()
     if order is None:
-        return 10
+        return 10, order, data
     if "AccountId" in data and data["AccountId"] != order.email:
-        return 11
+        return 11, order, data
     try:
         amount = Decimal(str(data.get("Amount")))
     except InvalidOperation:
-        return 12
+        return 12, order, data
     if not amount.is_finite() or amount <= 0 or amount != order.total or data.get("Currency", "RUB") != "RUB":
-        return 12
+        return 12, order, data
 
     raw_id = data.get("TransactionId")
     if not isinstance(raw_id, (str, int)) or isinstance(raw_id, bool):
-        return 13
+        return 13, order, data
     raw_id = str(raw_id)
     if not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 64:
-        return 13
+        return 13, order, data
     transaction_id = raw_id.lstrip("0")
     if not transaction_id:
-        return 13
+        return 13, order, data
     if data.get("Status") != "Completed" or data.get("OperationType", "Payment") != "Payment":
-        return 13
+        return 13, order, data
     if mark_paid(order, amount, transaction_id):
-        return 0
+        return 0, order, data
     order.refresh_from_db(fields=("status", "payment_transaction_id"))
     if order.status == SiteOrder.Status.PAID and order.payment_transaction_id == transaction_id:
-        return 0
-    return 13
+        return 0, order, data
+    return 13, order, data
+
+
+def _report_rejected_payment(code, order, data):
+    # Уведомление Pay приходит после списания: отказ не возвращает деньги покупателю.
+    transaction_id = str(data.get("TransactionId", ""))[:64]
+    number = order.number if order else str(data.get("InvoiceId", ""))[:32]
+    logger.error(
+        "CloudPayments: оплата отклонена, код %s, заказ %s, транзакция %s, сумма %s.",
+        code, number or "—", transaction_id or "—", str(data.get("Amount", ""))[:32] or "—",
+    )
+    if order is not None:
+        send_payment_problem_email(order, code, transaction_id, str(data.get("Amount", ""))[:32])
 
 
 class CloudPaymentsWebhookView(APIView):
@@ -230,7 +245,10 @@ class CloudPaymentsWebhookView(APIView):
     )
     def post(self, request):
         body = request.body
-        code = 13
-        if valid_cloudpayments_signature(body, request.headers.get("Content-HMAC", "")):
-            code = _cloudpayments_code(body, request.content_type)
+        if not valid_cloudpayments_signature(body, request.headers.get("Content-HMAC", "")):
+            logger.warning("CloudPayments: уведомление с неверной подписью отклонено.")
+            return Response({"code": 13})
+        code, order, data = _cloudpayments_code(body, request.content_type)
+        if code:
+            _report_rejected_payment(code, order, data)
         return Response({"code": code})

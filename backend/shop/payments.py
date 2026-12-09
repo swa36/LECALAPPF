@@ -31,7 +31,7 @@ def valid_cloudpayments_signature(body: bytes, signature: str) -> bool:
 def _receipt_line(label, price, quantity, amount, subject):
     return {
         "label": label, "price": price, "quantity": quantity, "amount": amount,
-        # Теги ФФД 1214 и 1212: полный расчёт, товар (1) или услуга (4).
+        # Теги ФФД 1214 и 1212: полный расчёт, товар (1).
         "vat": settings.CLOUDPAYMENTS_VAT, "method": 4, "object": subject,
     }
 
@@ -47,14 +47,10 @@ def build_payment_data(order, public_id):
     ):
         raise ValueError("Неверные позиции чека.")
 
+    # Картой оплачиваются только товары; доставку покупатель платит перевозчику при получении.
     goods_total = sum((row["amount"] for row in items), Decimal("0.00"))
-    if (
-        goods_total != order.goods_total or order.delivery_price < 0
-        or goods_total + order.delivery_price != order.total
-    ):
+    if goods_total != order.goods_total or goods_total != order.total:
         raise ValueError("Сумма чека не совпадает с суммой заказа.")
-    if order.delivery_price > 0:
-        items.append(_receipt_line("Доставка", order.delivery_price, 1, order.delivery_price, subject=4))
     return {
         "public_id": public_id,
         "description": f"Оплата заказа № {order.number}",

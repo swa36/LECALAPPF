@@ -648,7 +648,7 @@ paths:
         schema:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-zA-Z-]{1,64}$
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
           minLength: 1
         required: true
       tags:
@@ -687,7 +687,7 @@ paths:
         schema:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-zA-Z-]{1,64}$
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
           minLength: 1
         required: true
       - in: query
@@ -746,6 +746,12 @@ paths:
                 type: object
                 additionalProperties: {}
           description: Ошибки по полям запроса.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryError'
+          description: Доставку сейчас не рассчитать
   /api/v1/home/:
     get:
       operationId: home_retrieve
@@ -1373,7 +1379,7 @@ components:
         city_guid:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-zA-Z-]{1,64}$
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
         to_point:
           type: boolean
       required:
@@ -1694,7 +1700,8 @@ components:
           maximum: 10000000000000000000000
           minimum: 0.00
           exclusiveMaximum: true
-          description: Ожидаемая сумма товаров и доставки.
+          description: Ожидаемая сумма товаров — к оплате; доставка оплачивается при
+            получении.
         receipt_consent:
           type: boolean
         personal_data_consent:
@@ -2129,7 +2136,7 @@ components:
         city_guid:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-zA-Z-]{1,64}$
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
         city:
           type: string
           maxLength: 255

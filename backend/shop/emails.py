@@ -52,3 +52,20 @@ def send_order_paid_emails(order):
             send_shop_email("order_paid", recipients, context)
         except OSError:
             logger.warning("Не удалось отправить письмо об оплате заказа %s.", order.number)
+
+
+def send_payment_problem_email(order, code, transaction_id, amount):
+    reasons = {
+        11: "e-mail плательщика не совпал с заказом",
+        12: "сумма или валюта не совпали с заказом",
+        13: "заказ уже оплачен, отменён, оплачивается по счёту или платёж не завершён",
+    }
+    context = {
+        "order": order, "code": code, "reason": reasons.get(code, "неизвестная причина"),
+        "transaction_id": transaction_id or "—", "amount": amount or "—",
+        "admin_url": settings.SITE_URL.rstrip("/") + reverse("admin:shop_siteorder_change", args=[order.pk]),
+    }
+    try:
+        send_shop_email("payment_problem_manager", settings.SHOP_MANAGER_EMAILS, context)
+    except OSError:
+        logger.warning("Не удалось отправить письмо о проблеме с оплатой заказа %s.", order.number)

@@ -55,4 +55,7 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 
 ## Зависимости
 
-- [ ] `.venv/bin/pip install -r backend/req.txt` — добавлен `nh3` (очистка HTML инфостраниц).
+- [ ] Python-окружение ведёт **uv**: из корня проекта `uv sync --frozen` (ставит ровно то, что в `uv.lock`).
+  Новое с этой веткой: `djangorestframework`, `drf-spectacular`, `nh3` (очистка HTML инфостраниц),
+  `reportlab` и `number-to-string` (счёт PDF). Если на проде uv нет — поставить его до выкладки.
+  `backend/req.txt` держим в том же составе, но источник правды — `pyproject.toml` + `uv.lock`.

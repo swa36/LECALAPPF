@@ -1,4 +1,5 @@
 from itertools import count
+from math import isfinite
 
 from django.conf import settings
 from django.core.cache import cache
@@ -17,8 +18,8 @@ from rest_framework.views import APIView
 from shop.cart import cart_snapshot, get_cart
 from shop.pricing import is_wholesale
 
-from .clients import DeliveryUnavailable, apiship_request, dadata_suggest, response_rows
-from .models import DeliverySettings, allowed_providers
+from .clients import DeliveryUnavailable, apiship_request, dadata_geolocate, dadata_suggest, response_rows
+from .models import DeliverySettings, allowed_providers, buyer_providers
 from .tariffs import calculate
 
 
@@ -51,6 +52,20 @@ class AddressQuerySerializer(CityGuidSerializer, SuggestQuerySerializer):
     pass
 
 
+class PointsQuerySerializer(CityGuidSerializer):
+    provider = serializers.SlugField(required=False, max_length=30, help_text="Ключ службы; без него — все включённые.")
+
+
+class GeolocateSerializer(CityGuidSerializer):
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+
+    def validate(self, attrs):
+        if not (isfinite(attrs["lat"]) and isfinite(attrs["lon"])):
+            raise serializers.ValidationError("Некорректные координаты.")
+        return attrs
+
+
 class CalculateSerializer(CityGuidSerializer):
     to_point = serializers.BooleanField()
 
@@ -60,8 +75,16 @@ class PickupSerializer(serializers.Serializer):
     address = serializers.CharField()
 
 
+class CarrierSerializer(serializers.Serializer):
+    key = serializers.CharField()
+    name = serializers.CharField()
+    door = serializers.BooleanField(help_text="Доставка курьером до двери.")
+    point = serializers.BooleanField(help_text="Доставка в пункт выдачи.")
+
+
 class DeliveryOptionsSerializer(serializers.Serializer):
     delivery_enabled = serializers.BooleanField()
+    carriers = CarrierSerializer(many=True, help_text="Транспортные компании из админки в порядке показа.")
     pickup = PickupSerializer(allow_null=True)
     maps_enabled = serializers.BooleanField()
     maps_key = serializers.CharField(allow_null=True, help_text="Публичный ключ Яндекс Карт (виден в странице); null — карты нет.")
@@ -71,10 +94,14 @@ class CitySerializer(serializers.Serializer):
     name = serializers.CharField()
     region = serializers.CharField()
     city_guid = serializers.CharField()
+    lat = serializers.FloatField(required=False)
+    lon = serializers.FloatField(required=False)
 
 
 class AddressSerializer(serializers.Serializer):
     value = serializers.CharField()
+    lat = serializers.FloatField(required=False)
+    lon = serializers.FloatField(required=False)
 
 
 class PointSerializer(serializers.Serializer):
@@ -110,16 +137,25 @@ FIELD_ERRORS = OpenApiResponse(response=OpenApiTypes.OBJECT, description="Оши
 UNAVAILABLE = OpenApiResponse(response=DeliveryErrorSerializer, description=DeliveryServiceUnavailable.default_detail)
 
 
+@method_decorator(never_cache, name="dispatch")
+@method_decorator(vary_on_cookie, name="dispatch")
 class OptionsView(APIView):
     @extend_schema(responses=DeliveryOptionsSerializer)
     def get(self, request):
+        # Список ТК зависит от типа цен покупателя (розница/опт).
+        carriers = [
+            {"key": provider.provider_key, "name": provider.name, "door": provider.for_door, "point": provider.for_pvz}
+            for provider in buyer_providers(wholesale=is_wholesale(request.user))
+            if provider.for_door or provider.for_pvz
+        ]
         pickup = None
         delivery_settings = DeliverySettings.load()
         if delivery_settings.pickup_enabled:
             pickup = {"enabled": True, "address": delivery_settings.pickup_address}
         return Response(DeliveryOptionsSerializer({
-            # Без DaData покупатель не выберет город, без ApiShip — тариф: доставка только с обоими ключами.
-            "delivery_enabled": bool(settings.APISHIP_API_TOKEN and settings.DADATA_API_TOKEN),
+            # Без ApiShip список ПВЗ недоступен, но адрес можно указать вручную.
+            "delivery_enabled": bool(settings.DADATA_API_TOKEN) and bool(carriers),
+            "carriers": carriers,
             "pickup": pickup,
             "maps_enabled": bool(settings.YANDEX_MAPS_API_KEY),
             "maps_key": settings.YANDEX_MAPS_API_KEY or None,
@@ -154,7 +190,10 @@ class SuggestCitiesView(APIView):
             guid = data.get("settlement_fias_id") or data.get("city_fias_id")
             name = data.get("settlement_with_type") or data.get("city_with_type") or suggestion.get("value")
             if guid and name:
-                cities.append({"name": name, "region": data.get("region_with_type") or "", "city_guid": guid})
+                cities.append({
+                    "name": name, "region": data.get("region_with_type") or "", "city_guid": guid,
+                    **_dadata_coordinates(data),
+                })
         return Response(CitySerializer(cities, many=True).data)
 
 
@@ -181,10 +220,37 @@ class SuggestAddressView(APIView):
             # Адрес можно ввести вручную: без подсказок оформление не останавливаем.
             return Response([])
         addresses = [
-            {"value": suggestion["value"]} for suggestion in suggestions
+            {"value": suggestion["value"], **_dadata_coordinates(suggestion.get("data"))} for suggestion in suggestions
             if isinstance(suggestion.get("value"), str) and suggestion["value"]
         ]
         return Response(AddressSerializer(addresses, many=True).data)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class GeolocateView(APIView):
+    throttle_classes = [DeliveryRateThrottle]
+
+    @extend_schema(request=GeolocateSerializer, responses={
+        200: AddressSerializer(many=True), 400: FIELD_ERRORS, 503: UNAVAILABLE,
+    })
+    def post(self, request):
+        serializer = GeolocateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            suggestions = dadata_geolocate(data["lat"], data["lon"])
+        except DeliveryUnavailable as error:
+            raise DeliveryServiceUnavailable from error
+
+        city_guid = data["city_guid"].lower()
+        for suggestion in suggestions:
+            address, location = suggestion.get("value"), suggestion.get("data")
+            if not isinstance(location, dict) or not isinstance(address, str) or not address:
+                continue
+            guid = location.get("settlement_fias_id") or location.get("city_fias_id")
+            if guid == city_guid:
+                return Response(AddressSerializer([{"value": address}], many=True).data)
+        return Response([])
 
 
 def _coordinate(value, limit: int) -> float | None:
@@ -193,6 +259,13 @@ def _coordinate(value, limit: int) -> float | None:
     except (ValueError, TypeError, OverflowError):
         return None
     return number if -limit <= number <= limit else None
+
+
+def _dadata_coordinates(data) -> dict:
+    if not isinstance(data, dict):
+        return {}
+    lat, lon = _coordinate(data.get("geo_lat"), 90), _coordinate(data.get("geo_lon"), 180)
+    return {"lat": lat, "lon": lon} if lat is not None and lon is not None else {}
 
 
 def _get_points(city_guid: str) -> list[dict]:
@@ -226,13 +299,17 @@ def _get_points(city_guid: str) -> list[dict]:
 class PointsView(APIView):
     throttle_classes = [DeliveryRateThrottle]
 
-    @extend_schema(parameters=[CityGuidSerializer], responses={
+    @extend_schema(parameters=[PointsQuerySerializer], responses={
         200: PointSerializer(many=True), 400: FIELD_ERRORS, 503: UNAVAILABLE,
     })
     def get(self, request):
-        serializer = CityGuidSerializer(data=request.query_params)
+        serializer = PointsQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         city_guid = serializer.validated_data["city_guid"].lower()
+        provider = serializer.validated_data.get("provider")
+        providers = allowed_providers(to_point=True, wholesale=is_wholesale(request.user))
+        if provider and provider not in providers:
+            return Response([])
         if not settings.APISHIP_API_TOKEN:
             raise DeliveryServiceUnavailable
         cache_key = f"delivery:points:{city_guid}"
@@ -244,8 +321,7 @@ class PointsView(APIView):
                 raise DeliveryServiceUnavailable from error
             cache.set(cache_key, points, timeout=POINTS_CACHE_TTL)
         # В кэше все пункты города, покупателю — только службы, включённые в админке.
-        providers = allowed_providers(to_point=True, wholesale=is_wholesale(request.user))
-        points = [point for point in points if point["provider"] in providers]
+        points = [point for point in points if point["provider"] in providers and (not provider or point["provider"] == provider)]
         return Response(PointSerializer(points, many=True).data)
 
 

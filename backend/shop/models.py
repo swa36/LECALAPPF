@@ -110,7 +110,7 @@ class SiteOrder(models.Model):
     tariff_id = models.PositiveBigIntegerField("Идентификатор тарифа", null=True, blank=True)
     tariff_name = models.TextField("Тариф", blank=True)
     provider = models.TextField("Перевозчик", blank=True)
-    delivery_price = models.DecimalField("Стоимость доставки", max_digits=24, decimal_places=2, default=0)
+    delivery_price = models.DecimalField("Стоимость доставки", max_digits=24, decimal_places=2, null=True, blank=True)
     goods_total = models.DecimalField("Сумма товаров", max_digits=24, decimal_places=2)
     total = models.DecimalField("Итого", max_digits=24, decimal_places=2)
     payment_method = models.CharField("Способ оплаты", max_length=7, choices=PaymentMethod.choices)
@@ -131,6 +131,12 @@ class SiteOrder(models.Model):
         verbose_name = "Заказ сайта"
         verbose_name_plural = "Заказы сайта"
         ordering = ("-created_at", "-pk")
+
+    @property
+    def provider_name(self):
+        from delivery.models import provider_name
+
+        return provider_name(self.provider)
 
     @property
     def ready_for_1c(self):

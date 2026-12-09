@@ -11,7 +11,7 @@ from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
 from delivery.clients import DeliveryUnavailable
-from delivery.models import DeliverySettings
+from delivery.models import DeliveryProvider, DeliverySettings
 from onec_stub.models import StubOrder
 from onec_stub.transport import route_requests_to_stub
 from order.tasks import order_change
@@ -76,7 +76,7 @@ class SiteOrderTests(TestCase):
         self.payload["delivery"] = {
             "method": method, "city": "Тула", "city_guid": CITY_GUID, "tariff_id": 12,
             **({"point_code": "TUL1"} if method == "point" else {"address": "ул. Ленина, д. 5"}),
-            "price": 1, "provider": "fake", "point_address": "Подменённый адрес",
+            "price": 1, "provider": "cdek", "point_address": "Подменённый адрес",
         }
         # Покупатель платит только за товары; доставка — примерная, при получении.
         self.payload["expected_total"] = "2400.50"
@@ -219,20 +219,74 @@ class SiteOrderTests(TestCase):
         self.assertEqual(invalid.status_code, 400)
         self.assertIn("point_code", invalid.json()["delivery"])
 
-    def test_missing_tariff_returns_field_error(self):
+    def test_missing_or_unavailable_tariff_saves_order_without_delivery_price(self):
+        # Доставка оплачивается при получении: без расчёта заказ не теряем, цену уточнит менеджер.
+        for result in ({"return_value": None}, {"side_effect": DeliveryUnavailable}):
+            with self.subTest(**result):
+                self.add_item()
+                self.set_delivery()
+                self.payload["idempotency_key"] = str(uuid4())
+                with patch("shop.orders.find_tariff", **result):
+                    order = self.created_order(self.post_order())
+                self.assertEqual((order.provider, order.tariff_id, order.delivery_price), ("cdek", None, None))
+
+    def test_order_keeps_the_chosen_carrier(self):
         self.add_item()
         self.set_delivery()
-        with patch("shop.orders.find_tariff", return_value=None):
-            response = self.post_order()
+        self.payload["delivery"]["provider"] = "dpd"
+        with patch("shop.orders.find_tariff", return_value={**TARIFF, "provider": "dpd", "name": "DPD Classic"}):
+            order = self.created_order(self.post_order(execute_callbacks=True))
+        self.assertEqual((order.provider, order.tariff_name), ("dpd", "DPD Classic"))
+        self.assertIn("Доставка: DPD, ≈ 350,50 ₽", mail.outbox[0].body)
+
+    def test_tariff_of_another_carrier_is_not_saved(self):
+        self.add_item()
+        self.set_delivery()
+        self.payload["delivery"]["provider"] = "dpd"
+        with patch("shop.orders.find_tariff", return_value=TARIFF):
+            order = self.created_order(self.post_order())
+        self.assertEqual((order.provider, order.delivery_price), ("dpd", None))
+
+    def test_carrier_switched_off_in_admin_is_rejected(self):
+        DeliveryProvider.objects.filter(provider_key="dpd").update(is_active=False)
+        self.add_item()
+        self.set_delivery()
+        self.payload["delivery"]["provider"] = "dpd"
+        response = self.post_order()
         self.assertEqual(response.status_code, 400, response.content)
-        self.assertEqual(response.json()["delivery"]["tariff_id"], [
-            "Доставка по выбранному тарифу недоступна, выберите заново",
-        ])
+        self.assertIn("provider", response.json()["delivery"])
+
+    def test_cdek_order_can_save_a_manual_pickup_address_without_a_quote(self):
+        self.add_item()
+        self.payload["delivery"] = {
+            "method": "point", "city": "Тула", "city_guid": CITY_GUID,
+            "point_address": "Тула, ул. Ленина, д. 10",
+        }
+        with patch("shop.orders.find_tariff") as quote, patch("shop.orders._get_points") as points:
+            order = self.created_order(self.post_order(execute_callbacks=True))
+        quote.assert_not_called()
+        points.assert_not_called()
+        self.assertEqual((order.provider, order.point_code, order.point_address), (
+            "cdek", "", "Тула, ул. Ленина, д. 10",
+        ))
+        self.assertIsNone(order.delivery_price)
+        self.assertEqual(order.total, Decimal("2400.50"))
+        self.assertIn("Доставка: СДЭК, стоимость уточнит менеджер", mail.outbox[0].body)
+
+    def test_unquoted_pickup_code_must_belong_to_cdek(self):
+        self.add_item()
+        self.payload["delivery"] = {"method": "point", "city": "Тула", "city_guid": CITY_GUID, "point_code": "TUL1"}
+        cache.set(f"delivery:points:{CITY_GUID}", [{"code": "TUL1", "provider": "dpd", "address": "Тула, 1"}])
+        response = self.post_order()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("point_code", response.json()["delivery"])
 
     def test_delivery_unavailable_preserves_cart(self):
+        # Пункт выдачи без списка служб не проверить: заказ не создаём, корзина остаётся.
         self.add_item()
-        self.set_delivery()
-        with patch("shop.orders.find_tariff", side_effect=DeliveryUnavailable):
+        self.set_delivery("point")
+        with patch("shop.orders.find_tariff", return_value=None), \
+                patch("shop.orders._get_points", side_effect=DeliveryUnavailable):
             response = self.post_order()
         self.assertEqual(response.status_code, 503, response.content)
         self.assertEqual(self.client.get(CART_URL).json()["count"], 2)

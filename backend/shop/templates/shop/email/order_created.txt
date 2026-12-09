@@ -5,7 +5,7 @@
 {{ item.name }} × {{ item.quantity }} — {{ item.line_total }} ₽
 {% endfor %}
 Товары: {{ order.goods_total }} ₽
-{% if order.delivery_method == "pickup" %}Доставка: самовывоз{% else %}Доставка: ≈ {{ order.delivery_price }} ₽, оплачивается при получении{% endif %}
+{% if order.delivery_method == "pickup" %}Доставка: самовывоз{% elif order.delivery_price is None %}Доставка: {{ order.provider_name }}, стоимость уточнит менеджер.{% else %}Доставка: {{ order.provider_name }}, ≈ {{ order.delivery_price }} ₽, оплачивается при получении{% endif %}
 К оплате: {{ order.total }} ₽
 Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}
 Оплата: {{ order.get_payment_method_display }}

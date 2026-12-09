@@ -45,7 +45,7 @@ const deliveryText = computed(() => {
   const delivery = order.value?.delivery
   if (!delivery) return ''
   if (delivery.method === 'pickup') return `Самовывоз: ${delivery.address}`
-  const service = [delivery.provider, delivery.tariff_name].filter(Boolean).join(', ')
+  const service = [delivery.provider_name || delivery.provider, delivery.tariff_name].filter(Boolean).join(', ')
   const place = delivery.method === 'point' ? delivery.point_address : delivery.address
   return [delivery.method === 'point' ? 'Пункт выдачи' : 'Курьер', service, [delivery.city, place].filter(Boolean).join(', ')]
     .filter(Boolean).join(' — ')

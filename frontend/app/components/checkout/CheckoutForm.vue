@@ -21,9 +21,9 @@ const recipient = reactive({ last_name: '', first_name: '', email: '', phone: ''
 const comment = ref('')
 const personalDataConsent = ref(false)
 const receiptConsent = ref(false)
-const tab = ref<'delivery' | 'pickup'>('delivery')
-const courierDelivery = ref<CheckoutDelivery>({ method: 'courier' })
-const deliveryPrice = ref(0)
+const selfPickup = ref(false)
+const carrierDelivery = ref<CheckoutDelivery>({ method: 'point' })
+const estimate = ref<Schemas['Tariff'] | null | undefined>()
 const errors = ref<Record<string, string>>({})
 const pending = ref<'card' | 'invoice' | null>(null)
 const notice = ref('')
@@ -48,7 +48,6 @@ onMounted(async () => {
     ])
     options.value = delivery
     publicId.value = payments.public_id
-    if (!delivery.delivery_enabled && delivery.pickup) tab.value = 'pickup'
   } catch {
     optionsFailed.value = true
   }
@@ -56,9 +55,17 @@ onMounted(async () => {
 
 const deliveryEnabled = computed(() => options.value?.delivery_enabled ?? false)
 const pickup = computed(() => options.value?.pickup ?? null)
-const delivery = computed<CheckoutDelivery>(() => tab.value === 'pickup' ? { method: 'pickup' } : courierDelivery.value)
-// К оплате — только товары; доставку покупатель платит при получении.
-const deliveryText = computed(() => deliveryEstimateText(delivery.value.method, deliveryPrice.value))
+const pickingUp = computed(() => !!pickup.value && (!deliveryEnabled.value || selfPickup.value))
+const delivery = computed<CheckoutDelivery>(() => pickingUp.value ? { method: 'pickup' } : carrierDelivery.value)
+// К оплате — только товары; доставку покупатель платит при получении, на сайте — примерная стоимость.
+const deliveryText = computed(() => {
+  const { method, city, provider } = delivery.value
+  if (method === 'pickup') return deliveryEstimateText(method, null)
+  if (!city) return 'Выберите город'
+  if (estimate.value === undefined) return 'Рассчитываем…'
+  const carrier = options.value?.carriers.find(item => item.key === provider)?.name
+  return [carrier, deliveryEstimateText(method, estimate.value?.price ?? null)].filter(Boolean).join(': ')
+})
 
 function fields(paymentMethod: 'card' | 'invoice'): CheckoutFields {
   return {
@@ -80,7 +87,11 @@ function requestBody(paymentMethod: 'card' | 'invoice'): Schemas['CreateSiteOrde
     inn: invoice ? recipient.inn.trim() : (recipient.inn.trim() || null),
     organization: invoice ? recipient.organization.trim() : (recipient.organization.trim() || null),
     comment: comment.value.trim(),
-    delivery: Object.fromEntries(Object.entries(delivery.value).filter(([, value]) => value !== undefined && value !== '')) as Schemas['OrderDeliveryInput'],
+    delivery: {
+      ...delivery.value,
+      address: delivery.value.address?.trim() || undefined,
+      point_address: delivery.value.point_address?.trim() || undefined,
+    },
     payment_method: paymentMethod,
     expected_total: props.goodsTotal,
     receipt_consent: receiptConsent.value,
@@ -169,20 +180,24 @@ async function submit(paymentMethod: 'card' | 'invoice') {
           Не удалось загрузить способы получения. Обновите страницу.
         </v-alert>
         <template v-else>
-          <v-tabs v-model="tab" color="primary-darken" class="mb-4" aria-label="Способ получения">
-            <v-tab v-if="deliveryEnabled" value="delivery">Доставка</v-tab>
-            <v-tab v-if="pickup" value="pickup">Самовывоз</v-tab>
-          </v-tabs>
           <CheckoutDeliveryPicker
-            v-if="tab === 'delivery' && deliveryEnabled"
-            v-model="courierDelivery"
-            v-model:price="deliveryPrice"
-            :maps-key="options?.maps_key ?? null"
+            v-if="deliveryEnabled"
+            v-show="!pickingUp"
+            v-model="carrierDelivery"
+            v-model:estimate="estimate"
+            :carriers="options!.carriers"
+            :maps-key="options!.maps_key"
             :errors="errors"
-            :goods-total="goodsTotal"
           />
-          <p v-else-if="tab === 'pickup' && pickup">Забрать заказ: {{ pickup.address }}</p>
-          <p v-else class="text-muted">Доставка временно недоступна. Свяжитесь с нами, и мы подскажем, как получить заказ.</p>
+          <v-checkbox
+            v-if="deliveryEnabled && pickup"
+            v-model="selfPickup"
+            label="Забрать заказ самостоятельно"
+            hide-details
+            density="compact"
+          />
+          <p v-if="pickingUp && pickup">Забрать заказ: {{ pickup.address }}</p>
+          <p v-else-if="!deliveryEnabled" class="text-muted">Доставка временно недоступна. Свяжитесь с нами, и мы подскажем, как получить заказ.</p>
         </template>
       </section>
 
@@ -285,5 +300,16 @@ async function submit(paymentMethod: 'card' | 'invoice') {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
+}
+
+/* Подсказка «Нужна для счёта» не должна прилипать к следующему полю. */
+.checkout :deep(.v-input--has-hint) {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 599px) {
+  .checkout-actions > .v-btn {
+    flex: 1 1 100%;
+  }
 }
 </style>

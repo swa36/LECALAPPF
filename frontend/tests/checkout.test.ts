@@ -17,7 +17,7 @@ const form: CheckoutFields = {
     method: 'courier',
     city_guid: '0e9b7384-df9b-433c-8966-9dc4db12c611',
     city: 'Калуга',
-    tariff_id: 1,
+    provider: 'cdek',
     address: 'ул. Механизаторов, 40',
   },
 }
@@ -51,7 +51,7 @@ test('оформление счёта: требует название орга�
 for (const [field, value] of [
   ['city_guid', ''],
   ['city', ''],
-  ['tariff_id', undefined],
+  ['provider', ''],
   ['address', ' '],
 ] as const) {
   test(`курьерская доставка: требует ${field}`, () => {
@@ -64,6 +64,8 @@ test('доставка в пункт выдачи: требует выбранн
   const delivery = { ...form.delivery, method: 'point' as const, address: undefined }
   assert.deepEqual(Object.keys(validateCheckout({ ...form, delivery })), ['delivery.point_code'])
   assert.deepEqual(validateCheckout({ ...form, delivery: { ...delivery, point_code: 'PVZ-1' } }), {})
+  assert.deepEqual(Object.keys(validateCheckout({ ...form, delivery: { ...delivery, point_address: '' } })), ['delivery.point_address'])
+  assert.deepEqual(validateCheckout({ ...form, delivery: { ...delivery, point_address: 'ул. Тестовая, 12' } }), {})
 })
 
 test('оформление: принимает заполненную форму с картой и доставкой', () => {
@@ -109,8 +111,8 @@ test('ключ заказа один на все попытки, пока зак
 test('доставка — примерная стоимость, оплачивается при получении; у самовывоза без цены', () => {
   assert.equal(deliveryEstimateText('pickup', 350.5), 'Самовывоз')
   assert.equal(deliveryEstimateText('courier', 350.5), '≈ 350,50 ₽, оплачивается при получении')
-  assert.equal(deliveryEstimateText('point', 0), '—')
-  assert.equal(deliveryEstimateText('point', null), '—')
+  assert.equal(deliveryEstimateText('point', 0), '≈ 0,00 ₽, оплачивается при получении')
+  assert.equal(deliveryEstimateText('point', null), 'Стоимость уточнит менеджер')
 })
 
 test('виджет получает серверную сумму, номер и чек и различает результат оплаты', async (t) => {

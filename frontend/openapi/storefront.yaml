@@ -624,6 +624,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/DeliveryError'
           description: Доставку сейчас не рассчитать
+  /api/v1/delivery/geolocate/:
+    post:
+      operationId: delivery_geolocate_create
+      tags:
+      - delivery
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Geolocate'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/Geolocate'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Geolocate'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Address'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeliveryError'
+          description: Доставку сейчас не рассчитать
   /api/v1/delivery/options/:
     get:
       operationId: delivery_options_retrieve
@@ -651,6 +693,14 @@ paths:
           pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
           minLength: 1
         required: true
+      - in: query
+        name: provider
+        schema:
+          type: string
+          maxLength: 30
+          pattern: ^[-a-zA-Z0-9_]+$
+          minLength: 1
+        description: Ключ службы; без него — все включённые.
       tags:
       - delivery
       security:
@@ -1347,6 +1397,12 @@ components:
       properties:
         value:
           type: string
+        lat:
+          type: number
+          format: double
+        lon:
+          type: number
+          format: double
       required:
       - value
     Banner:
@@ -1441,6 +1497,24 @@ components:
         mapping:
           product: '#/components/schemas/ProductCard'
           link: '#/components/schemas/LinkCard'
+    Carrier:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        door:
+          type: boolean
+          description: Доставка курьером до двери.
+        point:
+          type: boolean
+          description: Доставка в пункт выдачи.
+      required:
+      - door
+      - key
+      - name
+      - point
     CartError:
       type: object
       properties:
@@ -1610,6 +1684,12 @@ components:
           type: string
         city_guid:
           type: string
+        lat:
+          type: number
+          format: double
+        lon:
+          type: number
+          format: double
       required:
       - city_guid
       - name
@@ -1743,6 +1823,11 @@ components:
       properties:
         delivery_enabled:
           type: boolean
+        carriers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Carrier'
+          description: Транспортные компании из админки в порядке показа.
         pickup:
           allOf:
           - $ref: '#/components/schemas/Pickup'
@@ -1755,6 +1840,7 @@ components:
           description: Публичный ключ Яндекс Карт (виден в странице); null — карты
             нет.
       required:
+      - carriers
       - delivery_enabled
       - maps_enabled
       - maps_key
@@ -1805,6 +1891,27 @@ components:
       - path
       - title
       - years
+    Geolocate:
+      type: object
+      properties:
+        city_guid:
+          type: string
+          maxLength: 64
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+        lat:
+          type: number
+          format: double
+          maximum: 90
+          minimum: -90
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - city_guid
+      - lat
+      - lon
     Home:
       type: object
       properties:
@@ -2152,11 +2259,21 @@ components:
         point_code:
           type: string
           maxLength: 255
+        point_address:
+          type: string
+          maxLength: 500
+        provider:
+          type: string
+          description: Ключ ТК; без него — СДЭК.
+          maxLength: 30
+          pattern: ^[-a-zA-Z0-9_]+$
         tariff_id:
           type: integer
           maximum: 9223372036854775807
           minimum: 1
           format: int64
+          description: Тариф для примерной стоимости. Не найден — заказ сохраняется
+            без цены доставки.
       required:
       - method
     OrderPricesChanged:
@@ -2918,6 +3035,10 @@ components:
           type: string
           readOnly: true
           title: Перевозчик
+        provider_name:
+          type: string
+          readOnly: true
+          description: Название ТК из админки.
       required:
       - address
       - city
@@ -2926,6 +3047,7 @@ components:
       - point_address
       - point_code
       - provider
+      - provider_name
       - tariff_id
       - tariff_name
     SiteOrderDetail:
@@ -2966,6 +3088,7 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+          nullable: true
           title: Стоимость доставки
         total:
           type: number
@@ -3123,6 +3246,7 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+          nullable: true
           title: Стоимость доставки
         total:
           type: number

@@ -99,6 +99,33 @@ class DeliveryProviderTests(TestCase):
         self.assertEqual([point["code"] for point in response.json()], ["A"])
         self.assertEqual(len(cache.get(f"delivery:points:{CITY_GUID}")), 2)
 
+    def test_options_list_carriers_for_the_buyer_price_type(self):
+        DeliveryProvider.objects.filter(provider_key="rupost").update(for_retail=False)
+        DeliveryProvider.objects.filter(provider_key="dpd").update(for_door=False)
+        carriers = self.client.get(DELIVERY_URL + "options/").json()["carriers"]
+        self.assertEqual(carriers, [
+            {"key": "cdek", "name": "СДЭК", "door": True, "point": True},
+            {"key": "dpd", "name": "DPD", "door": False, "point": True},
+        ])
+        DeliveryProvider.objects.update(is_active=False)
+        options = self.client.get(DELIVERY_URL + "options/").json()
+        self.assertEqual((options["carriers"], options["delivery_enabled"]), ([], False))
+
+    def test_points_of_a_switched_off_carrier_are_not_returned(self):
+        DeliveryProvider.objects.filter(provider_key="dpd").update(is_active=False)
+        response = self.client.get(DELIVERY_URL + "points/", {"city_guid": CITY_GUID, "provider": "dpd"})
+        self.assertEqual((response.status_code, response.json()), (200, []))
+        self.apiship.assert_not_called()
+
+    def test_points_can_be_limited_to_one_carrier(self):
+        self.apiship.return_value = http_response({"rows": [
+            {"code": "A", "providerKey": "cdek", "address": "Калуга, 1", "availableOperation": 2},
+            {"code": "B", "providerKey": "dpd", "address": "Калуга, 2", "availableOperation": 2},
+        ]})
+        response = self.client.get(DELIVERY_URL + "points/", {"city_guid": CITY_GUID, "provider": "cdek"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([point["code"] for point in response.json()], ["A"])
+
 
 @override_settings(APISHIP_API_TOKEN="test-apiship", YANDEX_MAPS_API_KEY="")
 class DeliverySettingsTests(TestCase):
@@ -137,3 +164,53 @@ class DeliverySettingsTests(TestCase):
         DeliverySettings.load()
         self.assertEqual(self.client.get("/admin/delivery/deliverysettings/1/change/").status_code, 200)
         self.assertEqual(self.client.get("/admin/delivery/deliverysettings/add/").status_code, 403)
+
+
+@override_settings(
+    APISHIP_API_TOKEN="test-apiship",
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
+class DeliveryProviderAdminTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.apiship = self.enterContext(patch("requests.request"))
+        self.apiship.side_effect = lambda method, url, **kwargs: http_response(
+            {"rows": [{"providerKey": "cdek"}, {"providerKey": "boxberry"}, {"providerKey": "pecom", "archive": 1}]}
+            if url.endswith("/connections") else
+            {"rows": [{"key": "cdek", "name": "СДЭК"}, {"key": "boxberry", "name": "Boxberry"}, {"key": "pecom", "name": "ПЭК"}]}
+        )
+        self.client.force_login(User.objects.create_superuser("admin", "admin@example.com", "pass"))
+
+    def form(self, instance=None, data=None):
+        from delivery.admin import DeliveryProviderForm
+
+        return DeliveryProviderForm(data=data, instance=instance)
+
+    def test_new_carrier_can_be_chosen_only_from_apiship_connections(self):
+        # cdek уже добавлен, pecom в архиве ApiShip.
+        self.assertEqual([key for key, _ in self.form().fields["provider_key"].choices], ["", "boxberry"])
+        invalid = self.form(data={"provider_key": "pickpoint", "display_order": 0})
+        self.assertFalse(invalid.is_valid())
+        self.assertIn("provider_key", invalid.errors)
+
+    def test_name_defaults_to_the_apiship_name(self):
+        form = self.form(data={
+            "provider_key": "boxberry", "name": "", "is_active": "on", "for_door": "on", "for_pvz": "on",
+            "for_retail": "on", "for_wholesale": "on", "excluded_tariff_ids": "[]", "display_order": 5,
+        })
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.save().name, "Boxberry")
+
+    def test_existing_carrier_stays_editable_when_disconnected_or_apiship_is_down(self):
+        dpd = DeliveryProvider.objects.get(provider_key="dpd")
+        self.assertIn("dpd", [key for key, _ in self.form(instance=dpd).fields["provider_key"].choices])
+        cache.clear()
+        self.apiship.side_effect = None
+        self.apiship.return_value = http_response({}, status=500)
+        self.assertEqual([key for key, _ in self.form(instance=dpd).fields["provider_key"].choices], ["", "dpd"])
+
+    def test_admin_pages_open(self):
+        for url in ("/admin/delivery/deliveryprovider/", "/admin/delivery/deliveryprovider/add/"):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)

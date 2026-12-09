@@ -14,7 +14,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from delivery.clients import DeliveryUnavailable
-from delivery.models import DeliverySettings
+from delivery.models import CDEK_PROVIDER, DeliverySettings, allowed_providers
 from delivery.tariffs import find_tariff
 from delivery.views import CITY_GUID_PATTERN, POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAILABLE, _get_points
 
@@ -38,14 +38,22 @@ class OrderDeliveryInputSerializer(serializers.Serializer):
     city = serializers.CharField(required=False, max_length=255)
     address = serializers.CharField(required=False, max_length=500)
     point_code = serializers.CharField(required=False, max_length=255)
-    tariff_id = serializers.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
+    point_address = serializers.CharField(required=False, max_length=500)
+    provider = serializers.SlugField(required=False, max_length=30, help_text="Ключ ТК; без него — СДЭК.")
+    tariff_id = serializers.IntegerField(
+        required=False, min_value=1, max_value=2**63 - 1,
+        help_text="Тариф для примерной стоимости. Не найден — заказ сохраняется без цены доставки.",
+    )
 
     def validate(self, attrs):
         method = attrs["method"]
         if method == SiteOrder.DeliveryMethod.PICKUP:
             return attrs
-        location_field = "point_code" if method == SiteOrder.DeliveryMethod.POINT else "address"
-        required = ("city", "city_guid", "tariff_id", location_field)
+        location_field = "address"
+        if method == SiteOrder.DeliveryMethod.POINT:
+            # Пункт из списка служб или, если списка нет, адрес пункта, который проверит менеджер.
+            location_field = "point_address" if "point_code" not in attrs and "point_address" in attrs else "point_code"
+        required = ("city", "city_guid", location_field)
         errors = {field: "Заполните это поле." for field in required if field not in attrs}
         if errors:
             raise serializers.ValidationError(errors)
@@ -97,11 +105,12 @@ class OrderPricesChangedSerializer(serializers.Serializer):
 
 class SiteOrderDeliverySerializer(serializers.ModelSerializer):
     method = serializers.ChoiceField(source="delivery_method", choices=SiteOrder.DeliveryMethod.choices, read_only=True)
+    provider_name = serializers.CharField(read_only=True, help_text="Название ТК из админки.")
 
     class Meta:
         model = SiteOrder
         fields = ("method", "city", "city_guid", "address", "point_code", "point_address", "tariff_id",
-                  "tariff_name", "provider")
+                  "tariff_name", "provider", "provider_name")
         read_only_fields = fields
 
 
@@ -133,7 +142,7 @@ class SiteOrderDetailSerializer(SiteOrderSummarySerializer):
         read_only_fields = fields
 
 
-def _priced_delivery(delivery, item_count, goods_total, *, wholesale=False):
+def _order_delivery(delivery, item_count, goods_total, *, wholesale=False):
     method = delivery["method"]
     if method == SiteOrder.DeliveryMethod.PICKUP:
         delivery_settings = DeliverySettings.load()
@@ -143,25 +152,38 @@ def _priced_delivery(delivery, item_count, goods_total, *, wholesale=False):
 
     city_guid = delivery["city_guid"]
     to_point = method == SiteOrder.DeliveryMethod.POINT
+    provider = delivery.get("provider") or CDEK_PROVIDER
+    if provider not in allowed_providers(to_point=to_point, wholesale=wholesale):
+        raise serializers.ValidationError({"delivery": {"provider": [
+            "Эта транспортная компания недоступна для выбранного способа доставки.",
+        ]}})
+    fields = {
+        "delivery_method": method, "city": delivery["city"], "city_guid": city_guid,
+        "provider": provider, "delivery_price": None,
+    }
+    tariff_id = delivery.get("tariff_id")
+    if tariff_id is not None:
+        # Доставку покупатель оплачивает при получении, цена тут справочная: если тариф пропал
+        # или ApiShip не ответил, заказ сохраняем без цены — её уточнит менеджер.
+        try:
+            tariff = find_tariff(city_guid, to_point, item_count, goods_total, tariff_id, wholesale=wholesale)
+        except DeliveryUnavailable:
+            tariff = None
+        if tariff is not None and tariff["provider"] == provider:
+            fields.update(tariff_id=tariff["id"], tariff_name=tariff["name"], delivery_price=tariff["price"])
+
     try:
-        tariff = find_tariff(city_guid, to_point, item_count, goods_total, delivery["tariff_id"], wholesale=wholesale)
-        if tariff is None:
-            raise serializers.ValidationError({
-                "delivery": {"tariff_id": ["Доставка по выбранному тарифу недоступна, выберите заново"]},
-            })
-        fields = {
-            "delivery_method": method, "city": delivery["city"], "city_guid": city_guid,
-            "tariff_id": tariff["id"], "tariff_name": tariff["name"], "provider": tariff["provider"],
-            "delivery_price": tariff["price"],
-        }
         if not to_point:
             return {**fields, "address": delivery["address"]}
 
+        point_code = delivery.get("point_code")
+        if point_code is None:
+            return {**fields, "point_address": delivery["point_address"]}
+
         # Используем тот же список пунктов, который получил покупатель.
         points = cache.get_or_set(f"delivery:points:{city_guid}", lambda: _get_points(city_guid), POINTS_CACHE_TTL)
-        point_code = delivery["point_code"]
         point = next((point for point in points
-                      if point["code"] == point_code and point["provider"] == tariff["provider"]), None)
+                      if point["code"] == point_code and point["provider"] == fields["provider"]), None)
         if point is None:
             raise serializers.ValidationError({"delivery": {"point_code": ["Выберите действующий пункт выдачи."]}})
         return {**fields, "point_code": point_code, "point_address": point["address"]}
@@ -239,7 +261,7 @@ class SiteOrdersView(SiteOrderView):
         if goods_total != data["expected_total"]:
             conflict = OrderPricesChangedSerializer({"code": "prices_changed", "cart": snapshot})
             return Response(conflict.data, status=status.HTTP_409_CONFLICT)
-        delivery = _priced_delivery(data["delivery"], len(available), goods_total, wholesale=is_wholesale(request.user))
+        delivery = _order_delivery(data["delivery"], len(available), goods_total, wholesale=is_wholesale(request.user))
         total = goods_total
 
         user = request.user if request.user.is_authenticated else None

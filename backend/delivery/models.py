@@ -1,13 +1,16 @@
 from django.db import models
 
 
+CDEK_PROVIDER = "cdek"
+
+
 class DeliveryProvider(models.Model):
     """Транспортная компания из ApiShip. Покупатель видит только включённые здесь службы."""
 
     name = models.CharField("Название", max_length=100)
     provider_key = models.CharField(
-        "Ключ ApiShip", max_length=30, unique=True,
-        help_text="Код службы в ApiShip: cdek, rupost, dpd, dellin, boxberry, pickpoint…",
+        "Служба ApiShip", max_length=30, unique=True,
+        help_text="Выбирается из служб, подключённых в кабинете ApiShip.",
     )
     is_active = models.BooleanField("Активна", default=True)
     for_door = models.BooleanField("Курьером до двери", default=True)
@@ -29,10 +32,20 @@ class DeliveryProvider(models.Model):
         return self.name
 
 
+def buyer_providers(*, wholesale: bool):
+    """Службы, которые видит покупатель: включённые в админке и разрешённые его типу цен."""
+    return DeliveryProvider.objects.filter(is_active=True, **{"for_wholesale" if wholesale else "for_retail": True})
+
+
+def provider_name(key: str) -> str:
+    if not key:
+        return ""
+    return DeliveryProvider.objects.filter(provider_key=key).values_list("name", flat=True).first() or key
+
+
 def allowed_providers(*, to_point: bool, wholesale: bool) -> dict[str, list[int]]:
     """Ключи служб, доступных покупателю для способа доставки, и скрытые у них тарифы."""
-    providers = DeliveryProvider.objects.filter(is_active=True, **{"for_pvz" if to_point else "for_door": True})
-    providers = providers.filter(**{"for_wholesale" if wholesale else "for_retail": True})
+    providers = buyer_providers(wholesale=wholesale).filter(**{"for_pvz" if to_point else "for_door": True})
     return {key: [tariff for tariff in excluded if isinstance(tariff, int)] if isinstance(excluded, list) else []
             for key, excluded in providers.values_list("provider_key", "excluded_tariff_ids")}
 

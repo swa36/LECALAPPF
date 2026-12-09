@@ -9,6 +9,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from delivery.clients import APISHIP_DOWN_CACHE_KEY
 from delivery.models import DeliverySettings
 from shop.models import Customer
 from storefront.tests.factories import product
@@ -26,6 +27,13 @@ def http_response(payload, status=200):
     response.encoding = "utf-8"
     response._content = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     return response
+
+
+CARRIERS = [
+    {"key": "cdek", "name": "СДЭК", "door": True, "point": True},
+    {"key": "rupost", "name": "Почта России", "door": True, "point": True},
+    {"key": "dpd", "name": "DPD", "door": True, "point": True},
+]
 
 
 @override_settings(
@@ -56,11 +64,12 @@ class DeliveryTests(TestCase):
         )
 
     @override_settings(APISHIP_API_TOKEN="")
-    def test_without_apiship_only_pickup_is_available(self):
+    def test_without_apiship_manual_delivery_is_available_but_quotes_are_not(self):
         response = self.client.get(DELIVERY_URL + "options/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
-            "delivery_enabled": False,
+            "delivery_enabled": True,
+            "carriers": CARRIERS,
             "pickup": {"enabled": True, "address": "248008, Калуга, ул. Механизаторов, 40"},
             "maps_enabled": False,
             "maps_key": None,
@@ -75,8 +84,19 @@ class DeliveryTests(TestCase):
         response = self.client.get(DELIVERY_URL + "options/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
-            "delivery_enabled": True, "pickup": None, "maps_enabled": True, "maps_key": "test-maps",
+            "delivery_enabled": True, "carriers": CARRIERS, "pickup": None, "maps_enabled": True, "maps_key": "test-maps",
         })
+
+    def test_map_lookup_returns_an_address_in_the_selected_city(self):
+        self.dadata.return_value = http_response({"suggestions": [
+            {"value": "Другой город, 1", "data": {"city_fias_id": SETTLEMENT_GUID}},
+            {"value": "Калуга, ул. Тестовая, 12", "data": {"city_fias_id": CITY_GUID}},
+        ]})
+        response = self.client.post(DELIVERY_URL + "geolocate/", {
+            "city_guid": CITY_GUID, "lat": 54.51, "lon": 36.26,
+        }, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [{"value": "Калуга, ул. Тестовая, 12"}])
 
     def test_apiship_http_error_timeout_and_malformed_json_return_503(self):
         self.add_item(product("Лекало бампера"))
@@ -85,8 +105,29 @@ class DeliveryTests(TestCase):
         self.apiship.side_effect = [http_response({}, status=500), requests.Timeout(), invalid_json]
         for error in ("HTTP 500", "таймаут", "неверный JSON"):
             with self.subTest(error=error):
+                cache.delete(APISHIP_DOWN_CACHE_KEY)
                 response = self.calculate()
                 self.assertEqual((response.status_code, response.json()), (503, DELIVERY_ERROR))
+        self.assertEqual(self.apiship.call_count, 3)
+
+    def test_apiship_outage_is_remembered_so_buyers_do_not_wait_for_timeouts(self):
+        self.add_item(product("Лекало бампера"))
+        self.apiship.side_effect = requests.Timeout()
+        self.assertEqual(self.calculate().status_code, 503)
+        response = self.client.get(DELIVERY_URL + "points/", {"city_guid": CITY_GUID})
+        self.assertEqual((response.status_code, self.apiship.call_count), (503, 1))
+        # Через минуту ApiShip спрашиваем снова.
+        cache.delete(APISHIP_DOWN_CACHE_KEY)
+        self.apiship.side_effect = None
+        self.apiship.return_value = http_response({"rows": []})
+        response = self.client.get(DELIVERY_URL + "points/", {"city_guid": CITY_GUID})
+        self.assertEqual((response.status_code, response.json()), (200, []))
+
+    def test_bad_request_to_apiship_does_not_switch_it_off(self):
+        self.add_item(product("Лекало бампера"))
+        self.apiship.return_value = http_response({}, status=400)
+        self.assertEqual(self.calculate().status_code, 503)
+        self.assertIsNone(cache.get(APISHIP_DOWN_CACHE_KEY))
 
     def test_calc_uses_available_cart_rows_and_wholesale_price_and_sorts_tariffs(self):
         user = User.objects.create_user(username="buyer@example.com")
@@ -223,9 +264,13 @@ class DeliveryTests(TestCase):
     def test_address_suggestions_use_selected_location_and_hide_raw_data(self):
         self.dadata.return_value = http_response({"suggestions": [
             {"value": "г Калуга, ул Кирова, д 1", "data": {"postal_code": "248000"}},
+            {"value": "г Калуга, ул Кирова, д 2", "data": {"postal_code": "248000", "geo_lat": "54.51", "geo_lon": "36.26"}},
         ]})
         response = self.client.get(DELIVERY_URL + "suggest-address/", {"q": "Кирова", "city_guid": CITY_GUID})
-        self.assertEqual((response.status_code, response.json()), (200, [{"value": "г Калуга, ул Кирова, д 1"}]))
+        self.assertEqual((response.status_code, response.json()), (200, [
+            {"value": "г Калуга, ул Кирова, д 1"},
+            {"value": "г Калуга, ул Кирова, д 2", "lat": 54.51, "lon": 36.26},
+        ]))
         self.assertEqual(self.dadata.call_args.kwargs["json"]["locations"], [
             {"city_fias_id": CITY_GUID}, {"settlement_fias_id": CITY_GUID},
         ])
@@ -266,6 +311,7 @@ class DeliveryTests(TestCase):
         url = DELIVERY_URL + "points/"
         params = {"city_guid": CITY_GUID}
         first = self.client.get(url, params)
+        cache.delete(APISHIP_DOWN_CACHE_KEY)  # минута после сбоя прошла
         second = self.client.get(url, params)
         self.assertEqual((first.status_code, first.json()), (503, DELIVERY_ERROR))
         self.assertEqual((second.status_code, second.json()), (200, []))

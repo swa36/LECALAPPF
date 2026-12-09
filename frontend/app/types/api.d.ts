@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery/geolocate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["delivery_geolocate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery/options/": {
         parameters: {
             query?: never;
@@ -664,6 +680,10 @@ export interface components {
         };
         Address: {
             value: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
         };
         Banner: {
             /** Заголовок */
@@ -694,6 +714,14 @@ export interface components {
             detail: string;
         };
         Card: components["schemas"]["ProductCard"] | components["schemas"]["LinkCard"];
+        Carrier: {
+            key: string;
+            name: string;
+            /** @description Доставка курьером до двери. */
+            door: boolean;
+            /** @description Доставка в пункт выдачи. */
+            point: boolean;
+        };
         CartError: {
             detail: string;
         };
@@ -749,6 +777,10 @@ export interface components {
             name: string;
             region: string;
             city_guid: string;
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
         };
         CloudPaymentsNotification: {
             InvoiceId: string;
@@ -804,6 +836,8 @@ export interface components {
         };
         DeliveryOptions: {
             delivery_enabled: boolean;
+            /** @description Транспортные компании из админки в порядке показа. */
+            carriers: components["schemas"]["Carrier"][];
             pickup: components["schemas"]["Pickup"] | null;
             maps_enabled: boolean;
             /** @description Публичный ключ Яндекс Карт (виден в странице); null — карты нет. */
@@ -823,6 +857,13 @@ export interface components {
             path: string;
             image: string | null;
             count: number;
+        };
+        Geolocate: {
+            city_guid: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
         };
         Home: {
             banners: components["schemas"]["Banner"][];
@@ -943,7 +984,13 @@ export interface components {
             city?: string;
             address?: string;
             point_code?: string;
-            /** Format: int64 */
+            point_address?: string;
+            /** @description Ключ ТК; без него — СДЭК. */
+            provider?: string;
+            /**
+             * Format: int64
+             * @description Тариф для примерной стоимости. Не найден — заказ сохраняется без цены доставки.
+             */
             tariff_id?: number;
         };
         OrderPricesChanged: {
@@ -1212,6 +1259,8 @@ export interface components {
             readonly tariff_name: string;
             /** Перевозчик */
             readonly provider: string;
+            /** @description Название ТК из админки. */
+            readonly provider_name: string;
         };
         SiteOrderDetail: {
             readonly number: string;
@@ -1233,7 +1282,7 @@ export interface components {
              * Стоимость доставки
              * Format: double
              */
-            readonly delivery_price: number;
+            readonly delivery_price: number | null;
             /**
              * Итого
              * Format: double
@@ -1307,7 +1356,7 @@ export interface components {
              * Стоимость доставки
              * Format: double
              */
-            readonly delivery_price: number;
+            readonly delivery_price: number | null;
             /**
              * Итого
              * Format: double
@@ -2040,6 +2089,51 @@ export interface operations {
             };
         };
     };
+    delivery_geolocate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Geolocate"];
+                "application/x-www-form-urlencoded": components["schemas"]["Geolocate"];
+                "multipart/form-data": components["schemas"]["Geolocate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Address"][];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Доставку сейчас не рассчитать */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryError"];
+                };
+            };
+        };
+    };
     delivery_options_retrieve: {
         parameters: {
             query?: never;
@@ -2063,6 +2157,8 @@ export interface operations {
         parameters: {
             query: {
                 city_guid: string;
+                /** @description Ключ службы; без него — все включённые. */
+                provider?: string;
             };
             header?: never;
             path?: never;

@@ -7,6 +7,8 @@ type ApiRequestOptions = {
   method?: 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   query?: ApiQuery
   body?: object | string
+  /** Без повтора: когда ответ об ошибке уже окончательный (сервер сам ждал внешнюю службу). */
+  noRetry?: boolean
 }
 
 export function useStorefrontApi() {
@@ -23,7 +25,7 @@ export function useStorefrontApi() {
     }
   }
 
-  function request<T>(path: string, { method = 'GET', query, body }: ApiRequestOptions = {}): Promise<T> {
+  function request<T>(path: string, { method = 'GET', query, body, noRetry = false }: ApiRequestOptions = {}): Promise<T> {
     const params = Object.fromEntries(
       Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
     )
@@ -36,7 +38,7 @@ export function useStorefrontApi() {
       credentials: import.meta.client ? 'include' : undefined,
       headers: import.meta.client && method !== 'GET' ? csrfHeader(document.cookie) : requestHeaders,
       timeout: import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client,
-      retry: import.meta.client && method === 'GET' ? API_RETRY.client : API_RETRY.server,
+      retry: import.meta.client && method === 'GET' && !noRetry ? API_RETRY.client : API_RETRY.server,
     })
   }
 

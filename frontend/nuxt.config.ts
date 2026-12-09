@@ -28,7 +28,8 @@ export default defineNuxtConfig({
   },
   nitro: {
     devProxy: {
-      '/api': { target: `${djangoUrl}/api`, changeOrigin: true },
+      // Django сверяет Origin браузера с Host при проверке CSRF.
+      '/api': { target: `${djangoUrl}/api`, changeOrigin: false },
       '/media': { target: `${djangoUrl}/media`, changeOrigin: true },
     },
   },

@@ -8,9 +8,13 @@ export type CheckoutDelivery = {
   method: DeliveryMethod
   city_guid?: string
   city?: string
+  /** Ключ ТК из админки. */
+  provider?: string
+  /** Тариф примерной стоимости; без него заказ сохранится без цены доставки. */
+  tariff_id?: number
   address?: string
   point_code?: string
-  tariff_id?: number
+  point_address?: string
 }
 
 export type CheckoutFields = {
@@ -60,9 +64,12 @@ export function validateCheckout(form: CheckoutFields): Record<string, string> {
   if (delivery.method !== 'pickup') {
     if (blank(delivery.city_guid)) errors['delivery.city_guid'] = 'Выберите город из подсказок.'
     if (blank(delivery.city)) errors['delivery.city'] = 'Укажите город.'
-    if (delivery.tariff_id === undefined) errors['delivery.tariff_id'] = 'Выберите способ доставки.'
+    if (blank(delivery.provider)) errors['delivery.provider'] = 'Выберите транспортную компанию.'
     if (delivery.method === 'courier' && blank(delivery.address)) errors['delivery.address'] = 'Укажите адрес доставки.'
-    if (delivery.method === 'point' && blank(delivery.point_code)) errors['delivery.point_code'] = 'Выберите пункт выдачи.'
+    if (delivery.method === 'point' && blank(delivery.point_code) && blank(delivery.point_address)) {
+      if (delivery.point_address === undefined) errors['delivery.point_code'] = 'Выберите пункт выдачи.'
+      else errors['delivery.point_address'] = 'Укажите адрес пункта выдачи.'
+    }
   }
 
   if (form.payment_method === 'card' && !form.receipt_consent) {
@@ -105,7 +112,7 @@ export function checkoutErrors(data: unknown): Record<string, string> {
  */
 export function deliveryEstimateText(method: DeliveryMethod, price: number | null): string {
   if (method === 'pickup') return 'Самовывоз'
-  return price ? `≈ ${formatCartPrice(price)}, оплачивается при получении` : '—'
+  return price === null ? 'Стоимость уточнит менеджер' : `≈ ${formatCartPrice(price)}, оплачивается при получении`
 }
 
 /**

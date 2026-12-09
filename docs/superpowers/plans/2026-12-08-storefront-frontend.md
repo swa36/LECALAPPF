@@ -480,3 +480,51 @@
 - [ ] **Step 2:** Реализация; `pnpm schema && pnpm types`, если поменялась схема.
 - [ ] **Step 3:** `cd backend && ../.venv/Scripts/python.exe manage.py test --keepdb`, `cd frontend && pnpm test && pnpm build` — OK. Ручная проверка — за контролёром.
 - [ ] **Step 4: Коммит.** `Витрина: проверка адресов, безопасный HTML, локальный шрифт, пагинация ссылками и мелкие правки`
+
+## Часть 4.0 (дизайн `docs/superpowers/specs/2026-12-09-lekalappf-purchase-design.md`, раздел 4): «Новинки» и статические страницы как у JooToon
+
+Образец: `D:\Work\Python\jootoonAll` (только читать). Главная JooToon — блок «Наша продукция»
+(`jootoonFront/src/componets/HomePage.jsx`, сортировка `-ctime`); страницы — `jootoon/pages/`
+(`initial_content/*.html`, миграция `0002`, `sanitize.py`).
+
+Review Focus части 4.0:
+1. Старые товары без даты появления — в «Новинках» после новых, порядок стабилен (по `pk` убыв.).
+2. Страница из списка снята с публикации или удалена в админке — `/delivery/` и др. дают обычную 404, не 500.
+3. Старые ссылки `/info/delivery/` и т. п. — 301 на `/delivery/`; прочие `/info/<slug>/` работают как раньше.
+4. «Показать ещё» на последней странице исчезает; ошибка подгрузки — сообщение и кнопка «Повторить», уже показанные карточки остаются.
+5. Неизвестный адрес верхнего уровня (`/no-such-page/`) — 404, а не попытка загрузить страницу из API.
+
+### Task 13: Блок «Новинки» на главной
+
+**Files:** `backend/catalog/models.py` (+ миграция `catalog`), `backend/storefront/views_products.py`, `backend/storefront/tests/test_products.py`; `frontend/app/utils/home.ts`, `frontend/app/pages/index.vue`, новый `frontend/app/components/NewProducts.vue`, `frontend/tests/home.test.ts`, `frontend/tests/ssr-smoke.mjs`; схема и типы (`pnpm schema && pnpm types`).
+
+**Interfaces:**
+- Produces: `Product.created_at: DateTimeField(auto_now_add=True, null=True, db_index=True)` — у существующих строк `NULL`; порядок `ordering=new` в `GET /api/v1/products/` = `created_at` убыв. с `NULL` в конце, затем `pk` убыв. `ORDERINGS` = `name`, `price`, `-price`, `new`; по умолчанию по-прежнему `name`.
+- Produces (frontend): `NEW_PRODUCTS_PAGE_SIZE = 12`, `newProductsQuery(page: number) → { ordering: 'new', page, page_size: 12 }` в `utils/home.ts`.
+
+- [ ] **Step 1: Тесты.** Django: `test_ordering_new_puts_recent_first_and_undated_last` (три товара: с датой позже, с датой раньше, без даты → именно в таком порядке; два товара без даты — больший `pk` первым); `test_unknown_ordering_still_400`. Frontend: `newProductsQuery(2)` → `{ ordering: 'new', page: 2, page_size: 12 }`. ssr-smoke: на `/` есть `<h2…>Новинки</h2>` и хотя бы одна ссылка на `/product/…/` внутри блока.
+- [ ] **Step 2:** Запустить — FAIL.
+- [ ] **Step 3: Реализация.** Поле и миграция (только `AddField`, без заполнения). Порядок `new`. На главной под «Подбор по автомобилю» — секция «Новинки»: SSR грузит первую страницу через `useAsyncData('home-new-products')`, карточки — тот же компонент карточки, что в каталоге (`ProductResults`/карточка товара), сетка как в каталоге. Под сеткой кнопка «Показать ещё» (догружает следующую страницу и дописывает в конец; на последней странице не показывается; ошибка — текст «Не удалось загрузить товары» и «Повторить») и ссылка «Весь каталог →» на `/catalog/`. Сбой первой загрузки скрывает секцию (как «О магазине», задача 12, M7), а не роняет главную.
+- [ ] **Step 4:** `cd backend && ../.venv/Scripts/python.exe manage.py test --keepdb`, `cd frontend && pnpm test && pnpm build` — OK.
+- [ ] **Step 5: Коммит.** `Витрина: блок «Новинки» на главной, сортировка товаров «сначала новые»`
+
+### Task 14: Статические страницы как у JooToon
+
+**Files:** `backend/storefront/paths.py`, `backend/storefront/tests/test_pages.py`, `backend/pages/initial_content/*.html` (новые), миграция `backend/pages/migrations/0002_initial_pages.py`; `frontend/app/utils/staticPages.ts` (новый), `frontend/app/pages/[staticPage].vue` (новый), `frontend/app/pages/info/[slug].vue`, `frontend/app/components/AppFooter.vue`, `frontend/tests/staticPages.test.ts`, `frontend/tests/ssr-smoke.mjs`.
+
+**Interfaces:**
+- Produces (backend): `TOP_LEVEL_PAGE_SLUGS = ("delivery", "payment", "about", "contact", "wholesale", "rules", "policy")` в `storefront/paths.py`; `page_path(page)` → `/<slug>/` для этих slug, иначе `/info/<slug>/` (так же для меню, sitemap и `seo.canonical`).
+- Produces (frontend): `TOP_LEVEL_PAGES` (тот же список), `isTopLevelPage(slug: string): boolean`, `staticPagePath(slug: string): string` в `utils/staticPages.ts`.
+
+Страницы (slug — заголовок — в меню/порядок):
+`delivery` — «Доставка и возврат» — да/10; `payment` — «Заказ и оплата» — да/20; `wholesale` — «Оптовикам» — да/30; `about` — «О компании» — да/40; `contact` — «Контакты» — да/50; `rules` — «Договор-оферта» — нет; `policy` — «Политика в отношении обработки персональных данных» — нет.
+
+- [ ] **Step 1: Тесты.** Django: `page_path` для `delivery` → `/delivery/`, для `foo` → `/info/foo/`; после миграций есть все 7 страниц, опубликованы, `content` не пустой, не содержит `JooToon`, `доводчик`, `<script`; в `rules` и `policy` есть «Прокопов» и «402916149469»; меню (`GET /api/v1/pages/`) — 5 страниц в указанном порядке с путями верхнего уровня; sitemap содержит `/delivery/` и не содержит `/info/delivery/`. Frontend: `isTopLevelPage('delivery')` → true, `('cars')` → false; `staticPagePath('payment')` → `/payment/`, `('other')` → `/info/other/`. ssr-smoke: `/delivery/` 200 с `<h1`; `/info/delivery/` → 301 на `/delivery/`; `/no-such-page/` → 404.
+- [ ] **Step 2:** Запустить — FAIL.
+- [ ] **Step 3: Реализация.**
+  - Тексты `initial_content/<slug>.html` — по образцу файлов JooToon (`delivery`, `payment`, `wholesale`, `rules`, `policy`) той же структуры, переписанные под Lekala: товар — готовые лекала и защитные плёнки PPF, изготавливаются под заказ; продавец/оператор — ИП Прокопов Денис Сергеевич, ИНН 402916149469, ОГРН 308402914000048, 248008, г. Калуга, ул. Механизаторов, 40; телефон +7 (900) 572-92-29; почта infolppf@mail.ru; доставка — службы доставки через ApiShip из Калуги и самовывоз по согласованию с менеджером; оплата — картой онлайн (CloudPayments) или по счёту для организаций. `about` и `contact` — коротко: кто мы, контакты, реквизиты, часы Пн–Пт 9:00–18:00. Никаких цен доставки, сроков и условий, которых нет в этом списке: где JooToon называет конкретику — общая формулировка «уточняйте у менеджера».
+  - Миграция `0002` создаёт страницы через `get_or_create` по slug (существующие не трогает), HTML — через `nh3.clean`.
+  - `[staticPage].vue`: если `!isTopLevelPage(slug)` — 404 до запроса к API; иначе как `info/[slug].vue` (общий компонент страницы вынести, не копировать). `info/[slug].vue`: для slug из списка — 301 на `staticPagePath(slug)`.
+  - Подвал: колонка «Покупателям» — страницы меню из API; внизу подвала ссылки «Договор-оферта» и «Политика конфиденциальности» на `/rules/` и `/policy/`.
+- [ ] **Step 4:** Django-тесты, `pnpm test`, `pnpm build` — OK. Ручная проверка — за контролёром.
+- [ ] **Step 5: Коммит.** `Витрина: статические страницы как у JooToon — доставка, оплата, оптовикам, о компании, контакты, оферта, политика`

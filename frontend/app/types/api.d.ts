@@ -465,6 +465,10 @@ export interface components {
             line_total: number;
             available: boolean;
         };
+        CartItemReference: {
+            product: string;
+            applicability: number | null;
+        };
         CartView: {
             items: components["schemas"]["CartItem"][];
             /** Format: double */
@@ -530,6 +534,7 @@ export interface components {
             price: number | null;
             readonly image: string | null;
             readonly vehicle: components["schemas"]["VehicleSummary"];
+            readonly cart_item: components["schemas"]["CartItemReference"];
         };
         /**
          * @description * `link` - link
@@ -555,6 +560,7 @@ export interface components {
             video_url: string | null;
             vehicles: components["schemas"]["VehicleSummary"][];
             vehicle: components["schemas"]["ProductVehicle"];
+            readonly cart_item: components["schemas"]["CartItemReference"];
             seo: components["schemas"]["Seo"];
         };
         LinkDetailNotFound: {
@@ -651,6 +657,7 @@ export interface components {
             price: number | null;
             readonly image: string | null;
             readonly vehicle: null | null;
+            readonly cart_item: components["schemas"]["CartItemReference"];
         };
         /**
          * @description * `product` - product
@@ -676,6 +683,7 @@ export interface components {
             video_url: string | null;
             vehicles: components["schemas"]["VehicleSummary"][];
             readonly vehicle: null | null;
+            readonly cart_item: components["schemas"]["CartItemReference"];
             seo: components["schemas"]["Seo"];
         };
         ProductDetailError: {

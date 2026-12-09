@@ -8,41 +8,52 @@ const unavailableImage = ref<string | null>(null)
 </script>
 
 <template>
-  <NuxtLink :to="card.path" class="product-card">
-    <div class="product-photo">
-      <img
-        v-if="card.image && card.image !== unavailableImage"
-        :src="card.image"
-        alt=""
-        loading="lazy"
-        @error="unavailableImage = card.image"
-      >
-      <v-icon v-else icon="mdi-car-side" size="64" aria-hidden="true" />
-    </div>
-    <div class="product-name">{{ card.name }}</div>
-    <div class="product-meta">Арт. {{ card.article }}</div>
-    <div v-if="card.kind === 'link'" class="product-meta">{{ card.vehicle.title }}</div>
-    <div class="product-price">{{ formatPrice(card.price) }}</div>
-  </NuxtLink>
+  <article class="product-card">
+    <NuxtLink :to="card.path" class="product-link">
+      <div class="product-photo">
+        <img
+          v-if="card.image && card.image !== unavailableImage"
+          :src="card.image"
+          alt=""
+          loading="lazy"
+          @error="unavailableImage = card.image"
+        >
+        <v-icon v-else icon="mdi-car-side" size="64" aria-hidden="true" />
+      </div>
+      <div class="product-name">{{ card.name }}</div>
+      <div class="product-meta">Арт. {{ card.article }}</div>
+      <div v-if="card.kind === 'link'" class="product-meta">{{ card.vehicle.title }}</div>
+      <div class="product-price">{{ formatPrice(card.price) }}</div>
+    </NuxtLink>
+    <AddToCartButton :item="card.cart_item" :disabled="(card.price ?? 0) <= 0" />
+  </article>
 </template>
 
 <style scoped>
 .product-card {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   height: 100%;
   padding: clamp(8px, 2vw, 12px);
   border: 1px solid rgb(var(--v-border-color));
   border-radius: 14px;
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
 .product-card:hover,
-.product-card:focus-visible {
+.product-card:focus-within {
   border-color: rgb(var(--v-theme-primary));
+}
+
+.product-link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
 }
 
 .product-photo {

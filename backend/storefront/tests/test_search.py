@@ -66,6 +66,7 @@ class SearchTests(TestCase):
                     "price": 1000,
                     "image": None,
                     "vehicle": None,
+                    "cart_item": {"product": item.slug, "applicability": None},
                 }])
 
     def test_exact_article_first(self):

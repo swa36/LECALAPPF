@@ -980,6 +980,18 @@ components:
       - product_slug
       - quantity
       - unit_price
+    CartItemReference:
+      type: object
+      properties:
+        product:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        applicability:
+          type: integer
+          nullable: true
+      required:
+      - applicability
+      - product
     CartView:
       type: object
       properties:
@@ -1170,8 +1182,13 @@ components:
           allOf:
           - $ref: '#/components/schemas/VehicleSummary'
           readOnly: true
+        cart_item:
+          allOf:
+          - $ref: '#/components/schemas/CartItemReference'
+          readOnly: true
       required:
       - article
+      - cart_item
       - image
       - kind
       - name
@@ -1243,12 +1260,17 @@ components:
             $ref: '#/components/schemas/VehicleSummary'
         vehicle:
           $ref: '#/components/schemas/ProductVehicle'
+        cart_item:
+          allOf:
+          - $ref: '#/components/schemas/CartItemReference'
+          readOnly: true
         seo:
           $ref: '#/components/schemas/Seo'
       required:
       - article
       - attributes
       - breadcrumbs
+      - cart_item
       - category
       - description
       - images
@@ -1541,8 +1563,13 @@ components:
           - enum:
             - null
           readOnly: true
+        cart_item:
+          allOf:
+          - $ref: '#/components/schemas/CartItemReference'
+          readOnly: true
       required:
       - article
+      - cart_item
       - image
       - kind
       - name
@@ -1619,12 +1646,17 @@ components:
           - enum:
             - null
           readOnly: true
+        cart_item:
+          allOf:
+          - $ref: '#/components/schemas/CartItemReference'
+          readOnly: true
         seo:
           $ref: '#/components/schemas/Seo'
       required:
       - article
       - attributes
       - breadcrumbs
+      - cart_item
       - category
       - description
       - images

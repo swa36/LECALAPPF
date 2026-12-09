@@ -103,6 +103,7 @@ await check('Неизвестный адрес верхнего уровня', '
 
 await check('Вход', '/login/', { marker: /<h1\b/i, noindex: true })
 await check('Регистрация', '/register/', { marker: /<h1\b/i, noindex: true })
+await check('Корзина', '/cart/', { marker: /<h1\b[^>]*>\s*Корзина\s*<\/h1>/i, noindex: true })
 await check('Восстановление пароля', '/password-reset/', { marker: /<h1\b/i, noindex: true })
 await check('Подтверждение сброса пароля', '/password-reset/confirm/', { marker: /<h1\b/i, noindex: true })
 await check('Кабинет без входа', '/account/', {

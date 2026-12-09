@@ -32,6 +32,13 @@ useHead(() => productPageHead(props.detail, siteUrl))
           <span>{{ formatProductionTime(detail.production_time) }}</span>
         </p>
 
+        <AddToCartButton
+          :key="detail.path"
+          :item="detail.cart_item"
+          :disabled="(detail.price ?? 0) <= 0"
+          class="product-order"
+        />
+
         <section v-if="detail.vehicles.length" class="product-fits">
           <h2>Этот комплект подходит также к:</h2>
           <ul>
@@ -168,6 +175,11 @@ useHead(() => productPageHead(props.detail, siteUrl))
   border-radius: 50%;
   background: #349762;
   content: '';
+}
+
+.product-order {
+  max-width: 220px;
+  margin-top: 16px;
 }
 
 .product-fits {

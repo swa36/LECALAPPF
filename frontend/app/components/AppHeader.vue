@@ -7,6 +7,8 @@ const props = defineProps<{ loadNavigation: boolean }>()
 const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
 const pages = computed(() => pagesRequest?.data.value ?? [])
 const { me, loadSession } = useAuth()
+const { cart, load: loadCart, loadSession: loadCartSession } = useCart()
+const count = computed(() => cart.value?.count ?? 0)
 
 const headerRef = useTemplateRef<HTMLElement>('headerRef')
 const catalogButton = useTemplateRef<HTMLButtonElement>('catalogButton')
@@ -46,6 +48,13 @@ watch(() => route.fullPath, () => {
   headerHidden.value = false
 })
 
+if (import.meta.client) {
+  watch(() => me.value?.email, () => {
+    cart.value = null
+    void loadCart().catch(() => undefined)
+  })
+}
+
 onMounted(() => {
   updateHeaderOffset()
   if (headerRef.value && 'ResizeObserver' in window) {
@@ -68,6 +77,7 @@ await Promise.all([
   pagesRequest,
   // При сбое API шапка всё равно показывает ссылку на вход.
   props.loadNavigation ? loadSession().catch(() => undefined) : undefined,
+  props.loadNavigation ? loadCartSession() : undefined,
 ])
 </script>
 
@@ -122,6 +132,15 @@ await Promise.all([
             :icon="me ? 'mdi-account-circle-outline' : 'mdi-login'"
             :label="me ? 'Кабинет' : 'Войти'"
           />
+          <div class="cart-link">
+            <HeaderIconLink
+              to="/cart/"
+              icon="mdi-cart-outline"
+              label="Корзина"
+              :aria-label="count ? `Корзина, товаров: ${count}` : 'Корзина'"
+            />
+            <span v-if="count" class="cart-count" aria-hidden="true">{{ count }}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -243,6 +262,27 @@ await Promise.all([
   gap: 4px;
 }
 
+.cart-link {
+  position: relative;
+  display: flex;
+}
+
+.cart-count {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 5px);
+  min-width: 16px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  font-size: 0.625rem;
+  font-weight: 750;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
 @media (max-width: 767px) {
   .top-container {
     flex-wrap: wrap;
@@ -290,13 +330,9 @@ await Promise.all([
   }
 }
 
-@media (max-width: 380px) {
-  .logo-image-wrapper :deep(.logo-lekala) {
-    width: 76px;
-  }
-
+@media (max-width: 520px) {
   .car-link {
-    min-width: 40px;
+    min-width: 36px;
   }
 
   .car-link :deep(.label) {
@@ -305,6 +341,31 @@ await Promise.all([
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 460px) {
+  .header-links :deep(.header-icon-link) {
+    min-width: 36px;
+    min-height: 40px;
+  }
+
+  .header-links :deep(.label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 380px) {
+  .logo-image-wrapper :deep(.logo-lekala) {
+    width: 76px;
+  }
+
+  .catalog-button .v-icon {
+    display: none;
   }
 }
 

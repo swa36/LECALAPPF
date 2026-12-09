@@ -1,4 +1,5 @@
 from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404
 from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -144,6 +145,11 @@ class VehicleSummarySerializer(serializers.Serializer):
     path = serializers.CharField()
 
 
+class CartItemReferenceSerializer(serializers.Serializer):
+    product = serializers.SlugField()
+    applicability = serializers.IntegerField(allow_null=True)
+
+
 class ProductCardSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["product"], default="product", read_only=True)
     path = serializers.SerializerMethodField()
@@ -152,6 +158,7 @@ class ProductCardSerializer(serializers.Serializer):
     price = CardPriceField(source="*")
     image = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
+    cart_item = serializers.SerializerMethodField()
 
     def get_path(self, product) -> str:
         return product_path(product)
@@ -164,6 +171,10 @@ class ProductCardSerializer(serializers.Serializer):
     def get_vehicle(self, product):
         return None
 
+    @extend_schema_field(CartItemReferenceSerializer)
+    def get_cart_item(self, product):
+        return {"product": product.slug, "applicability": None}
+
 
 class LinkCardSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["link"], default="link", read_only=True)
@@ -173,6 +184,7 @@ class LinkCardSerializer(serializers.Serializer):
     price = CardPriceField(source="product")
     image = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
+    cart_item = serializers.SerializerMethodField()
 
     def get_path(self, link) -> str:
         return link_path(link)
@@ -183,6 +195,10 @@ class LinkCardSerializer(serializers.Serializer):
     @extend_schema_field(VehicleSummarySerializer)
     def get_vehicle(self, link):
         return {"title": vehicle_title(link.generation), "path": generation_path(link.generation)}
+
+    @extend_schema_field(CartItemReferenceSerializer)
+    def get_cart_item(self, link):
+        return {"product": link.product.slug, "applicability": link.pk}
 
 
 class ProductImageSerializer(serializers.Serializer):
@@ -223,6 +239,7 @@ class ProductDetailSerializer(serializers.Serializer):
     video_url = serializers.URLField(allow_null=True)
     vehicles = VehicleSummarySerializer(many=True)
     vehicle = serializers.SerializerMethodField()
+    cart_item = serializers.SerializerMethodField()
     seo = SeoSerializer()
 
     # Вложенный enum сохраняет прежние имена enum-компонентов списка.
@@ -234,6 +251,10 @@ class ProductDetailSerializer(serializers.Serializer):
     def get_vehicle(self, data):
         return None
 
+    @extend_schema_field(CartItemReferenceSerializer)
+    def get_cart_item(self, data):
+        return {"product": data["slug"], "applicability": None}
+
 
 class LinkDetailSerializer(ProductDetailSerializer):
     vehicle = ProductVehicleSerializer()
@@ -241,6 +262,19 @@ class LinkDetailSerializer(ProductDetailSerializer):
     @extend_schema_field({"type": "string", "allOf": [{"enum": ["link"]}]})
     def get_kind(self, data):
         return "link"
+
+    @extend_schema_field(CartItemReferenceSerializer)
+    def get_cart_item(self, data):
+        # Представление передаёт путь поколения, по которому выбиралась связка.
+        _, make, model, generation = data["vehicle"]["generation"]["path"].strip("/").split("/")
+        link_ids = data["product"].applicability.values_list("pk", flat=True)
+        link_id = get_object_or_404(
+            link_ids,
+            generation__car_model__make__slug=make,
+            generation__car_model__slug=model,
+            generation__slug=generation,
+        )
+        return {"product": data["slug"], "applicability": link_id}
 
 
 class ProductDetailErrorSerializer(serializers.Serializer):

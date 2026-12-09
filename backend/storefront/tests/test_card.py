@@ -52,6 +52,7 @@ class ProductDetailTests(MediaMixin, TestCase):
             ],
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
             "attributes": [], "video_url": None, "vehicles": [], "vehicle": None,
+            "cart_item": {"product": film.slug, "applicability": None},
             "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False},
         })
 
@@ -111,6 +112,21 @@ class ProductDetailTests(MediaMixin, TestCase):
         self.assertEqual(general["canonical"], f"/product/{film.slug}/")
         self.assertIs(fitment.get("noindex"), False)
         self.assertEqual(fitment["canonical"], path)
+
+    def test_cart_item_preserves_the_selected_link(self):
+        film = product("Плёнка")
+        first = link(film)
+        second = link(film, generation="II")
+        for path, applicability in (
+            (f"/products/{film.slug}/", None),
+            (f"/cars/aito/m5/i/{film.slug}/", first.pk),
+            (f"/cars/aito/m5/ii/{film.slug}/", second.pk),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.detail(f"/api/v1{path}")["cart_item"],
+                    {"product": film.slug, "applicability": applicability},
+                )
 
     def test_product_without_links_indexable(self):
         film = product("Плёнка")

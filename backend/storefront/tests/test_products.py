@@ -45,6 +45,7 @@ class ProductListTests(MediaMixin, TestCase):
                 {
                     "kind": "product", "path": f"/product/{item.slug}/", "name": item.name,
                     "article": item.article_1C, "price": 1000, "image": None, "vehicle": None,
+                    "cart_item": {"product": item.slug, "applicability": None},
                 }
                 for item in (root_product, leaf_product)
             ],
@@ -83,6 +84,7 @@ class ProductListTests(MediaMixin, TestCase):
             "kind": "link", "path": f"/cars/aito/m5/i/{film.slug}/", "name": fitment.site_name,
             "article": film.article_1C, "price": 1250.50, "image": main_photo.image.url,
             "vehicle": {"title": "AITO M5 I 2023-", "path": "/cars/aito/m5/i/"},
+            "cart_item": {"product": film.slug, "applicability": fitment.pk},
         }])
 
     def test_link_image_falls_back_to_product_image(self):

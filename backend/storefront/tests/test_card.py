@@ -44,7 +44,7 @@ class ProductDetailTests(MediaMixin, TestCase):
         self.assertEqual(self.detail(f"/api/v1/products/{film.slug}/"), {
             "kind": "product", "slug": film.slug, "path": path, "name": film.name,
             "article": film.article_1C, "price": 1250.50, "description": "",
-            "production_time": "Изготавливаем под заказ", "images": [],
+            "production_time": "В наличии", "images": [],
             "category": {"name": leaf.name, "path": f"/catalog/{leaf.slug_path}/"},
             "breadcrumbs": [
                 {"name": root.name, "path": f"/catalog/{root.slug_path}/"},

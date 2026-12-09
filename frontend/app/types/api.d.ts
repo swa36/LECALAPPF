@@ -785,7 +785,7 @@ export interface operations {
                 make?: string;
                 /** @description Slug модели. Требует make. */
                 model?: string;
-                ordering?: "-price" | "name" | "price";
+                ordering?: "-price" | "name" | "new" | "price";
                 /** @description Номер страницы. */
                 page?: number;
                 /** @description Размер страницы. Максимум 96. */

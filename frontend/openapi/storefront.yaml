@@ -295,6 +295,7 @@ paths:
           enum:
           - -price
           - name
+          - new
           - price
           default: name
       - in: query

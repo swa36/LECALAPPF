@@ -1,4 +1,9 @@
 export const defaultBannerSubtitle = 'Готовые лекала PPF под вашу машину: вырезаны по точному шаблону, клеятся без ножа на кузове.'
+export const NEW_PRODUCTS_PAGE_SIZE = 12
+
+export function newProductsQuery(page: number) {
+  return { ordering: 'new' as const, page, page_size: NEW_PRODUCTS_PAGE_SIZE }
+}
 
 export function homeSectionData<T>(data: T, error: unknown): T | undefined {
   return error ? undefined : data

@@ -4,7 +4,7 @@ import type { components } from '~/types/api'
 
 const props = defineProps<{
   listing: { results: components['schemas']['Card'][]; page: number; pages: number }
-  pageTo: (page: number) => RouteLocationRaw
+  pageTo?: (page: number) => RouteLocationRaw
   compact?: boolean
 }>()
 const emit = defineEmits<{ 'page-navigated': [] }>()
@@ -18,6 +18,7 @@ async function followPage(event: MouseEvent, navigate: (event: MouseEvent) => Pr
 }
 
 async function navigatePage(page: number) {
+  if (!props.pageTo) return
   const failure = await router.push(props.pageTo(page))
   if (!failure) emit('page-navigated')
 }
@@ -33,7 +34,7 @@ async function navigatePage(page: number) {
     <slot name="empty" />
   </div>
   <v-pagination
-    v-if="listing.pages > 1"
+    v-if="pageTo && listing.pages > 1"
     :model-value="listing.page"
     :length="listing.pages"
     :total-visible="5"
@@ -45,7 +46,7 @@ async function navigatePage(page: number) {
     @update:model-value="navigatePage"
   >
     <template #item="{ key, isActive, page, props: buttonProps }">
-      <NuxtLink v-if="typeof key === 'number'" :to="pageTo(key)" no-prefetch custom v-slot="{ href, navigate }">
+      <NuxtLink v-if="typeof key === 'number'" :to="pageTo?.(key)" no-prefetch custom v-slot="{ href, navigate }">
         <v-btn
           :ref="buttonProps.ref"
           v-bind="paginationButton"
@@ -65,7 +66,7 @@ async function navigatePage(page: number) {
     <template v-for="{ slot, offset } in directions" #[slot]="control">
       <NuxtLink
         v-if="!control.disabled"
-        :to="pageTo(listing.page + offset)"
+        :to="pageTo?.(listing.page + offset)"
         no-prefetch
         custom
         v-slot="{ href, navigate }"

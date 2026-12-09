@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import uuid4
 
@@ -7,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
-from catalog.models import Zone
+from catalog.models import Product, Zone
 from storefront.tests.factories import MediaMixin, category, link, product
 
 
@@ -169,6 +170,34 @@ class ProductListTests(MediaMixin, TestCase):
                         [(item.article_1C, price) for item, price in expected],
                     )
 
+    def test_ordering_new_puts_recent_first_and_undated_last(self):
+        recent = product("Новинка")
+        older = product("Ранний товар")
+        first_undated = product("Первый товар без даты")
+        last_undated = product("Последний товар без даты")
+        Product.objects.filter(pk=recent.pk).update(created_at=datetime(2026, 12, 8, tzinfo=timezone.utc))
+        Product.objects.filter(pk=older.pk).update(created_at=datetime(2026, 12, 7, tzinfo=timezone.utc))
+        Product.objects.filter(pk__in=[first_undated.pk, last_undated.pk]).update(created_at=None)
+        expected = [recent, older, last_undated, first_undated]
+        for item in (recent, older, first_undated, last_undated):
+            link(item)
+
+        for params in ({}, {"make": "aito"}):
+            with self.subTest(params=params):
+                first = self.listing(**params, ordering="new", page_size=3)
+                second = self.listing(**params, ordering="new", page_size=3, page=2)
+                self.assertEqual(
+                    [card["article"] for card in first["results"] + second["results"]],
+                    [item.article_1C for item in expected],
+                )
+
+    def test_unknown_ordering_still_400(self):
+        response = self.api.get(self.url, {"ordering": "unknown"})
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.headers["Content-Type"], "application/json")
+        self.assertIn("detail", response.json())
+
     def test_bad_params(self):
         film = product("Плёнка")
         link(film)
@@ -179,7 +208,6 @@ class ProductListTests(MediaMixin, TestCase):
             ({"model": "m5"}, 400),
             ({"generation": "i"}, 400),
             ({"make": "aito", "generation": "i"}, 400),
-            ({"ordering": "unknown"}, 400),
             ({"category": "unknown"}, 404),
             ({"make": "unknown"}, 404),
             ({"make": "aito", "model": "unknown"}, 404),

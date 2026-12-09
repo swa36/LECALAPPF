@@ -4,6 +4,10 @@ import * as home from '../app/utils/home.ts'
 
 const { firstParagraphText } = home
 
+test('Для второй страницы новинок запрашивает 12 товаров от новых к старым', () => {
+  assert.deepEqual(home.newProductsQuery(2), { ordering: 'new', page: 2, page_size: 12 })
+})
+
 test('Берёт первый содержательный абзац для описания главной', () => {
   const html = '<h2>О магазине</h2><p>&nbsp;</p>'
     + '<P class="intro">Лекала <strong>PPF</strong>&nbsp;для авто.<br>Доставляем по России.</P>'

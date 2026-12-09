@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useApiPage } from '~/composables/useApiPage'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
+import { useStorefrontApi } from '~/composables/useStorefrontApi'
 import type { components } from '~/types/api'
 import { formatCount } from '~/utils/format'
-import { defaultBannerSubtitle, firstParagraphText, homeSectionData } from '~/utils/home'
+import { defaultBannerSubtitle, firstParagraphText, homeSectionData, newProductsQuery } from '~/utils/home'
 import { absoluteSiteUrl } from '~/utils/seo'
 
 type Home = components['schemas']['Home']
 type PageDetail = components['schemas']['PageDetail']
+type ProductList = components['schemas']['ProductList']
 
 const makeLimit = 20
 const benefits = [
@@ -20,6 +22,9 @@ const benefits = [
 const api = useStorefrontApi()
 const homeRequest = useApiPage<Home>('home', '/api/v1/home/')
 const categoryRequest = useCategoriesRoots()
+const newProductsRequest = useAsyncData('home-new-products', () => {
+  return api.get<ProductList>('/api/v1/products/', newProductsQuery(1))
+})
 const aboutRequest = useAsyncData('home-about', async () => {
   const { content } = await api.get<PageDetail>('/api/v1/pages/home/')
   return { content }
@@ -28,11 +33,13 @@ const aboutRequest = useAsyncData('home-about', async () => {
 const needsCategories = !categoryRequest.data.value && (!import.meta.server || !categoryRequest.error.value)
 const [home] = await Promise.all([
   homeRequest,
+  newProductsRequest,
   aboutRequest,
   needsCategories ? categoryRequest.execute() : undefined,
 ])
 
 const categories = computed(() => homeSectionData(categoryRequest.data.value, categoryRequest.error.value))
+const newProducts = computed(() => homeSectionData(newProductsRequest.data.value, newProductsRequest.error.value))
 const about = computed(() => homeSectionData(aboutRequest.data.value, aboutRequest.error.value)?.content.trim() ?? '')
 const makeCount = computed(() => home.value?.makes.length ?? 0)
 const showMakesLabel = computed(() => {
@@ -81,6 +88,8 @@ function categoryIcon(name: string) {
       </div>
     </section>
 
+    <NewProducts v-if="newProducts?.results.length" :initial="newProducts" />
+
     <section v-if="categories?.length" aria-labelledby="home-catalog-title">
       <h2 id="home-catalog-title">Каталог</h2>
       <ul class="category-grid">
@@ -119,7 +128,8 @@ function categoryIcon(name: string) {
   gap: 28px;
 }
 
-.home h2 {
+.home h2,
+.home :deep(#home-new-products-title) {
   margin-bottom: 14px;
   font-size: clamp(1.125rem, 3vw, 1.375rem);
   font-weight: 700;

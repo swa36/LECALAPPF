@@ -27,7 +27,7 @@ from storefront.visibility import is_visible, visible_links, visible_products
 from vehicles.models import CarModel, Generation, Make
 
 
-ORDERINGS = ("name", "price", "-price")
+ORDERINGS = ("name", "price", "-price", "new")
 
 
 class ZoneFacetSerializer(serializers.Serializer):
@@ -113,7 +113,7 @@ def product_list(request):
     params = request.query_params
     ordering = params.get("ordering", "name")
     if ordering not in ORDERINGS:
-        raise ValidationError({"detail": "Допустимый порядок сортировки: name, price или -price."})
+        raise ValidationError({"detail": "Допустимый порядок сортировки: name, price, -price или new."})
 
     car_filter = _car_filter(params)
     if car_filter:
@@ -140,11 +140,15 @@ def product_list(request):
             raise NotFound()
         qs = qs.filter(**{f"{relation}zones__slug": zone_slug})
 
-    sort_field = name_field
-    if ordering != "name":
+    if ordering == "new":
+        sort_fields = (F(f"{relation}created_at").desc(nulls_last=True), "-pk")
+    elif ordering in ("price", "-price"):
         price = NullIf(F(f"{relation}prices__retail_price"), Value(0))
         sort_field = price.desc(nulls_last=True) if ordering == "-price" else price.asc(nulls_last=True)
-    qs = card_queryset(qs.order_by(sort_field, "pk"))
+        sort_fields = (sort_field, "pk")
+    else:
+        sort_fields = (name_field, "pk")
+    qs = card_queryset(qs.order_by(*sort_fields))
     paginator = StorefrontPagination()
     items = paginator.paginate_queryset(qs, request)
     cards = card_serializer(items, many=True).data

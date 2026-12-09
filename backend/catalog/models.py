@@ -89,6 +89,7 @@ class Product(models.Model):
     stock = models.PositiveIntegerField(verbose_name='Остаток', default=0)
     is_archive = models.BooleanField(default=False, db_index=True,
                                      verbose_name='Архив (нет в выгрузке 1С)')
+    created_at = models.DateTimeField(auto_now_add=True, null=True, db_index=True)
     category = TreeForeignKey(Category, null=True, on_delete=models.PROTECT, related_name='category',
                               verbose_name='Категория')
     zones = models.ManyToManyField(Zone, blank=True, related_name='products', verbose_name='Зоны оклейки')

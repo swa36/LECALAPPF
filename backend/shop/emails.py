@@ -43,3 +43,12 @@ def send_order_created_emails(order):
             send_shop_email(template, recipients, context)
         except OSError:
             logger.warning("Не удалось отправить письмо о заказе %s (%s).", order.number, template)
+
+
+def send_order_paid_emails(order):
+    context = {"order": order}
+    for recipients in ([order.email], settings.SHOP_MANAGER_EMAILS):
+        try:
+            send_shop_email("order_paid", recipients, context)
+        except OSError:
+            logger.warning("Не удалось отправить письмо об оплате заказа %s.", order.number)

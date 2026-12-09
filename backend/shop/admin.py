@@ -1,8 +1,9 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
+from django.utils.html import format_html
 
-from shop.models import Customer, SiteOrder, SiteOrderItem
+from shop.models import Customer, InvoiceSettings, SiteOrder, SiteOrderItem
 from shop.tasks import send_site_order_to_1c
 
 
@@ -36,7 +37,8 @@ class SiteOrderAdmin(admin.ModelAdmin):
     list_filter = ("payment_method", "status", "delivery_method", "exchange_1c", "created_at")
     search_fields = ("number", "last_name", "email", "phone", "inn", "organization")
     fields = readonly_fields = (
-        "number", "created_at", "status", "payment_method", "paid_at", "exchange_1c",
+        "number", "created_at", "status", "payment_method", "paid_at", "payment_transaction_id", "payment_link",
+        "exchange_1c",
         "user", "last_name", "first_name", "email", "phone", "inn", "organization",
         "goods_total", "delivery_price", "total", "delivery_method", "city", "city_guid", "address",
         "point_code", "point_address", "tariff_id", "tariff_name", "provider", "comment",
@@ -55,6 +57,10 @@ class SiteOrderAdmin(admin.ModelAdmin):
     def buyer(self, order):
         return order.organization or f"{order.last_name} {order.first_name}"
 
+    @admin.display(description="Ссылка на оплату")
+    def payment_link(self, order):
+        return format_html('<a href="{}">{}</a>', order.payment_url, order.payment_url) if order.payment_url else None
+
     @admin.action(description="Отправить в 1С сейчас", permissions=["change"])
     def send_to_1c(self, request, queryset):
         order_ids = list(queryset.values_list("pk", flat=True))
@@ -67,3 +73,9 @@ class SiteOrderAdmin(admin.ModelAdmin):
                 f"Пропущено или не удалось передать в 1С: {len(order_ids) - sent}.",
                 level=messages.WARNING,
             )
+
+
+@admin.register(InvoiceSettings)
+class InvoiceSettingsAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return super().has_add_permission(request) and not InvoiceSettings.objects.exists()

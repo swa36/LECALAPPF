@@ -116,6 +116,9 @@ class SiteOrder(models.Model):
     payment_method = models.CharField("Способ оплаты", max_length=7, choices=PaymentMethod.choices)
     status = models.CharField("Статус", max_length=8, choices=Status.choices, default=Status.NEW)
     paid_at = models.DateTimeField("Дата оплаты", null=True, blank=True)
+    payment_transaction_id = models.CharField(
+        "Транзакция CloudPayments", max_length=64, unique=True, null=True, editable=False,
+    )
     payment_token = models.UUIDField("Токен оплаты", default=uuid4, unique=True, editable=False)
     receipt_consent_at = models.DateTimeField("Дата согласия на чек", null=True, blank=True)
     personal_data_consent_at = models.DateTimeField("Дата согласия на обработку персональных данных")
@@ -132,6 +135,12 @@ class SiteOrder(models.Model):
     @property
     def ready_for_1c(self):
         return self.payment_method == self.PaymentMethod.INVOICE or self.status == self.Status.PAID
+
+    @property
+    def payment_url(self):
+        if self.payment_method == self.PaymentMethod.CARD:
+            return f"{settings.SITE_URL.rstrip('/')}/pay/{self.payment_token}/"
+        return ""
 
     def __str__(self):
         return self.number or "Заказ сайта"
@@ -156,3 +165,36 @@ class SiteOrderItem(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class InvoiceSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    company_name = models.CharField("Получатель", max_length=255)
+    inn = models.CharField(
+        "ИНН", max_length=12, validators=[RegexValidator(r"\A[0-9]{10}(?:[0-9]{2})?\Z")],
+    )
+    kpp = models.CharField("КПП", max_length=9, blank=True, validators=[RegexValidator(r"\A[0-9]{9}\Z")])
+    address = models.CharField("Адрес", max_length=500)
+    bank_name = models.CharField("Банк получателя", max_length=255)
+    bik = models.CharField("БИК", max_length=9, validators=[RegexValidator(r"\A[0-9]{9}\Z")])
+    account = models.CharField("Расчётный счёт", max_length=20, validators=[RegexValidator(r"\A[0-9]{20}\Z")])
+    corr_account = models.CharField(
+        "Корреспондентский счёт", max_length=20, validators=[RegexValidator(r"\A[0-9]{20}\Z")],
+    )
+    invoice_valid_days = models.PositiveSmallIntegerField(
+        "Срок действия счёта, дней", default=3, validators=[MinValueValidator(1)],
+    )
+    vat_rate = models.DecimalField(
+        "Ставка НДС, %", max_digits=5, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(100)], help_text="Пустое поле означает «Без НДС».",
+    )
+    logo = models.ImageField("Логотип", upload_to="shop/invoice/", blank=True)
+    signature = models.ImageField("Подпись и печать", upload_to="shop/invoice/", blank=True)
+
+    class Meta:
+        verbose_name = "Реквизиты для счёта"
+        verbose_name_plural = "Реквизиты для счёта"
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name="shop_invoice_settings_singleton")]
+
+    def __str__(self):
+        return self.company_name

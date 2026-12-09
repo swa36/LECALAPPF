@@ -420,6 +420,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{number}/invoice/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orders_invoice_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{number}/payment-data/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orders_payment_data_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pages/": {
         parameters: {
             query?: never;
@@ -446,6 +478,86 @@ export interface paths {
         get: operations["pages_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pay/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pay_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pay/{token}/invoice/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pay_invoice_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pay/{token}/payment-data/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pay_payment_data_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/cloudpayments/options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["payments_cloudpayments_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/cloudpayments/pay/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["payments_cloudpayments_pay_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -622,6 +734,20 @@ export interface components {
             region: string;
             city_guid: string;
         };
+        CloudPaymentsNotification: {
+            InvoiceId: string;
+            /** Format: double */
+            Amount: number;
+            TransactionId: string;
+            /** Format: email */
+            AccountId?: string;
+            Currency?: string;
+            Status: string;
+            OperationType?: string;
+        };
+        CloudPaymentsResponse: {
+            code: number;
+        };
         /**
          * @description * `prices_changed` - prices_changed
          * @enum {string}
@@ -652,6 +778,11 @@ export interface components {
             name: string;
             path: string;
         };
+        /**
+         * @description * `RUB` - RUB
+         * @enum {string}
+         */
+        CurrencyEnum: "RUB";
         DeliveryError: {
             detail: string;
         };
@@ -818,12 +949,26 @@ export interface components {
             inn?: (string) | null;
             organization?: string | null;
         };
+        PaymentData: {
+            public_id: string;
+            description: string;
+            /** Format: double */
+            amount: number;
+            currency: components["schemas"]["CurrencyEnum"];
+            invoice_id: string;
+            /** Format: email */
+            account_id: string;
+            receipt: components["schemas"]["Receipt"];
+        };
         /**
          * @description * `card` - Карта онлайн
          *     * `invoice` - Счёт
          * @enum {string}
          */
         PaymentMethodEnum: "card" | "invoice";
+        PaymentOptions: {
+            public_id: string | null;
+        };
         Pickup: {
             enabled: boolean;
             address: string;
@@ -912,6 +1057,42 @@ export interface components {
         ProductZone: {
             slug: string;
             name: string;
+        };
+        PublicOrder: {
+            number: string;
+            status: components["schemas"]["StatusEnum"];
+            /** Format: double */
+            total: number;
+            items: components["schemas"]["PublicOrderItem"][];
+        };
+        PublicOrderItem: {
+            name: string;
+            quantity: number;
+            /** Format: double */
+            price: number;
+        };
+        Receipt: {
+            Items: components["schemas"]["ReceiptLine"][];
+            taxationSystem: number;
+            /** Format: email */
+            email: string;
+            phone: string;
+            amounts: components["schemas"]["ReceiptAmounts"];
+        };
+        ReceiptAmounts: {
+            /** Format: double */
+            electronic: number;
+        };
+        ReceiptLine: {
+            label: string;
+            /** Format: double */
+            price: number;
+            quantity: number;
+            /** Format: double */
+            amount: number;
+            vat: number | null;
+            method: number;
+            object: number;
         };
         Register: {
             first_name: string;
@@ -2075,6 +2256,80 @@ export interface operations {
             };
         };
     };
+    orders_invoice_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    orders_payment_data_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentData"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
     pages_list: {
         parameters: {
             query?: never;
@@ -2119,6 +2374,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PageNotFound"];
+                };
+            };
+        };
+    };
+    pay_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicOrder"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    pay_invoice_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    pay_payment_data_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentData"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    payments_cloudpayments_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOptions"];
+                };
+            };
+        };
+    };
+    payments_cloudpayments_pay_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Content-HMAC": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudPaymentsNotification"];
+                "application/x-www-form-urlencoded": components["schemas"]["CloudPaymentsNotification"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudPaymentsResponse"];
                 };
             };
         };

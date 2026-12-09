@@ -10,3 +10,4 @@
 Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}
 Оплата: {{ order.get_payment_method_display }}
 {% if order.payment_method == "invoice" %}Сумма счёта — {{ order.goods_total }} ₽. Доставка оплачивается при получении.{% endif %}
+{% if order.payment_url %}Оплатить заказ: {{ order.payment_url }}{% endif %}

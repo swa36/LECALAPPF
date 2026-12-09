@@ -866,6 +866,71 @@ paths:
               schema:
                 $ref: '#/components/schemas/AccountError'
           description: Заказ не найден.
+  /api/v1/orders/{number}/invoice/:
+    get:
+      operationId: orders_invoice_retrieve
+      parameters:
+      - in: path
+        name: number
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+  /api/v1/orders/{number}/payment-data/:
+    get:
+      operationId: orders_payment_data_retrieve
+      parameters:
+      - in: path
+        name: number
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentData'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
   /api/v1/pages/:
     get:
       operationId: pages_list
@@ -909,6 +974,143 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PageNotFound'
+          description: ''
+  /api/v1/pay/{token}/:
+    get:
+      operationId: pay_retrieve
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pay
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicOrder'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+  /api/v1/pay/{token}/invoice/:
+    get:
+      operationId: pay_invoice_retrieve
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pay
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+  /api/v1/pay/{token}/payment-data/:
+    get:
+      operationId: pay_payment_data_retrieve
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - pay
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentData'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: ''
+  /api/v1/payments/cloudpayments/options/:
+    get:
+      operationId: payments_cloudpayments_options_retrieve
+      tags:
+      - payments
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentOptions'
+          description: ''
+  /api/v1/payments/cloudpayments/pay/:
+    post:
+      operationId: payments_cloudpayments_pay_create
+      parameters:
+      - in: header
+        name: Content-HMAC
+        schema:
+          type: string
+        required: true
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloudPaymentsNotification'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CloudPaymentsNotification'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloudPaymentsResponse'
           description: ''
   /api/v1/products/:
     get:
@@ -1382,6 +1584,43 @@ components:
       - city_guid
       - name
       - region
+    CloudPaymentsNotification:
+      type: object
+      properties:
+        InvoiceId:
+          type: string
+          maxLength: 23
+        Amount:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        TransactionId:
+          type: string
+          maxLength: 64
+        AccountId:
+          type: string
+          format: email
+        Currency:
+          type: string
+        Status:
+          type: string
+        OperationType:
+          type: string
+      required:
+      - Amount
+      - InvoiceId
+      - Status
+      - TransactionId
+    CloudPaymentsResponse:
+      type: object
+      properties:
+        code:
+          type: integer
+      required:
+      - code
     CodeEnum:
       enum:
       - prices_changed
@@ -1456,6 +1695,11 @@ components:
       required:
       - name
       - path
+    CurrencyEnum:
+      enum:
+      - RUB
+      type: string
+      description: '* `RUB` - RUB'
     DeliveryError:
       type: object
       properties:
@@ -1951,6 +2195,37 @@ components:
           type: string
           nullable: true
           maxLength: 255
+    PaymentData:
+      type: object
+      properties:
+        public_id:
+          type: string
+        description:
+          type: string
+        amount:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        currency:
+          $ref: '#/components/schemas/CurrencyEnum'
+        invoice_id:
+          type: string
+        account_id:
+          type: string
+          format: email
+        receipt:
+          $ref: '#/components/schemas/Receipt'
+      required:
+      - account_id
+      - amount
+      - currency
+      - description
+      - invoice_id
+      - public_id
+      - receipt
     PaymentMethodEnum:
       enum:
       - card
@@ -1959,6 +2234,14 @@ components:
       description: |-
         * `card` - Карта онлайн
         * `invoice` - Счёт
+    PaymentOptions:
+      type: object
+      properties:
+        public_id:
+          type: string
+          nullable: true
+      required:
+      - public_id
     Pickup:
       type: object
       properties:
@@ -2225,6 +2508,117 @@ components:
       required:
       - name
       - slug
+    PublicOrder:
+      type: object
+      properties:
+        number:
+          type: string
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        total:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicOrderItem'
+      required:
+      - items
+      - number
+      - status
+      - total
+    PublicOrderItem:
+      type: object
+      properties:
+        name:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+          format: double
+          maximum: 100000000
+          minimum: -100000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+      required:
+      - name
+      - price
+      - quantity
+    Receipt:
+      type: object
+      properties:
+        Items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReceiptLine'
+        taxationSystem:
+          type: integer
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        amounts:
+          $ref: '#/components/schemas/ReceiptAmounts'
+      required:
+      - Items
+      - amounts
+      - email
+      - phone
+      - taxationSystem
+    ReceiptAmounts:
+      type: object
+      properties:
+        electronic:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+      required:
+      - electronic
+    ReceiptLine:
+      type: object
+      properties:
+        label:
+          type: string
+        price:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        quantity:
+          type: integer
+        amount:
+          type: number
+          format: double
+          maximum: 10000000000000000000000
+          minimum: -10000000000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        vat:
+          type: integer
+          nullable: true
+        method:
+          type: integer
+        object:
+          type: integer
+      required:
+      - amount
+      - label
+      - method
+      - object
+      - price
+      - quantity
+      - vat
     Register:
       type: object
       properties:

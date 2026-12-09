@@ -4,6 +4,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from catalog.models import Images, Prices
+from shop.pricing import unit_price
 from storefront.paths import generation_path, link_path, product_path
 from vehicles.models import ApplicabilityImage, Generation
 
@@ -130,8 +131,12 @@ class CardPriceField(serializers.DecimalField):
             **kwargs,
         )
 
-    def to_representation(self, value):
-        return super().to_representation(value) if value else None
+    def to_representation(self, product):
+        prices = getattr(product, "prices", None)
+        if prices is None:
+            return None
+        price = unit_price(prices, self.context.get("price_field", "retail_price"))
+        return super().to_representation(price) if price else None
 
 
 class VehicleSummarySerializer(serializers.Serializer):
@@ -144,7 +149,7 @@ class ProductCardSerializer(serializers.Serializer):
     path = serializers.SerializerMethodField()
     name = serializers.CharField()
     article = serializers.CharField(source="article_1C")
-    price = CardPriceField(source="prices.retail_price")
+    price = CardPriceField(source="*")
     image = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
 
@@ -165,7 +170,7 @@ class LinkCardSerializer(serializers.Serializer):
     path = serializers.SerializerMethodField()
     name = serializers.CharField(source="site_name")
     article = serializers.CharField(source="product.article_1C")
-    price = CardPriceField(source="product.prices.retail_price")
+    price = CardPriceField(source="product")
     image = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
 
@@ -207,7 +212,7 @@ class ProductDetailSerializer(serializers.Serializer):
     path = serializers.CharField()
     name = serializers.CharField()
     article = serializers.CharField()
-    price = CardPriceField()
+    price = CardPriceField(source="product")
     description = serializers.CharField(allow_blank=True)
     production_time = serializers.CharField(allow_blank=True)
     images = ProductImageSerializer(many=True)

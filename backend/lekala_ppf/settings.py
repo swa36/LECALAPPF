@@ -40,6 +40,12 @@ DEBUG = env('DEBUG')
 
 ALLOWED_HOSTS = ['*']
 
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
+
 
 # Application definition
 
@@ -69,15 +75,15 @@ INSTALLED_APPS = [
     'onec_stub.apps.OnecStubConfig',
     'storefront.apps.StorefrontConfig',
     'pages.apps.PagesConfig',
+    'shop.apps.ShopConfig',
 ]
 
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.AllowAny'],
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'COERCE_DECIMAL_TO_STRING': False,
-    'UNAUTHENTICATED_USER': None,
 }
 
 SPECTACULAR_SETTINGS = {

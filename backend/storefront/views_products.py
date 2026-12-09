@@ -1,6 +1,7 @@
 from django.db.models import Count, F, Q, Value
-from django.db.models.functions import NullIf
+from django.db.models.functions import Coalesce, NullIf
 from django.shortcuts import get_object_or_404
+from django.views.decorators.vary import vary_on_cookie
 from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 
 from catalog.models import Category, Product, Zone
 from pages.models import SiteSettings
+from shop.pricing import price_field
 from storefront.pagination import StorefrontPagination
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, product_path
 from storefront.serializers import (
@@ -75,6 +77,7 @@ def _zone_facets(qs, relation):
     return [{"slug": slug, "name": name, "count": count} for slug, name, count in rows]
 
 
+@vary_on_cookie
 @extend_schema(
     parameters=[
         OpenApiParameter("category", str, description="Путь категории со всеми родительскими slug."),
@@ -140,10 +143,14 @@ def product_list(request):
             raise NotFound()
         qs = qs.filter(**{f"{relation}zones__slug": zone_slug})
 
+    field = price_field(request.user)
     if ordering == "new":
         sort_fields = (F(f"{relation}created_at").desc(nulls_last=True), "-pk")
     elif ordering in ("price", "-price"):
-        price = NullIf(F(f"{relation}prices__retail_price"), Value(0))
+        retail_price = NullIf(F(f"{relation}prices__retail_price"), Value(0))
+        price = retail_price
+        if field != "retail_price":
+            price = Coalesce(NullIf(F(f"{relation}prices__{field}"), Value(0)), retail_price)
         sort_field = price.desc(nulls_last=True) if ordering == "-price" else price.asc(nulls_last=True)
         sort_fields = (sort_field, "pk")
     else:
@@ -151,7 +158,7 @@ def product_list(request):
     qs = card_queryset(qs.order_by(*sort_fields))
     paginator = StorefrontPagination()
     items = paginator.paginate_queryset(qs, request)
-    cards = card_serializer(items, many=True).data
+    cards = card_serializer(items, many=True, context={"price_field": field}).data
     facets = ProductFacetsSerializer({"zones": zones}).data
     return paginator.get_paginated_response(cards, facets=facets)
 
@@ -209,7 +216,7 @@ def _seo_description(description, name):
     return prefix.rsplit(maxsplit=1)[0]
 
 
-def _detail_response(product, links, link=None):
+def _detail_response(request, product, links, link=None):
     category = product.category
     section_path = category_path(category) if category is not None else None
     images = []
@@ -240,13 +247,12 @@ def _detail_response(product, links, link=None):
 
     images.extend(product.images.exclude(image="").order_by("-main", "pk"))
     attributes, video_url = _attributes_and_video(product)
-    prices = getattr(product, "prices", None)
     data = {
+        "product": product,
         "slug": product.slug,
         "path": path,
         "name": name,
         "article": product.article_1C,
-        "price": prices.retail_price if prices is not None else None,
         "description": product.description,
         "production_time": SiteSettings.load().production_time,
         "images": [{"url": image.image.url, "alt": name} for image in images],
@@ -267,9 +273,10 @@ def _detail_response(product, links, link=None):
             "noindex": link is None and bool(links),
         },
     }
-    return Response(serializer(data).data)
+    return Response(serializer(data, context={"price_field": price_field(request.user)}).data)
 
 
+@vary_on_cookie
 @extend_schema(
     operation_id="products_detail_retrieve",
     responses={200: ProductDetailSerializer, 404: ProductDetailErrorSerializer, 410: ProductDetailErrorSerializer},
@@ -277,9 +284,10 @@ def _detail_response(product, links, link=None):
 @api_view(["GET"])
 def product_detail(request, slug):
     product = _detail_product(slug)
-    return _detail_response(product, _product_links(product))
+    return _detail_response(request, product, _product_links(product))
 
 
+@vary_on_cookie
 @extend_schema(
     operation_id="cars_product_retrieve",
     responses={200: LinkDetailSerializer, 404: LinkDetailNotFoundSerializer, 410: ProductDetailErrorSerializer},
@@ -291,7 +299,7 @@ def link_detail(request, make, model, generation, product_slug):
     for link in links:
         gen = link.generation
         if (gen.car_model.make.slug, gen.car_model.slug, gen.slug) == (make, model, generation):
-            return _detail_response(product, links, link)
+            return _detail_response(request, product, links, link)
     return Response(
         {"detail": "Не найдено", "product_path": product_path(product)},
         status=status.HTTP_404_NOT_FOUND,

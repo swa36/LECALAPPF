@@ -9,6 +9,7 @@ paths:
       tags:
       - cars
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -31,6 +32,7 @@ paths:
       tags:
       - cars
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -62,6 +64,7 @@ paths:
       tags:
       - cars
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -98,6 +101,7 @@ paths:
       tags:
       - cars
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -139,6 +143,7 @@ paths:
       tags:
       - cars
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -172,6 +177,7 @@ paths:
       tags:
       - categories
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -194,6 +200,7 @@ paths:
       tags:
       - categories
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -214,6 +221,7 @@ paths:
       tags:
       - home
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -228,6 +236,7 @@ paths:
       tags:
       - pages
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -250,6 +259,7 @@ paths:
       tags:
       - pages
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -318,6 +328,7 @@ paths:
       tags:
       - products
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -350,6 +361,7 @@ paths:
       tags:
       - products
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -394,6 +406,7 @@ paths:
       tags:
       - search
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -414,6 +427,7 @@ paths:
       tags:
       - sitemap
       security:
+      - cookieAuth: []
       - {}
       responses:
         '200':
@@ -1236,3 +1250,8 @@ components:
       - count
       - name
       - slug
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

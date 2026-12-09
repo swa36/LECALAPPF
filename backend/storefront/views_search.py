@@ -1,3 +1,4 @@
+from django.views.decorators.vary import vary_on_cookie
 from drf_spectacular.utils import (
     OpenApiParameter,
     PolymorphicProxySerializer,
@@ -9,6 +10,7 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from shop.pricing import price_field
 from storefront.pagination import StorefrontPagination
 from storefront.search import load_search_page, normalize_query, search_items, search_vehicles
 from storefront.serializers import CrumbSerializer, LinkCardSerializer, ProductCardSerializer
@@ -26,6 +28,7 @@ class VehicleSuggestionSerializer(CrumbSerializer):
         return suggestion["kind"]
 
 
+@vary_on_cookie
 @extend_schema(
     parameters=[
         OpenApiParameter("q", str, description="Поисковый запрос."),
@@ -63,9 +66,10 @@ def search(request):
 
     paginator = StorefrontPagination()
     page = paginator.paginate_queryset(search_items(words, query=query), request)
+    context = {"price_field": price_field(request.user)}
     cards = []
     for item in load_search_page(page):
         serializer = LinkCardSerializer if isinstance(item, Applicability) else ProductCardSerializer
-        cards.append(serializer(item).data)
+        cards.append(serializer(item, context=context).data)
     vehicles = VehicleSuggestionSerializer(search_vehicles(words), many=True).data
     return paginator.get_paginated_response(cards, query=query, vehicles=vehicles)

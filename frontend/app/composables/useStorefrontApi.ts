@@ -1,21 +1,49 @@
 import { API_RETRY, API_TIMEOUT_MS } from '~/utils/apiPage'
+import { csrfHeader } from '~/utils/csrf'
+
+type ApiQuery = Record<string, string | number | undefined>
+
+type ApiRequestOptions = {
+  method?: 'GET' | 'HEAD' | 'OPTIONS' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  query?: ApiQuery
+  body?: object | string
+}
 
 export function useStorefrontApi() {
   const { apiInternalUrl } = useRuntimeConfig()
   const baseURL = import.meta.server ? apiInternalUrl : ''
+  const requestHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined
+
+  if (import.meta.server) {
+    // У страницы и данных в её SSR-ответе может быть цена покупателя.
+    const vary = useResponseHeader('Vary')
+    const fields = String(vary.value ?? '').split(',').map(field => field.trim()).filter(Boolean)
+    if (!fields.some(field => field === '*' || field.toLowerCase() === 'cookie')) {
+      vary.value = [...fields, 'Cookie'].join(', ')
+    }
+  }
+
+  function request<T>(path: string, { method = 'GET', query, body }: ApiRequestOptions = {}): Promise<T> {
+    const params = Object.fromEntries(
+      Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
+    )
+
+    return $fetch<T>(path, {
+      baseURL,
+      method,
+      body,
+      query: params,
+      credentials: import.meta.client ? 'include' : undefined,
+      headers: import.meta.client && method !== 'GET' ? csrfHeader(document.cookie) : requestHeaders,
+      timeout: import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client,
+      retry: import.meta.client && method === 'GET' ? API_RETRY.client : API_RETRY.server,
+    })
+  }
 
   return {
-    get<T>(path: string, query?: Record<string, string | number | undefined>): Promise<T> {
-      const params = Object.fromEntries(
-        Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
-      )
-
-      return $fetch<T>(path, {
-        baseURL,
-        query: params,
-        timeout: import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client,
-        retry: import.meta.server ? API_RETRY.server : API_RETRY.client,
-      })
+    request,
+    get<T>(path: string, query?: ApiQuery): Promise<T> {
+      return request<T>(path, { query })
     },
   }
 }

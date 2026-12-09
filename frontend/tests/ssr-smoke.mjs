@@ -93,6 +93,10 @@ try {
 await check('Неизвестный товар', '/product/no-such-product/', { status: 404 })
 if (values.archived) await check('Архивный товар', values.archived, { status: 410 })
 
+await check('Доставка', '/delivery/', { marker: /<h1\b/i })
+await check('Старый адрес доставки', '/info/delivery/', { status: 301, location: '/delivery/' })
+await check('Неизвестный адрес верхнего уровня', '/no-such-page/', { status: 404 })
+
 await check('Тёмная тема', '/', {
   headers: { Cookie: 'lekala_theme=dark' },
   marker: /<div\b[^>]*\sclass="v-application\s[^"<>]*\bv-theme--dark\b[^"<>]*"/i,

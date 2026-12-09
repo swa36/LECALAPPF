@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import connection
@@ -7,7 +9,65 @@ from django.urls import reverse
 from rest_framework.test import APIClient
 
 from pages.models import Banner, SiteSettings, StaticPage
+from storefront.paths import page_path
 from storefront.tests.factories import category, link, product
+
+
+class InitialPageTests(TestCase):
+    menu_pages = (
+        ("delivery", "Доставка и возврат", 10),
+        ("payment", "Заказ и оплата", 20),
+        ("wholesale", "Оптовикам", 30),
+        ("about", "О компании", 40),
+        ("contact", "Контакты", 50),
+    )
+    legal_pages = (
+        ("rules", "Договор-оферта", 100),
+        ("policy", "Политика в отношении обработки персональных данных", 100),
+    )
+
+    def test_page_paths(self):
+        self.assertEqual(page_path(SimpleNamespace(slug="delivery")), "/delivery/")
+        self.assertEqual(page_path(SimpleNamespace(slug="foo")), "/info/foo/")
+
+    def test_migration_creates_published_pages_with_clean_content(self):
+        client = APIClient()
+        for slug, title, order in self.menu_pages + self.legal_pages:
+            with self.subTest(slug=slug):
+                page = StaticPage.objects.get(slug=slug)
+                self.assertEqual(page.title, title)
+                self.assertEqual(page.menu_order, order)
+                self.assertTrue(page.is_published)
+                self.assertEqual(page.show_in_menu, slug not in {"rules", "policy"})
+                self.assertTrue(page.content.strip())
+                for forbidden in ("jootoon", "доводчик", "<script"):
+                    self.assertNotIn(forbidden, page.content.lower())
+                if slug in {"rules", "policy"}:
+                    self.assertIn("Прокопов", page.content)
+                    self.assertIn("402916149469", page.content)
+
+                response = client.get(f"/api/v1/pages/{slug}/")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["seo"]["canonical"], f"/{slug}/")
+
+    def test_menu_lists_initial_pages_in_order(self):
+        response = APIClient().get("/api/v1/pages/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [
+            {"slug": slug, "title": title, "path": f"/{slug}/"}
+            for slug, title, _ in self.menu_pages
+        ])
+
+    def test_sitemap_uses_top_level_paths(self):
+        response = APIClient().get("/api/v1/sitemap/")
+
+        self.assertEqual(response.status_code, 200)
+        paths = response.json()["pages"]
+        for slug, _, _ in self.menu_pages + self.legal_pages:
+            with self.subTest(slug=slug):
+                self.assertIn(f"/{slug}/", paths)
+                self.assertNotIn(f"/info/{slug}/", paths)
 
 
 class StaticPageTests(TestCase):
@@ -68,9 +128,10 @@ class StaticPageTests(TestCase):
         self.assertIn("404", responses)
 
     def test_menu_lists_only_menu_pages_in_order(self):
-        StaticPage.objects.create(slug="payment", title="Оплата", show_in_menu=True, menu_order=10)
-        StaticPage.objects.create(slug="delivery", title="Доставка", show_in_menu=True, menu_order=10)
-        StaticPage.objects.create(slug="about", title="Компания", show_in_menu=True, menu_order=20)
+        StaticPage.objects.update(show_in_menu=False)
+        StaticPage.objects.create(slug="oplata", title="Оплата", show_in_menu=True, menu_order=10)
+        StaticPage.objects.create(slug="dostavka", title="Доставка", show_in_menu=True, menu_order=10)
+        StaticPage.objects.create(slug="company", title="Компания", show_in_menu=True, menu_order=20)
         StaticPage.objects.create(slug="other", title="Вне меню", menu_order=1)
         StaticPage.objects.create(
             slug="draft", title="Черновик", show_in_menu=True, is_published=False, menu_order=1,
@@ -80,9 +141,9 @@ class StaticPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [
-            {"slug": "delivery", "title": "Доставка", "path": "/info/delivery/"},
-            {"slug": "payment", "title": "Оплата", "path": "/info/payment/"},
-            {"slug": "about", "title": "Компания", "path": "/info/about/"},
+            {"slug": "dostavka", "title": "Доставка", "path": "/info/dostavka/"},
+            {"slug": "oplata", "title": "Оплата", "path": "/info/oplata/"},
+            {"slug": "company", "title": "Компания", "path": "/info/company/"},
         ])
 
 
@@ -174,7 +235,8 @@ class HomeAndSitemapTests(TestCase):
         link(archived, make="Lada")
         link(archived, generation="II")
         link(product("Hidden item", hidden_child, price=None), model="M7")
-        StaticPage.objects.create(slug="delivery", title="Доставка", show_in_menu=False)
+        StaticPage.objects.update(is_published=False)
+        StaticPage.objects.create(slug="dostavka", title="Доставка", show_in_menu=False)
         StaticPage.objects.create(slug="home", title="О магазине", content="<p>О магазине</p>")
         StaticPage.objects.create(slug="draft", title="Черновик", is_published=False)
 
@@ -186,7 +248,7 @@ class HomeAndSitemapTests(TestCase):
             "cars": ["/cars/aito/", "/cars/aito/m5/", "/cars/aito/m5/i/"],
             "products": ["/product/screen/"],
             "links": ["/cars/aito/m5/i/front/", "/cars/aito/m5/i/rear/"],
-            "pages": ["/info/delivery/"],
+            "pages": ["/info/dostavka/"],
         })
 
     def test_sitemap_query_count(self):

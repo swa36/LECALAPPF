@@ -2,6 +2,7 @@
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import { usePagesMenu } from '~/composables/usePagesMenu'
 import { SITE } from '~/utils/site'
+import { staticPagePath } from '~/utils/staticPages'
 
 const props = defineProps<{ loadNavigation: boolean }>()
 const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
@@ -76,6 +77,10 @@ await Promise.all([
 
       <div class="footer-bottom">
         <p class="footer-copy">© {{ year }} LekalaPPF</p>
+        <nav class="footer-legal" aria-label="Правовые документы">
+          <NuxtLink :to="staticPagePath('rules')">Договор-оферта</NuxtLink>
+          <NuxtLink :to="staticPagePath('policy')">Политика конфиденциальности</NuxtLink>
+        </nav>
       </div>
     </div>
   </footer>
@@ -131,14 +136,16 @@ await Promise.all([
 }
 
 .footer-nav a,
-.footer-contacts a {
+.footer-contacts a,
+.footer-legal a {
   align-self: flex-start;
   color: inherit;
   text-decoration: none;
 }
 
 .footer-nav a:hover,
-.footer-contacts a:hover {
+.footer-contacts a:hover,
+.footer-legal a:hover {
   color: rgb(var(--v-theme-on-footer));
   text-decoration: underline;
 }
@@ -168,13 +175,23 @@ await Promise.all([
 }
 
 .footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
   padding-top: 14px;
   border-top: 1px solid rgba(var(--v-theme-on-footer), 0.14);
+  font-size: 12px;
+}
+
+.footer-legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
 }
 
 .footer-copy {
   color: rgba(var(--v-theme-on-footer), 0.65);
-  font-size: 12px;
 }
 
 @media (max-width: 900px) {

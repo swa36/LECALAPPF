@@ -1,3 +1,6 @@
+TOP_LEVEL_PAGE_SLUGS = ("delivery", "payment", "about", "contact", "wholesale", "rules", "policy")
+
+
 def category_path(category) -> str | None:
     if category.slug_path:
         return f"/catalog/{category.slug_path}/"
@@ -25,4 +28,6 @@ def link_path(link) -> str:
 
 
 def page_path(page) -> str:
+    if page.slug in TOP_LEVEL_PAGE_SLUGS:
+        return f"/{page.slug}/"
     return f"/info/{page.slug}/"

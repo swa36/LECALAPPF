@@ -15,7 +15,7 @@ const baseUrl = new URL(positionals[0])
 const apiBaseUrl = (process.env.NUXT_API_INTERNAL_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 const rows = []
 
-async function check(name, path, { status = 200, marker, headers, location } = {}) {
+async function check(name, path, { status = 200, marker, headers, location, noindex = false } = {}) {
   const row = { Проверка: name, Адрес: path, Результат: 'OK' }
   const started = performance.now()
 
@@ -31,6 +31,10 @@ async function check(name, path, { status = 200, marker, headers, location } = {
 
     assert.equal(response.status, status, `Ожидался HTTP ${status}, получен ${response.status}`)
     if (marker) assert.ok(marker.test(body), `В ответе отсутствует ${marker}`)
+    if (noindex) {
+      const robots = /<meta\b(?=[^>]*\bname="robots")(?=[^>]*\bcontent="noindex\b)[^>]*>/i
+      assert.ok(robots.test(body) || /\bnoindex\b/i.test(response.headers.get('x-robots-tag') ?? ''), 'В ответе отсутствует noindex')
+    }
     if (location) {
       const actual = response.headers.get('location')
       assert.ok(actual, 'Отсутствует заголовок Location')
@@ -96,6 +100,16 @@ if (values.archived) await check('Архивный товар', values.archived,
 await check('Доставка', '/delivery/', { marker: /<h1\b/i })
 await check('Старый адрес доставки', '/info/delivery/', { status: 301, location: '/delivery/' })
 await check('Неизвестный адрес верхнего уровня', '/no-such-page/', { status: 404 })
+
+await check('Вход', '/login/', { marker: /<h1\b/i, noindex: true })
+await check('Регистрация', '/register/', { marker: /<h1\b/i, noindex: true })
+await check('Восстановление пароля', '/password-reset/', { marker: /<h1\b/i, noindex: true })
+await check('Подтверждение сброса пароля', '/password-reset/confirm/', { marker: /<h1\b/i, noindex: true })
+await check('Кабинет без входа', '/account/', {
+  status: 302,
+  location: '/login/?next=/account/',
+  noindex: true,
+})
 
 await check('Тёмная тема', '/', {
   headers: { Cookie: 'lekala_theme=dark' },

@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import { useAccountForm, useAuth } from '~/composables/useAuth'
+import { authReturnPath } from '~/utils/authForm'
+
+useSeoMeta({ title: 'Вход', robots: 'noindex, follow' })
+
+const route = useRoute()
+const router = useRouter()
+const { login } = useAuth()
+const { errors, pending, submit } = useAccountForm('Не удалось войти. Попробуйте ещё раз.')
+const email = ref('')
+const password = ref('')
+const registrationLink = computed(() => ({
+  path: '/register/',
+  query: route.query.next ? { next: authReturnPath(route.query.next) } : {},
+}))
+
+function signIn() {
+  const next = authReturnPath(route.query.next)
+  return submit(async () => {
+    await login(email.value, password.value)
+    password.value = ''
+    await router.replace(next)
+  })
+}
+</script>
+
+<template>
+  <v-card tag="section" aria-labelledby="login-title" max-width="480" class="mx-auto pa-4 pa-sm-6" rounded="lg" variant="flat" border>
+    <h1 id="login-title" class="text-h5 font-weight-bold mb-4">Вход</h1>
+
+    <form method="post" @submit.prevent="signIn">
+      <v-alert v-if="errors.form" role="alert" type="error" variant="tonal" class="mb-4">{{ errors.form }}</v-alert>
+      <v-text-field
+        v-model.trim="email" label="E-mail" type="email" name="email" autocomplete="username"
+        maxlength="254" required variant="outlined" density="comfortable" :error-messages="errors.email"
+      />
+      <v-text-field
+        v-model="password" label="Пароль" type="password" name="password" autocomplete="current-password"
+        required variant="outlined" density="comfortable" :error-messages="errors.password"
+      />
+      <NuxtLink to="/password-reset/" class="text-primary-darken">Восстановить пароль</NuxtLink>
+      <v-btn type="submit" color="primary" block class="mt-4" :loading="pending">Войти</v-btn>
+    </form>
+
+    <div class="mt-4">
+      <NuxtLink :to="registrationLink" class="text-primary-darken">Зарегистрироваться</NuxtLink>
+    </div>
+  </v-card>
+</template>

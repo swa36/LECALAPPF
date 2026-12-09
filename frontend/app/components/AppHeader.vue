@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useAuth } from '~/composables/useAuth'
 import { usePagesMenu } from '~/composables/usePagesMenu'
 import { SITE } from '~/utils/site'
 
 const props = defineProps<{ loadNavigation: boolean }>()
 const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
 const pages = computed(() => pagesRequest?.data.value ?? [])
+const { me, loadSession } = useAuth()
 
 const headerRef = useTemplateRef<HTMLElement>('headerRef')
 const catalogButton = useTemplateRef<HTMLButtonElement>('catalogButton')
@@ -62,7 +64,11 @@ onUnmounted(() => {
   document.documentElement.style.removeProperty('--app-header-height')
 })
 
-await pagesRequest
+await Promise.all([
+  pagesRequest,
+  // При сбое API шапка всё равно показывает ссылку на вход.
+  props.loadNavigation ? loadSession().catch(() => undefined) : undefined,
+])
 </script>
 
 <template>
@@ -109,7 +115,14 @@ await pagesRequest
         </div>
 
         <SearchBox class="search-wrapper" />
-        <HeaderIconLink class="car-link" to="/cars/" icon="mdi-car-side" label="Подбор по авто" />
+        <div class="header-links">
+          <HeaderIconLink class="car-link" to="/cars/" icon="mdi-car-side" label="Подбор по авто" />
+          <HeaderIconLink
+            :to="me ? '/account/' : '/login/'"
+            :icon="me ? 'mdi-account-circle-outline' : 'mdi-login'"
+            :label="me ? 'Кабинет' : 'Войти'"
+          />
+        </div>
       </div>
     </div>
   </header>
@@ -224,6 +237,12 @@ await pagesRequest
   background: rgba(var(--v-theme-on-primary), 0.12);
 }
 
+.header-links {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
 @media (max-width: 767px) {
   .top-container {
     flex-wrap: wrap;
@@ -266,8 +285,26 @@ await pagesRequest
     grid-area: 2 / 1 / 3 / -1;
   }
 
-  .car-link {
+  .header-links {
     grid-area: 1 / 2;
+  }
+}
+
+@media (max-width: 380px) {
+  .logo-image-wrapper :deep(.logo-lekala) {
+    width: 76px;
+  }
+
+  .car-link {
+    min-width: 40px;
+  }
+
+  .car-link :deep(.label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

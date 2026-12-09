@@ -1,5 +1,6 @@
 import os
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from typing import Dict
 
 from catalog.models import (
@@ -14,6 +15,43 @@ from catalog.site_slugs import refresh_category_paths
 from openpyxl import Workbook, load_workbook
 from openpyxl.utils import get_column_letter
 from src.lekala_class.class_1C.ExChange1C import ExChange1C
+
+
+PRICE_FIELDS = frozenset(("cost_price", "wholesale_price", "wholesale_price_2", "wholesale_price_3", "retail_price"))
+
+
+def _price_type_key(name: str) -> str:
+    return "".join(name.lower().replace("ё", "е").split())
+
+
+PRICE_TYPE_SUFFIXES = {
+    _price_type_key(name): suffix
+    for name, suffix in (
+        ("Закупочная", "cost_price"),
+        ("Оптовая", "wholesale_price"),
+        ("Опт2", "wholesale_price_2"),
+        ("Опт3", "wholesale_price_3"),
+        ("Розничная", "retail_price"),
+    )
+}
+
+
+def parse_price(value) -> Decimal:
+    """Цена из 1С: число, строка вида «1 234,50» или null. Непонятное — 0 (на сайте тогда розница)."""
+    if value is None or isinstance(value, bool):
+        return Decimal("0")
+    if isinstance(value, (int, float, Decimal)):
+        text = str(value)
+    else:
+        text = "".join(str(value).split()).replace(",", ".")
+    try:
+        price = Decimal(text)
+    except InvalidOperation:
+        print(f"Непонятная цена из 1С: {value!r} — записан 0")
+        return Decimal("0")
+    if not price.is_finite() or price < 0:
+        return Decimal("0")
+    return price.quantize(Decimal("0.01"))
 
 
 class GetData1C(ExChange1C):
@@ -85,22 +123,24 @@ class GetData1C(ExChange1C):
             print(f"Зоны оклейки не обновлены: {exc}")
 
     def set_type_price(self):
-        suffix_type_price = {
-            "Закупочная": "cost_price",
-            "Оптовая": "wholesale_price",
-            "Опт2": "wholesale_price_2",
-            "Опт3": "wholesale_price_3",
-            "Розничная": "retail_price",
-        }
+        """Виды цен 1С → поля Prices. Незнакомый вид не должен останавливать обмен:
+        он сохраняется без поля (цены не загружаются), а поле можно назначить в админке."""
         data_type_price = self.get_type_price()["value"]
         for item in data_type_price:
-            TypePrices.objects.update_or_create(
+            name = (item.get("description") or "").strip()
+            suffix = PRICE_TYPE_SUFFIXES.get(_price_type_key(name))
+            type_price, created = TypePrices.objects.get_or_create(
                 uuid_1C=item["ref_key"],
-                defaults={
-                    "type_price": item["description"],
-                    "suffix": suffix_type_price[item["description"]],
-                },
+                defaults={"type_price": name, "suffix": suffix or ""},
             )
+            if created:
+                if suffix is None:
+                    print(f"Вид цены «{name}» из 1С не сопоставлен с полем цены — назначьте его в админке")
+                continue
+            type_price.type_price = name
+            if suffix is not None:
+                type_price.suffix = suffix
+            type_price.save(update_fields=["type_price", "suffix"])
 
     def save_image_errors_to_excel(self, data_list, file_path="ошибки_изображений.xlsx"):
         if os.path.exists(file_path):
@@ -205,12 +245,13 @@ class GetData1C(ExChange1C):
                 )
 
                 price_by_type = {
-                    str(price["price_type_key"]): price.get("price", 0)
-                    for price in item.get("prices", [])
+                    str(price.get("price_type_key")): price.get("price")
+                    for price in item.get("prices") or []
                 }
                 price_dict = {
-                    type_price.suffix: price_by_type.get(str(type_price.uuid_1C), 0)
+                    type_price.suffix: parse_price(price_by_type.get(str(type_price.uuid_1C)))
                     for type_price in type_prices
+                    if type_price.suffix in PRICE_FIELDS
                 }
                 Prices.objects.update_or_create(product=product, defaults=price_dict)
 

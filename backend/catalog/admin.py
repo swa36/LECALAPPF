@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django_mptt_admin.admin import DjangoMpttAdmin
 
@@ -100,6 +101,38 @@ class ZoneAdmin(admin.ModelAdmin):
         return False
 
     def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+PRICE_FIELD_CHOICES = [
+    ("", "Не загружать"),
+    ("retail_price", "Розничная цена"),
+    ("wholesale_price", "Оптовая цена"),
+    ("wholesale_price_2", "Оптовая цена 2"),
+    ("wholesale_price_3", "Оптовая цена 3"),
+    ("cost_price", "Закупочная цена"),
+]
+
+
+class TypePricesForm(forms.ModelForm):
+    suffix = forms.ChoiceField(choices=PRICE_FIELD_CHOICES, required=False, label="Поле цены на сайте")
+
+    class Meta:
+        model = TypePrices
+        fields = ["suffix"]
+
+
+@admin.register(TypePrices)
+class TypePricesAdmin(admin.ModelAdmin):
+    """Виды цен приходят из 1С; здесь только сопоставление с полем цены на сайте."""
+    form = TypePricesForm
+    list_display = ["type_price", "suffix"]
+    readonly_fields = ["type_price", "uuid_1C"]
+
+    def has_add_permission(self, request):
         return False
 
     def has_delete_permission(self, request, obj=None):

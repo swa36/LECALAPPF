@@ -1,5 +1,6 @@
 import type { Ref } from 'vue'
 import { toPageError } from '~/utils/apiError'
+import { apiDataKey } from '~/utils/apiPage'
 import { pageSeo, type SeoFields } from '~/utils/seo'
 
 export async function useApiPage<T>(
@@ -11,8 +12,9 @@ export async function useApiPage<T>(
   const { public: { siteUrl } } = useRuntimeConfig()
   const api = useStorefrontApi()
   const getPath = typeof path === 'string' ? () => path : path
-  const request = useAsyncData(key, () => api.get<T>(getPath(), query?.()), {
-    watch: query ? [getPath, query] : [getPath],
+  // Ключ следует за адресом: смена адреса — новая запись данных и новый запрос.
+  const request = useAsyncData(() => apiDataKey(key, getPath()), () => api.get<T>(getPath(), query?.()), {
+    watch: query ? [query] : undefined,
   })
 
   const seo = computed(() => {

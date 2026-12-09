@@ -1,5 +1,6 @@
 import type { components } from '../../app/types/api.d.ts'
 import { pageErrorTitles } from '../../app/utils/apiError.ts'
+import { API_RETRY, API_TIMEOUT_MS } from '../../app/utils/apiPage.ts'
 import { buildSitemapXml } from '../utils/sitemap.ts'
 
 export default defineEventHandler(async (event) => {
@@ -10,6 +11,8 @@ export default defineEventHandler(async (event) => {
   try {
     const data = await $fetch<components['schemas']['Sitemap']>('/api/v1/sitemap/', {
       baseURL: config.apiInternalUrl,
+      timeout: API_TIMEOUT_MS.server,
+      retry: API_RETRY.server,
     })
     xml = buildSitemapXml(data, siteUrl)
   } catch (cause) {

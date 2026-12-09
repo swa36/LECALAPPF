@@ -1,0 +1,54 @@
+# Выкладка на прод после переезда Django в `backend/`
+
+Коммит c24259f перенёс код Django из корня репозитория в `backend/`. `git pull` на сервере
+перенесёт только файлы под git. Неотслеживаемые файлы останутся в корне, и без ручного переноса
+Django не запустится: `lekala_ppf/.env` не найдётся, а фото пропадут, потому что `MEDIA_ROOT` смотрит в пустую `backend/media`.
+
+Сервер: `/var/www/LECALAPPF`, venv `.venv/bin/python`, юниты `gunicorn`, `celery`, `celerybeat`,
+конфиг celery `/etc/systemd/celery.conf`.
+
+## Перед выкладкой
+
+- [ ] `cd /var/www/LECALAPPF && git status --short` — отдельным шагом. Если есть изменённые
+      отслеживаемые файлы, остановиться и разобраться (stash/commit), не делать `reset --hard`.
+- [ ] Записать, что сейчас в юнитах, чтобы было с чем сравнить и куда откатить:
+      `systemctl cat gunicorn celery celerybeat > /root/units-before-backend-move.txt`
+      и `cp /etc/systemd/celery.conf /root/celery.conf.before-backend-move`.
+- [ ] Найти пути к коду в nginx: `grep -rn "LECALAPPF" /etc/nginx/`.
+
+## Выкладка
+
+- [ ] Остановить: `systemctl stop celerybeat celery gunicorn`.
+- [ ] Обновить код (`git pull` / checkout нужной ветки). После этого в корне остаются только
+      неотслеживаемые файлы старых путей.
+- [ ] Перенести неотслеживаемое в `backend/` (каждый пункт — если существует):
+
+      cd /var/www/LECALAPPF
+      mv lekala_ppf/.env backend/lekala_ppf/.env
+      for d in media logs json DATA feed_for_marketplace backup templates; do
+        [ -e "$d" ] && mv "$d" backend/
+      done
+      for d in src/OzonData src/WBData; do [ -e "$d" ] && mv "$d" backend/src/; done
+      [ -e celerybeat-schedule ] && mv celerybeat-schedule* backend/
+      ls lekala_ppf src 2>/dev/null   # должно остаться пусто или только __pycache__
+
+- [ ] Юниты gunicorn, celery и celerybeat: `WorkingDirectory=/var/www/LECALAPPF/backend`.
+      Код пишет в `logs/`, `json/`, `DATA/`, `src/WBData` относительно рабочей папки.
+      Пути к `.venv` остаются прежними (`/var/www/LECALAPPF/.venv/bin/...`).
+      Если в `celery.conf` есть `CELERYD_CHDIR` или пути к логам и pid — поправить так же.
+- [ ] nginx: `alias`/`root` для `/static/` и `/media/` → `/var/www/LECALAPPF/backend/static/`
+      и `/var/www/LECALAPPF/backend/media/`. Проверить `nginx -t`.
+- [ ] `systemctl daemon-reload && systemctl start gunicorn celery celerybeat && systemctl reload nginx`.
+
+## Проверка
+
+- [ ] `cd backend && ../.venv/bin/python manage.py check` — без ошибок.
+- [ ] `journalctl -u gunicorn -u celery -n 50 --no-pager` — нет ImproperlyConfigured и FileNotFoundError.
+- [ ] Админка открывается, фото товаров в админке видны (`/media/...` отдаёт 200).
+- [ ] Фиды: `/ali/ali_feed/`, `/avito/avito_feed/`, `/avito/avito_stock/` отдают XML (читаются из `backend/feed_for_marketplace`).
+- [ ] Через 10–15 минут в `backend/logs/` появляются свежие записи celery-задач.
+
+## Откат
+
+Вернуть юниты и `celery.conf` из сохранённых копий, переместить файлы обратно из `backend/`
+в корень, `git checkout` предыдущего коммита, `systemctl daemon-reload` и перезапуск.

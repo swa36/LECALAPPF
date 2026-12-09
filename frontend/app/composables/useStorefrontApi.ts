@@ -1,3 +1,5 @@
+import { API_RETRY, API_TIMEOUT_MS } from '~/utils/apiPage'
+
 export function useStorefrontApi() {
   const { apiInternalUrl } = useRuntimeConfig()
   const baseURL = import.meta.server ? apiInternalUrl : ''
@@ -8,7 +10,12 @@ export function useStorefrontApi() {
         Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
       )
 
-      return $fetch<T>(path, { baseURL, query: params })
+      return $fetch<T>(path, {
+        baseURL,
+        query: params,
+        timeout: import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client,
+        retry: import.meta.server ? API_RETRY.server : API_RETRY.client,
+      })
     },
   }
 }

@@ -53,8 +53,10 @@ async function getApi(path) {
   return response.json()
 }
 
+const canonicalOf = path => new RegExp(`<link\\b[^>]*\\srel="canonical"[^>]*href="https?://[^"/]+${path}"`, 'i')
 await check('Главная', '/', { marker: /<h1\b/i })
-await check('Марки', '/cars/')
+await check('Главная: canonical без меток', '/?utm_source=test', { marker: canonicalOf('/') })
+await check('Марки: canonical без меток', '/cars/?from=test', { marker: canonicalOf('/cars/') })
 
 try {
   const [make] = await getApi('/cars/')

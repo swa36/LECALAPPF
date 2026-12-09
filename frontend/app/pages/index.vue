@@ -5,6 +5,7 @@ import type { components } from '~/types/api'
 import { toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
 import { defaultBannerSubtitle, firstParagraphText } from '~/utils/home'
+import { absoluteSiteUrl } from '~/utils/seo'
 
 type Home = components['schemas']['Home']
 type PageDetail = components['schemas']['PageDetail']
@@ -51,10 +52,14 @@ const showMakesLabel = computed(() => {
   return makeCount.value === 1 ? 'Показать ' + count : 'Показать все ' + count
 })
 
+const { public: { siteUrl } } = useRuntimeConfig()
+const canonical = absoluteSiteUrl('/', siteUrl)
 useSeoMeta({
   title: 'Готовые лекала PPF для авто и мото',
   description: () => firstParagraphText(about.value) || defaultBannerSubtitle,
+  ogUrl: canonical,
 })
+useHead({ link: [{ rel: 'canonical', href: canonical }] })
 
 function categoryIcon(name: string) {
   const label = name.toLocaleLowerCase('ru-RU')

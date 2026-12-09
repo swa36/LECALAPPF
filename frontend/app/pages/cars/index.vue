@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import { absoluteSiteUrl } from '~/utils/seo'
 
 const title = 'Подбор лекал по марке автомобиля'
 const query = ref<string | null>('')
@@ -10,7 +11,11 @@ const filteredMakes = computed(() => {
   return makes.value?.filter(make => make.name.toLocaleLowerCase('ru-RU').includes(term)) ?? []
 })
 
-useSeoMeta({ title })
+const description = 'Готовые лекала PPF под вашу машину: выберите марку, модель и поколение.'
+const { public: { siteUrl } } = useRuntimeConfig()
+const canonical = absoluteSiteUrl('/cars/', siteUrl)
+useSeoMeta({ title, description, ogTitle: title, ogDescription: description, ogUrl: canonical })
+useHead({ link: [{ rel: 'canonical', href: canonical }] })
 </script>
 
 <template>

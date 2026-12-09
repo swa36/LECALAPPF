@@ -1,0 +1,24 @@
+import type { components } from '../../app/types/api.d.ts'
+import { pageErrorTitles } from '../../app/utils/apiError.ts'
+import { buildSitemapXml } from '../utils/sitemap.ts'
+
+export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig(event)
+  const siteUrl = config.public.siteUrl || getRequestURL(event).origin
+  let xml: string
+
+  try {
+    const data = await $fetch<components['schemas']['Sitemap']>('/api/v1/sitemap/', {
+      baseURL: config.apiInternalUrl,
+    })
+    xml = buildSitemapXml(data, siteUrl)
+  } catch (cause) {
+    throw createError({ statusCode: 503, message: pageErrorTitles[503], cause })
+  }
+
+  setResponseHeaders(event, {
+    'Content-Type': 'application/xml; charset=utf-8',
+    'Cache-Control': 'public, max-age=3600',
+  })
+  return xml
+})

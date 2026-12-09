@@ -42,6 +42,7 @@ jsonschema-specifications==2025.9.1
 kombu==5.5.3
 lxml==5.4.0
 matplotlib-inline==0.1.7
+nh3==0.3.8
 numpy==2.2.6
 openpyxl==3.1.5
 packaging==25.0

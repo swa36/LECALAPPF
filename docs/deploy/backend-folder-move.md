@@ -52,3 +52,7 @@ Django не запустится: `lekala_ppf/.env` не найдётся, а ф
 
 Вернуть юниты и `celery.conf` из сохранённых копий, переместить файлы обратно из `backend/`
 в корень, `git checkout` предыдущего коммита, `systemctl daemon-reload` и перезапуск.
+
+## Зависимости
+
+- [ ] `.venv/bin/pip install -r backend/req.txt` — добавлен `nh3` (очистка HTML инфостраниц).

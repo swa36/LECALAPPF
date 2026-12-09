@@ -456,3 +456,27 @@
 - [ ] **Step 2:** Реализация бэкенда, `pnpm schema && pnpm types`, реализация фронтенда.
 - [ ] **Step 3:** `cd backend && ../.venv/Scripts/python.exe manage.py test --keepdb`, `cd frontend && pnpm test && pnpm build`. Ожидается: OK. Ручная проверка в Chrome — за контролёром.
 - [ ] **Step 4: Коммит.** `Витрина: исправления по проверке в Chrome — шрифт, окно «Каталог», поиск по-русски, корни категорий в SSR`
+
+### Task 12: Отложенные мелочи итоговой проверки
+
+Источник: строки `Final: minor (deferred)` в ledger. Пакеты уже поставил контролёр: `nh3==0.3.8` (в `.venv` и `backend/req.txt`) и `@fontsource-variable/montserrat` (в `frontend/package.json`). Новых зависимостей не добавлять. Бэкенд меняется только в `backend/storefront/` и `backend/pages/`.
+
+**Решения (каждое — тест до кода):**
+- M1. `slugSegment(value: unknown): string` в `frontend/app/utils/routeSlug.ts`: пропускает `/^[a-z0-9][a-z0-9_-]*$/i`, иначе бросает `createError({ statusCode: 404, fatal: true })`. Применить ко всем динамическим параметрам: `cars/[make]`, `[model]`, `[generation]`, `[product]`, `product/[slug]`, `info/[slug]`. Тест: `'..'`, `'.'`, `'a/b'`, `'%2e'`, `''` → 404; `'aito-m5'`, `'i_2'` → как есть.
+- M2. `search._patterns_with_make_aliases`: латинское имя марки вставлять с границами слова PostgreSQL (`\y…\y`). Тест: марка «RAM» с алиасом «рам» и товар «Volkswagen Teramont» — запрос «рама» его не находит; «тойоту» по-прежнему находит Toyota.
+- M3. Подсказки марок (`_make_prefix_matches`) сравнивают алиас с `stem(word)`, как `_alias_slugs`. Тест: «тойоту» → подсказка Toyota.
+- M4. `resolveTheme`: при `pref=system` подсказка `Sec-CH-Prefers-Color-Scheme` важнее cookie `lekala_theme_resolved`; cookie — только без подсказки. Тест в `theme.test.ts`.
+- M5. `sitemap.xml` и `robots.txt`: адрес сайта из запроса — только в dev (`import.meta.dev`). В production при пустом `NUXT_PUBLIC_SITE_URL` — 503 и сообщение в лог. Чистая функция `resolveSiteUrl(configured, requestOrigin, dev): string | null` с тестом.
+- M6. Страница `home` служит блоком «О магазине»: API `sitemap` её не отдаёт (Django-тест), а `/info/home/` даёт 301 на `/`.
+- M7. Главная: сбой `/api/v1/pages/home/` (любой статус) скрывает «О магазине», сбой `categories-roots` скрывает блок разделов; 503 — только если не загрузился `/api/v1/home/`.
+- M8. Список товаров: если в адресе был `zone` или `page > 1`, а API ответил 404 — 302 на тот же путь без `zone` и `page` (сортировка сохраняется). Без них 404 остаётся 404. Тест на чистую функцию разбора.
+- M9. Пагинация — ссылки `<a href="?page=N">` (NuxtLink), а не кнопки; страница 1 — без `page`. Canonical страницы N ≥ 2 — путь с `?page=N` (без фильтров); страница 1 — как сейчас. Тест на функции адреса страницы и canonical.
+- M10. Django: `content` инфостраниц и «О магазине» в API проходит `nh3.clean` (теги по умолчанию nh3 плюс `class` у всех тегов не нужен — только умолчания). Ссылка баннера в API — только если начинается с `/` (но не `//`) или `http://`/`https://`, иначе `null`; в модели `Banner.clean()` — та же проверка с понятной ошибкой в админке. Django-тесты: `<script>`, `onclick`, `javascript:` вырезаны; баннер с `javascript:alert(1)` → `link: null`.
+- M11. Montserrat из `@fontsource-variable/montserrat` (CSS в `nuxt.config.ts`), ссылки на Google Fonts и preconnect убрать. Семейство — `'Montserrat Variable', 'Montserrat', sans-serif` везде, где сейчас `Montserrat`.
+- M12. Страница ошибки 503 не ждёт меню: layout при `useError()` со статусом 503 не запрашивает `pages-menu` и `categories-roots` (рисует шапку и подвал без них). Цель: при подвисшем API ответ 503 за один тайм-аут (≈5 с).
+- M13. Окно «Каталог»: если поиск по маркам ничего не нашёл, справа остаётся последняя выбранная марка (не пустая панель «Каталог»).
+
+- [ ] **Step 1:** Тесты по каждому пункту (Django и `frontend/tests/`) — FAIL.
+- [ ] **Step 2:** Реализация; `pnpm schema && pnpm types`, если поменялась схема.
+- [ ] **Step 3:** `cd backend && ../.venv/Scripts/python.exe manage.py test --keepdb`, `cd frontend && pnpm test && pnpm build` — OK. Ручная проверка — за контролёром.
+- [ ] **Step 4: Коммит.** `Витрина: проверка адресов, безопасный HTML, локальный шрифт, пагинация ссылками и мелкие правки`

@@ -9,7 +9,7 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test": "node --test tests/*.test.ts",
-    "schema": "cd .. && .venv\\Scripts\\python.exe manage.py spectacular --file frontend/openapi/storefront.yaml",
+    "schema": "cd ../backend && ..\\.venv\\Scripts\\python.exe manage.py spectacular --file ../frontend/openapi/storefront.yaml",
     "types": "openapi-typescript openapi/storefront.yaml -o app/types/api.d.ts"
   },
   "dependencies": {

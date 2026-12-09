@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCategoriesTree } from '~/composables/useCategoriesTree'
 import type { components } from '~/types/api'
 
 const api = useStorefrontApi()
@@ -12,7 +13,7 @@ const {
   execute: fetchCategories,
 } = useCategoriesTree()
 
-// На главной шапка, плитки и подвал получают одно дерево уже при SSR.
+// На главной дерево нужно уже при SSR для плиток и подвала. Окно каталога использует те же данные.
 await Promise.all([
   pagesRequest,
   route.path === '/' && !categories.value ? fetchCategories() : undefined,
@@ -56,12 +57,7 @@ useHead({
 
 <template>
   <v-app class="storefront">
-    <AppHeader
-      :pages="pages ?? []"
-      :categories="categories ?? []"
-      :categories-status="categoriesStatus"
-      @load-categories="loadCategories"
-    />
+    <AppHeader :pages="pages ?? []" />
     <v-main class="storefront-main">
       <div class="storefront-container storefront-content">
         <slot />

@@ -4,11 +4,8 @@ import { SITE } from '~/utils/site'
 
 defineProps<{
   pages: components['schemas']['PageMenu'][]
-  categories: components['schemas']['CategoryTree'][]
-  categoriesStatus: 'idle' | 'pending' | 'success' | 'error'
 }>()
 
-const emit = defineEmits<{ loadCategories: [] }>()
 const headerRef = useTemplateRef<HTMLElement>('headerRef')
 const catalogButton = useTemplateRef<HTMLButtonElement>('catalogButton')
 const headerHidden = ref(false)
@@ -36,18 +33,16 @@ function updateHeaderOffset() {
   document.documentElement.style.setProperty('--app-header-height', `${headerRef.value.offsetHeight}px`)
 }
 
-function openCatalog() {
-  catalogOpen.value = true
-  emit('loadCategories')
-}
-
 watch(catalogOpen, (open) => {
   if (open) return
   headerHidden.value = false
   catalogButton.value?.focus({ preventScroll: true })
 }, { flush: 'post' })
 
-watch(() => route.fullPath, () => { headerHidden.value = false })
+watch(() => route.fullPath, () => {
+  catalogOpen.value = false
+  headerHidden.value = false
+})
 
 onMounted(() => {
   updateHeaderOffset()
@@ -101,7 +96,7 @@ onUnmounted(() => {
             aria-haspopup="dialog"
             aria-controls="storefront-catalog"
             :aria-expanded="catalogOpen"
-            @click="openCatalog"
+            @click="catalogOpen = true"
           >
             <v-icon icon="mdi-menu" size="20" aria-hidden="true" />
             Каталог
@@ -114,13 +109,7 @@ onUnmounted(() => {
     </div>
   </header>
 
-  <CatalogMenu
-    v-model="catalogOpen"
-    :categories="categories"
-    :status="categoriesStatus"
-    :pages="pages"
-    @retry="emit('loadCategories')"
-  />
+  <CatalogMenu v-model="catalogOpen" :pages="pages" />
 </template>
 
 <style scoped>

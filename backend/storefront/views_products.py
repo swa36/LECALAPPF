@@ -13,6 +13,7 @@ from pages.models import SiteSettings
 from shop.pricing import price_field
 from storefront.pagination import StorefrontPagination
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, product_path
+from storefront.seo_text import truncate_words
 from storefront.serializers import (
     LinkCardSerializer,
     LinkDetailNotFoundSerializer,
@@ -207,19 +208,6 @@ def _attributes_and_videos(product, categories):
     return attributes, product_videos(urls, categories)
 
 
-def _seo_description(description, name):
-    description = description.strip()
-    if not description:
-        return name
-    limit = 160
-    if len(description) <= limit:
-        return description
-    prefix = description[:limit]
-    if prefix[-1].isspace() or description[limit].isspace():
-        return prefix.rstrip()
-    return prefix.rsplit(maxsplit=1)[0]
-
-
 def _detail_response(request, product, links, link=None):
     category = product.category
     section_path = category_path(category) if category is not None else None
@@ -280,7 +268,7 @@ def _detail_response(request, product, links, link=None):
         "vehicle": vehicle,
         "seo": {
             "title": name,
-            "description": _seo_description(product.description, name),
+            "description": truncate_words(product.description, 160) or name,
             "canonical": path,
             "noindex": link is None and bool(links),
             "image": og_image_url(og_source.image) if og_source else None,

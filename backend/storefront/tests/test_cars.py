@@ -87,7 +87,11 @@ class CarTests(MediaMixin, TestCase):
                 {"name": "M5", "path": "/cars/aito/m5/", "image": main_photo.image.url, "count": 4},
                 {"name": "M7", "path": "/cars/aito/m7/", "image": None, "count": 1},
             ],
-            "seo": {"title": "AITO", "description": "AITO", "canonical": "/cars/aito/", "noindex": False, "image": None},
+            "seo": {
+                "title": "Лекала PPF для AITO",
+                "description": "Готовые лекала для оклейки AITO полиуретановой плёнкой: 2 модели, 5 позиций. В наличии, доставка по России.",
+                "canonical": "/cars/aito/", "noindex": False, "image": None,
+            },
         })
 
         response = self.api.get("/api/v1/cars/aito/m5/")
@@ -106,7 +110,9 @@ class CarTests(MediaMixin, TestCase):
                 {"title": "I 2023-", "years": "2023-", "path": "/cars/aito/m5/i/", "image": older_photo.image.url, "count": 1},
             ],
             "seo": {
-                "title": "AITO M5", "description": "AITO M5", "canonical": "/cars/aito/m5/", "noindex": False,
+                "title": "Лекала PPF для AITO M5",
+                "description": "Готовые лекала для оклейки AITO M5 полиуретановой плёнкой: все поколения, 4 позиции. В наличии, доставка по России.",
+                "canonical": "/cars/aito/m5/", "noindex": False,
                 "image": og_image_url(main_photo.image),
             },
         })
@@ -131,7 +137,8 @@ class CarTests(MediaMixin, TestCase):
                 {"name": "I 2023-", "path": "/cars/aito/m5/i/"},
             ],
             "seo": {
-                "title": "AITO M5 I 2023-", "description": "AITO M5 I 2023-",
+                "title": "Лекала PPF для AITO M5 I 2023-",
+                "description": "Готовые лекала для оклейки AITO M5 I 2023- полиуретановой плёнкой: 1 позиция. В наличии, доставка по России.",
                 "canonical": "/cars/aito/m5/i/", "noindex": False, "image": og_image_url(first.image),
             },
         })

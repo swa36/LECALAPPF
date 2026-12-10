@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from storefront.make_aliases import MAKE_ALIASES
 from storefront.og_image import og_image_url
 from storefront.paths import generation_path, make_path, model_path
+from storefront.seo_text import vehicle_seo
 from storefront.serializers import (
     CarModelDetailSerializer,
     CarNotFoundSerializer,
@@ -66,10 +67,6 @@ def _generation_image(generation):
     return main.image.url if main else None
 
 
-def _seo(title, path, image=None):
-    return {"title": title, "description": title, "canonical": path, "image": image}
-
-
 def _og_url(generation):
     main = _generation_main_image(generation) if generation else None
     return og_image_url(main.image) if main else None
@@ -104,7 +101,13 @@ def make_detail(request, make):
     data.update(
         breadcrumbs=[{"name": car_make.name, "path": data["path"]}],
         models=list(models.values()),
-        seo=_seo(car_make.name, data["path"]),
+        seo={
+            **vehicle_seo(
+                "make", car_make.name, sum(model["count"] for model in models.values()), models=len(models),
+            ),
+            "canonical": data["path"],
+            "image": None,
+        },
     )
     return Response(MakeDetailSerializer(data).data)
 
@@ -133,10 +136,11 @@ def model_detail(request, make, model):
             }
             for gen in generations
         ],
-        "seo": _seo(
-            f"{parent.name} {car_model.name}", path,
-            _og_url(next((gen for gen in generations if gen.site_images), None)),
-        ),
+        "seo": {
+            **vehicle_seo("model", f"{parent.name} {car_model.name}", sum(gen.count for gen in generations)),
+            "canonical": path,
+            "image": _og_url(next((gen for gen in generations if gen.site_images), None)),
+        },
     }
     return Response(CarModelDetailSerializer(data).data)
 
@@ -163,6 +167,10 @@ def generation_detail(request, make, model, generation):
             {"name": car_model.name, "path": model_path(car_model)},
             {"name": title, "path": path},
         ],
-        "seo": _seo(vehicle_title(gen), path, _og_url(gen)),
+        "seo": {
+            **vehicle_seo("generation", vehicle_title(gen), gen.count),
+            "canonical": path,
+            "image": _og_url(gen),
+        },
     }
     return Response(GenerationDetailSerializer(data).data)

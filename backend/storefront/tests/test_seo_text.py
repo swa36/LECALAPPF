@@ -1,0 +1,88 @@
+from django.test import SimpleTestCase
+
+from storefront.seo_text import category_seo, category_title, plural, truncate_words, vehicle_seo
+
+
+class PluralTests(SimpleTestCase):
+    def test_russian_rules(self):
+        forms = ("позиция", "позиции", "позиций")
+        expected = {
+            1: "позиция", 2: "позиции", 5: "позиций", 11: "позиций",
+            21: "позиция", 22: "позиции", 25: "позиций", 111: "позиций",
+        }
+        for number, word in expected.items():
+            with self.subTest(number=number):
+                self.assertEqual(plural(number, *forms), word)
+
+
+class TruncateWordsTests(SimpleTestCase):
+    def test_short_text_is_kept(self):
+        self.assertEqual(truncate_words("  Короткий текст ", 160), "Короткий текст")
+
+    def test_cut_at_word_boundary(self):
+        self.assertEqual(truncate_words("один два три", 8), "один два")
+        self.assertEqual(truncate_words("один два три", 7), "один")
+
+    def test_cut_exactly_before_space(self):
+        self.assertEqual(truncate_words("один два три", 9), "один два")
+
+
+class VehicleSeoTests(SimpleTestCase):
+    def test_generation(self):
+        self.assertEqual(vehicle_seo("generation", "AITO M5 I 2023–2026", 12), {
+            "title": "Лекала PPF для AITO M5 I 2023–2026",
+            "description": "Готовые лекала для оклейки AITO M5 I 2023–2026 полиуретановой плёнкой: "
+                           "12 позиций. В наличии, доставка по России.",
+        })
+
+    def test_model(self):
+        self.assertEqual(vehicle_seo("model", "AITO M5", 30)["description"],
+                         "Готовые лекала для оклейки AITO M5 полиуретановой плёнкой: "
+                         "все поколения, 30 позиций. В наличии, доставка по России.")
+
+    def test_make(self):
+        seo = vehicle_seo("make", "AITO", 40, models=3)
+        self.assertEqual(seo["title"], "Лекала PPF для AITO")
+        self.assertEqual(seo["description"],
+                         "Готовые лекала для оклейки AITO полиуретановой плёнкой: "
+                         "3 модели, 40 позиций. В наличии, доставка по России.")
+
+    def test_long_name_title_is_the_name_cut_to_60(self):
+        name = " ".join(["Длинное"] * 9)[:70]
+        seo = vehicle_seo("generation", name, 1)
+        self.assertEqual(seo["title"], truncate_words(name, 60))
+        self.assertLessEqual(len(seo["title"]), 60)
+        self.assertNotIn("Лекала PPF для", seo["title"])
+
+    def test_description_is_cut_to_160(self):
+        seo = vehicle_seo("generation", " ".join(["Длинное"] * 20), 5)
+        self.assertLessEqual(len(seo["description"]), 160)
+
+    def test_no_made_to_order(self):
+        for kind in ("make", "model", "generation"):
+            seo = vehicle_seo(kind, "AITO", 3, models=2)
+            self.assertNotIn("под заказ", (seo["title"] + seo["description"]).lower())
+
+
+class CategoryTests(SimpleTestCase):
+    def test_title_absorbs_repeats(self):
+        self.assertEqual(category_title(["Готовые лекала", "Фары", "Toyota", "Toyota Camry"]),
+                         "Готовые лекала Фары Toyota Camry")
+
+    def test_title_drops_blank_and_child_repeating_parent_part(self):
+        self.assertEqual(category_title(["Фары", " ", "Фары  Toyota", "Toyota"]), "Фары Toyota")
+
+    def test_long_path_is_trimmed_from_head(self):
+        names = ["Готовые лекала", "Стёкла для фар", "Chevrolet Tahoe", "Tahoe рестайлинг GMT900"]
+        title = category_title(names)
+        self.assertEqual(title, "Стёкла для фар Chevrolet Tahoe Tahoe рестайлинг GMT900")
+        self.assertEqual(category_title(names, limit=40), "Chevrolet Tahoe Tahoe рестайлинг GMT900")
+
+    def test_last_part_is_kept_even_if_too_long(self):
+        self.assertEqual(category_title(["Раздел", "Очень длинное название"], limit=5), "Очень длинное название")
+
+    def test_seo_description(self):
+        seo = category_seo(["Готовые лекала", "Фары", "Toyota"], 22)
+        self.assertEqual(seo["title"], "Готовые лекала Фары Toyota")
+        self.assertEqual(seo["description"], "Готовые лекала Фары Toyota: 22 позиции. В наличии, доставка по России.")
+        self.assertNotIn("под заказ", seo["description"].lower())

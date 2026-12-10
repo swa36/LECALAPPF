@@ -8,6 +8,7 @@ from rest_framework.response import Response
 
 from catalog.models import Category
 from storefront.paths import category_path
+from storefront.seo_text import category_seo
 from storefront.serializers import CategoryDetailSerializer, CategoryNotFoundSerializer, CategoryTreeSerializer
 from storefront.visibility import visible_products
 
@@ -84,6 +85,9 @@ def category_detail(request, slug_path):
     data = {
         **category,
         "breadcrumbs": breadcrumbs,
-        "seo": {"title": category["name"], "description": category["name"], "canonical": category["path"]},
+        "seo": {
+            **category_seo([crumb["name"] for crumb in breadcrumbs], category["count"]),
+            "canonical": category["path"],
+        },
     }
     return Response(CategoryDetailSerializer(data).data)

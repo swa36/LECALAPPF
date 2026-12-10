@@ -104,7 +104,8 @@ class CategoryTests(TestCase):
                 {"name": "RAV4", "path": "/catalog/gotovye-lekala/fary/toyota/rav4/", "count": 1},
             ],
             "seo": {
-                "title": "Toyota", "description": "Toyota",
+                "title": "Готовые лекала Фары Toyota",
+                "description": "Готовые лекала Фары Toyota: 2 позиции. В наличии, доставка по России.",
                 "canonical": "/catalog/gotovye-lekala/fary/toyota/", "noindex": False, "image": None,
             },
         })

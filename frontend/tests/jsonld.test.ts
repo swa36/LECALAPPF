@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { components } from '../app/types/api.d.ts'
-import { breadcrumbJsonLd, productJsonLd } from '../app/utils/jsonld.ts'
+import { breadcrumbJsonLd, jsonLdScripts, organizationJsonLd, productJsonLd, websiteJsonLd } from '../app/utils/jsonld.ts'
+import { SITE } from '../app/utils/site.ts'
 
 const siteUrl = 'https://lekalappf.ru/'
 const product: components['schemas']['ProductDetail'] = {
@@ -42,12 +43,14 @@ test('Передаёт цену и наличие товара в JSON-LD', () =
     image: ['https://lekalappf.ru/media/a.webp'],
     description: product.description,
     url,
+    brand: { '@type': 'Brand', name: 'LEKALA PPF' },
     offers: {
       '@type': 'Offer',
       price: 2490,
       priceCurrency: 'RUB',
       availability: 'https://schema.org/InStock',
       url,
+      seller: { '@type': 'Organization', name: 'LEKALA PPF' },
     },
   })
 })
@@ -72,4 +75,57 @@ test('Начинает крошки с главной и нумерует тол
       { '@type': 'ListItem', position: 3, name: 'AITO', item: 'https://lekalappf.ru/cars/aito/' },
     ],
   })
+})
+
+test('Добавляет характеристики товара как PropertyValue', () => {
+  const attributes = [{ name: 'Материал', value: 'TPU' }, { name: 'Толщина', value: '190 мкм' }]
+
+  assert.deepEqual(productJsonLd({ ...product, attributes }, siteUrl).additionalProperty, [
+    { '@type': 'PropertyValue', name: 'Материал', value: 'TPU' },
+    { '@type': 'PropertyValue', name: 'Толщина', value: '190 мкм' },
+  ])
+  assert.equal(Object.hasOwn(productJsonLd(product, siteUrl), 'additionalProperty'), false)
+})
+
+test('Описывает организацию с адресом и соцсетями', () => {
+  assert.deepEqual(organizationJsonLd(siteUrl), {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'LEKALA PPF',
+    url: 'https://lekalappf.ru/',
+    logo: 'https://lekalappf.ru/brand/logo.png',
+    telephone: '+79005729229',
+    email: 'infolppf@mail.ru',
+    address: {
+      '@type': 'PostalAddress',
+      postalCode: '248008',
+      addressLocality: 'Калуга',
+      streetAddress: 'ул. Механизаторов, 40',
+      addressCountry: 'RU',
+    },
+    sameAs: SITE.socials.map(social => social.href),
+  })
+})
+
+test('Описывает сайт с поиском', () => {
+  assert.deepEqual(websiteJsonLd(siteUrl), {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    url: 'https://lekalappf.ru/',
+    name: 'LEKALA PPF',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: { '@type': 'EntryPoint', urlTemplate: 'https://lekalappf.ru/search/?q={search_term_string}' },
+      'query-input': 'required name=search_term_string',
+    },
+  })
+})
+
+test('Экранирует закрывающий тег script в данных JSON-LD', () => {
+  const [tag] = jsonLdScripts([{ '@type': 'Thing', name: '</script><b>' }])
+
+  assert.equal(tag.key, 'Thing')
+  assert.equal(tag.type, 'application/ld+json')
+  assert.equal(tag.innerHTML.includes('<'), false)
+  assert.equal(JSON.parse(tag.innerHTML).name, '</script><b>')
 })

@@ -1,5 +1,5 @@
 import type { components } from '../types/api.d.ts'
-import { breadcrumbJsonLd, productJsonLd } from './jsonld.ts'
+import { breadcrumbJsonLd, jsonLdScripts, productJsonLd } from './jsonld.ts'
 import { absoluteSiteUrl } from './seo.ts'
 
 type Detail = components['schemas']['ProductDetail'] | components['schemas']['LinkDetail']
@@ -14,14 +14,7 @@ export function productPageHead(detail: Detail, siteUrl: string) {
     breadcrumbJsonLd(productBreadcrumbs(detail), siteUrl),
   ]
 
-  return {
-    script: documents.map(document => ({
-      key: document['@type'],
-      type: 'application/ld+json' as const,
-      // Не даём данным товара закрыть тег script в исходном HTML.
-      innerHTML: JSON.stringify(document).replaceAll('<', '\\u003c'),
-    })),
-  }
+  return { script: jsonLdScripts(documents) }
 }
 
 type Video = components['schemas']['ProductVideo']

@@ -1,5 +1,6 @@
 import type { components } from '../types/api.d.ts'
 import { absoluteSiteUrl } from './seo.ts'
+import { SITE } from './site.ts'
 
 type ProductDetail = components['schemas']['ProductDetail']
 type LinkDetail = components['schemas']['LinkDetail']
@@ -22,6 +23,10 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
     image: detail.images.map(image => absoluteSiteUrl(image.url, siteUrl)),
     description: detail.description,
     url,
+    brand: { '@type': 'Brand', name: SITE.name },
+    ...(detail.attributes.length && {
+      additionalProperty: detail.attributes.map(({ name, value }) => ({ '@type': 'PropertyValue', name, value })),
+    }),
     ...(detail.price !== null && {
       offers: {
         '@type': 'Offer',
@@ -29,6 +34,7 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
         priceCurrency: 'RUB',
         availability: 'https://schema.org/InStock',
         url,
+        seller: { '@type': 'Organization', name: SITE.name },
       },
     }),
   }
@@ -48,4 +54,45 @@ export function breadcrumbJsonLd(crumbs: BreadcrumbItem[], siteUrl: string) {
       item: absoluteSiteUrl(path, siteUrl),
     })),
   }
+}
+
+export function organizationJsonLd(siteUrl: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: SITE.name,
+    url: absoluteSiteUrl('/', siteUrl),
+    logo: absoluteSiteUrl('/brand/logo.png', siteUrl),
+    telephone: SITE.phoneHref.replace('tel:', ''),
+    email: SITE.email,
+    address: { '@type': 'PostalAddress', ...SITE.postalAddress },
+    sameAs: SITE.socials.map(social => social.href),
+  }
+}
+
+export function websiteJsonLd(siteUrl: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    url: absoluteSiteUrl('/', siteUrl),
+    name: SITE.name,
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: absoluteSiteUrl('/search/?q={search_term_string}', siteUrl),
+      },
+      'query-input': 'required name=search_term_string',
+    },
+  }
+}
+
+/** Элементы script для useHead: по одному на документ, ключ — @type. */
+export function jsonLdScripts(documents: { '@type': string }[]) {
+  return documents.map(document => ({
+    key: document['@type'],
+    type: 'application/ld+json' as const,
+    // Не даём данным закрыть тег script в исходном HTML.
+    innerHTML: JSON.stringify(document).replaceAll('<', '\\u003c'),
+  }))
 }

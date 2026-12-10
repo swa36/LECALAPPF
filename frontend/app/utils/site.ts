@@ -4,6 +4,12 @@ export const SITE = {
   phoneHref: 'tel:+79005729229',
   email: 'infolppf@mail.ru',
   address: '248008, Калуга, ул. Механизаторов, 40',
+  postalAddress: {
+    postalCode: '248008',
+    addressLocality: 'Калуга',
+    streetAddress: 'ул. Механизаторов, 40',
+    addressCountry: 'RU',
+  },
   hours: 'Пн–Пт 9:00–18:00',
   socials: [
     { key: 'vk', label: 'ВКонтакте', href: 'https://vk.com/lekalappf', icon: 'mdi-alpha-v-box' },

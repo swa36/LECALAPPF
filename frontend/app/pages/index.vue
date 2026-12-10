@@ -2,6 +2,7 @@
 import { useApiPage } from '~/composables/useApiPage'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import { usePageSeo } from '~/composables/usePageSeo'
+import { jsonLdScripts, organizationJsonLd, websiteJsonLd } from '~/utils/jsonld'
 import { useStorefrontApi } from '~/composables/useStorefrontApi'
 import type { components } from '~/types/api'
 import { formatCount } from '~/utils/format'
@@ -54,6 +55,7 @@ usePageSeo(() => pageSeo({
   description: firstParagraphText(about.value) || defaultBannerSubtitle,
   canonical: '/',
 }, siteUrl))
+useHead({ script: jsonLdScripts([organizationJsonLd(siteUrl), websiteJsonLd(siteUrl)]) })
 
 function categoryIcon(name: string) {
   const label = name.toLocaleLowerCase('ru-RU')

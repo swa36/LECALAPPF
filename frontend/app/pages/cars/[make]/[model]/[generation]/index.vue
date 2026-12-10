@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useApiPage } from '~/composables/useApiPage'
 import type { components } from '~/types/api'
+import { breadcrumbJsonLd, jsonLdScripts } from '~/utils/jsonld'
 import { slugSegment } from '~/utils/routeSlug'
 
 const { params } = useRoute()
@@ -14,6 +15,11 @@ const crumbs = computed(() => [
   { name: 'Подбор по авто', path: '/cars/' },
   ...(page.value?.breadcrumbs ?? []),
 ])
+
+const { public: { siteUrl } } = useRuntimeConfig()
+useHead(() => ({
+  script: page.value ? jsonLdScripts([breadcrumbJsonLd(crumbs.value, siteUrl)]) : [],
+}))
 const vehicleTitle = computed(() => {
   if (!page.value) return ''
 

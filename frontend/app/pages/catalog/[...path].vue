@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useApiPage } from '~/composables/useApiPage'
 import type { components } from '~/types/api'
+import { breadcrumbJsonLd, jsonLdScripts } from '~/utils/jsonld'
 import { pageErrorTitles } from '~/utils/apiError'
 import { categorySlugPath } from '~/utils/categoryPath'
 import { needsSubcategoriesToggle, sortSubcategories, subcategoryHidden } from '~/utils/subcategories'
@@ -14,6 +15,11 @@ const crumbs = computed(() => [
   { name: 'Каталог', path: '/catalog/' },
   ...(page.value?.breadcrumbs ?? []),
 ])
+
+const { public: { siteUrl } } = useRuntimeConfig()
+useHead(() => ({
+  script: page.value ? jsonLdScripts([breadcrumbJsonLd(crumbs.value, siteUrl)]) : [],
+}))
 
 const subcategories = computed(() => sortSubcategories(page.value?.children ?? []))
 const subcategoriesExpanded = ref(false)

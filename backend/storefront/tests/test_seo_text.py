@@ -78,8 +78,17 @@ class CategoryTests(SimpleTestCase):
         self.assertEqual(title, "Стёкла для фар Chevrolet Tahoe Tahoe рестайлинг GMT900")
         self.assertEqual(category_title(names, limit=40), "Chevrolet Tahoe Tahoe рестайлинг GMT900")
 
-    def test_last_part_is_kept_even_if_too_long(self):
-        self.assertEqual(category_title(["Раздел", "Очень длинное название"], limit=5), "Очень длинное название")
+    def test_last_part_is_cut_by_words_if_too_long(self):
+        long_part = " ".join(["слово"] * 14)  # 83 символа
+        title = category_title(["Раздел", long_part])
+
+        self.assertLessEqual(len(title), 60)
+        self.assertEqual(title, " ".join(["слово"] * 10))
+
+    def test_single_part_of_69_chars_is_cut_without_breaking_word(self):
+        title = category_title([" ".join(["Тойота"] * 10)])
+
+        self.assertEqual(title, " ".join(["Тойота"] * 8))
 
     def test_seo_description(self):
         seo = category_seo(["Готовые лекала", "Фары", "Toyota"], 22)

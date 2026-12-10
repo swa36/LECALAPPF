@@ -1,5 +1,6 @@
 import os
 from io import BytesIO
+from unittest import mock
 
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -8,8 +9,8 @@ from PIL import Image
 from rest_framework.test import APIClient
 
 from catalog.models import Images
-from storefront.og_image import og_image_url, render_og_jpeg
-from storefront.tests.factories import MediaMixin, category, link, product
+from storefront.og_image import MAX_BYTES, og_image_url, render_og_jpeg
+from storefront.tests.factories import MediaMixin, category, image_file, link, product
 
 
 def png(size, color, mode="RGB"):
@@ -75,6 +76,25 @@ class UrlTests(MediaMixin, TestCase):
         self.assertEqual(first, second)
         self.assertEqual(os.stat(path).st_mtime_ns, mtime)
         self.assertEqual(len(default_storage.listdir("og")[1]), 1)
+
+    def test_no_temp_files_left(self):
+        photo = self.make_photo()
+
+        og_image_url(photo.image)
+
+        names = default_storage.listdir("og")[1]
+        self.assertEqual(len(names), 1)
+        self.assertFalse([name for name in names if name.startswith(".tmp-")])
+
+    def test_warns_when_still_too_big(self):
+        photo = self.make_photo()
+
+        with mock.patch("storefront.og_image.render_og_jpeg", return_value=b"x" * (MAX_BYTES + 1)):
+            with self.assertLogs("storefront.og_image", level="WARNING") as logs:
+                url = og_image_url(photo.image)
+
+        self.assertIsNotNone(url)
+        self.assertIn(photo.image.name, "\n".join(logs.output))
 
     def test_url_changes_with_source(self):
         photo = self.make_photo()
@@ -168,3 +188,64 @@ class ApiSeoImageTests(MediaMixin, TestCase):
         page = StaticPage.objects.filter(is_published=True).first()
         self.assertIsNotNone(page)
         self.assertIsNone(self.seo(f"/pages/{page.slug}/")["image"])
+
+
+class VehiclePhotoSeoImageTests(MediaMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.film = product("Плёнка")
+
+    def seo(self, path):
+        return self.api.get(f"/api/v1{path}").json()["seo"]
+
+    def attach(self, owner, name):
+        owner.photo = image_file(f"{name}.png")
+        owner.save()
+        return og_image_url(owner.photo)
+
+    def fitment(self, **kwargs):
+        item = link(self.film, **kwargs)
+        return item.generation.car_model.make, item.generation.car_model, item.generation
+
+    def test_make_with_and_without_photo(self):
+        make, _, _ = self.fitment(generation_images=1)
+        self.assertIsNone(self.seo("/cars/aito/")["image"])
+
+        expected = self.attach(make, "make")
+
+        self.assertIsNotNone(expected)
+        self.assertEqual(self.seo("/cars/aito/")["image"], expected)
+
+    def test_model_chain(self):
+        make, model, generation = self.fitment()
+        self.assertIsNone(self.seo("/cars/aito/m5/")["image"])
+
+        make_og = self.attach(make, "make")
+        self.assertEqual(self.seo("/cars/aito/m5/")["image"], make_og)
+
+        gen_image = generation.images.create(
+            file_uuid="6b3c1c2a-0000-4000-8000-000000000001", order=1, is_main=True,
+            image=image_file("g.webp", "WEBP"),
+        )
+        gen_og = og_image_url(gen_image.image)
+        self.assertEqual(self.seo("/cars/aito/m5/")["image"], gen_og)
+
+        model_og = self.attach(model, "model")
+        self.assertEqual(self.seo("/cars/aito/m5/")["image"], model_og)
+
+    def test_generation_chain(self):
+        make, model, generation = self.fitment()
+        self.assertIsNone(self.seo("/cars/aito/m5/i/")["image"])
+
+        make_og = self.attach(make, "make")
+        self.assertEqual(self.seo("/cars/aito/m5/i/")["image"], make_og)
+
+        model_og = self.attach(model, "model")
+        self.assertEqual(self.seo("/cars/aito/m5/i/")["image"], model_og)
+
+        gen_image = generation.images.create(
+            file_uuid="6b3c1c2a-0000-4000-8000-000000000002", order=1, is_main=True,
+            image=image_file("g.webp", "WEBP"),
+        )
+        self.assertEqual(self.seo("/cars/aito/m5/i/")["image"], og_image_url(gen_image.image))

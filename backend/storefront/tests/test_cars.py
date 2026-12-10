@@ -232,6 +232,6 @@ class VehiclePhotoChainTests(MediaMixin, TestCase):
         self.assertEqual(self.generation_tiles(), {"I 2023-": self.gen_photo, "II 2024-": model_photo})
         detail = self.get("aito/m5/ii/")
         self.assertEqual(detail["images"], [model_photo])
-        # Превью ссылки — только из фото 1С: фото из админки не того поколения.
-        self.assertIsNone(detail["seo"]["image"])
+        # Превью ссылки: фото поколения → модели → марки (подробно в test_og_image).
+        self.assertTrue(detail["seo"]["image"].startswith("/media/og/"))
         self.assertEqual(self.get("aito/m5/i/")["images"], [self.gen_photo])

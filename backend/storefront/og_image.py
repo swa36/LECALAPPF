@@ -1,8 +1,9 @@
 import logging
+import os
+from uuid import uuid4
 from hashlib import sha1
 from io import BytesIO
 
-from django.core.files.base import ContentFile
 from PIL import Image, ImageOps
 
 logger = logging.getLogger(__name__)
@@ -29,6 +30,19 @@ def render_og_jpeg(image):
     return data
 
 
+def _write_atomically(storage, target, data):
+    """Пишем во временный файл и переименовываем: недописанный JPEG никто не увидит."""
+    temporary = storage.path(f"og/.tmp-{uuid4().hex}.jpg")
+    os.makedirs(os.path.dirname(temporary), exist_ok=True)
+    try:
+        with open(temporary, "wb") as handle:
+            handle.write(data)
+        os.replace(temporary, storage.path(target))
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+
 def og_image_url(field_file):
     if not field_file:
         return None
@@ -41,9 +55,11 @@ def og_image_url(field_file):
         if not storage.exists(target):
             with storage.open(name) as source, Image.open(source) as image:
                 data = render_og_jpeg(image)
-            saved = storage.save(target, ContentFile(data))
-            if saved != target:
-                storage.delete(saved)
+            if len(data) > MAX_BYTES:
+                logger.warning(
+                    "Превью из %s больше %d КБ даже при качестве %d", name, MAX_BYTES // 1024, QUALITIES[-1],
+                )
+            _write_atomically(storage, target, data)
         return storage.url(target)
     except Exception:
         logger.warning("Не удалось сделать превью для ссылок из %s", name, exc_info=True)

@@ -62,7 +62,8 @@ def category_title(names: list[str], limit: int = TITLE_LIMIT) -> str:
     # Последнее звено самое точное, по нему и ищут: длинный путь режем с головы.
     while len(parts) > 1 and len(" ".join(parts)) > limit:
         parts.pop(0)
-    return " ".join(parts)
+    # Одно оставшееся звено может быть длиннее лимита само по себе.
+    return truncate_words(" ".join(parts), limit)
 
 
 def category_seo(names: list[str], count: int) -> dict:

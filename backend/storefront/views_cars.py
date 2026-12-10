@@ -86,9 +86,18 @@ def _generation_tile_image(generation):
     return _generation_image(generation) or _admin_photo(generation.car_model)
 
 
-def _og_url(generation):
+def _og_url(*fields):
+    """Превью для ссылок из первого непустого поля; пустое поле в og_image_url не передаём."""
+    for field in fields:
+        url = og_image_url(field) if field else None
+        if url:
+            return url
+    return None
+
+
+def _generation_field(generation):
     main = _generation_main_image(generation) if generation else None
-    return og_image_url(main.image) if main else None
+    return main.image if main else None
 
 
 @extend_schema(responses=MakeListSerializer(many=True))
@@ -128,7 +137,7 @@ def make_detail(request, make):
                 "make", car_make.name, sum(model["count"] for model in models.values()), models=len(models),
             ),
             "canonical": data["path"],
-            "image": None,
+            "image": _og_url(car_make.photo),
         },
     )
     return Response(MakeDetailSerializer(data).data)
@@ -161,7 +170,11 @@ def model_detail(request, make, model):
         "seo": {
             **vehicle_seo("model", f"{parent.name} {car_model.name}", sum(gen.count for gen in generations)),
             "canonical": path,
-            "image": _og_url(next((gen for gen in generations if gen.site_images), None)),
+            "image": _og_url(
+                car_model.photo,
+                _generation_field(next((gen for gen in generations if gen.site_images), None)),
+                parent.photo,
+            ),
         },
     }
     return Response(CarModelDetailSerializer(data).data)
@@ -193,7 +206,7 @@ def generation_detail(request, make, model, generation):
         "seo": {
             **vehicle_seo("generation", vehicle_title(gen), gen.count),
             "canonical": path,
-            "image": _og_url(gen),
+            "image": _og_url(_generation_field(gen), car_model.photo, parent.photo),
         },
     }
     return Response(GenerationDetailSerializer(data).data)

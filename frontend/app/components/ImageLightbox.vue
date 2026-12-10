@@ -1,15 +1,34 @@
 <script setup lang="ts">
+import type { components } from '~/types/api'
 import { stepImageIndex, swipeImageIndex } from '~/utils/imageCarousel'
+import { documentIcon, formatFileSize, type LightboxTab } from '~/utils/productDetail'
 
-const props = defineProps<{ images: { url: string; alt: string }[] }>()
+const props = withDefaults(defineProps<{
+  images: { url: string; alt: string }[]
+  videos?: components['schemas']['ProductVideo'][]
+  documents?: components['schemas']['ProductDocument'][]
+}>(), { videos: () => [], documents: () => [] })
 const open = defineModel<boolean>({ default: false })
 const index = defineModel<number>('index', { default: 0 })
+const tab = defineModel<LightboxTab>('tab', { default: 'images' })
+
+// Как на VDF: вкладки «Фото», «Видео», «Файлы для скачивания»; пустые не показываем.
+const tabs = computed(() => [
+  { value: 'images' as const, label: 'Фото', count: props.images.length },
+  { value: 'videos' as const, label: 'Видео', count: props.videos.length },
+  { value: 'files' as const, label: 'Файлы для скачивания', count: props.documents.length },
+].filter(item => item.count > 0))
+const activeTab = computed<LightboxTab>(() =>
+  tabs.value.some(item => item.value === tab.value) ? tab.value : (tabs.value[0]?.value ?? 'images'))
+const videoIndex = ref(0)
+const currentVideo = computed(() => props.videos[videoIndex.value] ?? props.videos[0])
 
 const current = computed(() => props.images[index.value] ?? props.images[0])
 const unavailable = ref(new Set<string>())
 let touchStartX = 0
 
 function step(direction: -1 | 1) {
+  if (activeTab.value !== 'images') return
   index.value = stepImageIndex(index.value, direction, props.images.length)
 }
 
@@ -18,6 +37,7 @@ function onTouchStart(event: TouchEvent) {
 }
 
 function onTouchEnd(event: TouchEvent) {
+  if (activeTab.value !== 'images') return
   const endX = event.changedTouches[0]?.clientX ?? touchStartX
   index.value = swipeImageIndex(index.value, touchStartX - endX, props.images.length)
 }
@@ -29,19 +49,53 @@ function onTouchEnd(event: TouchEvent) {
     fullscreen
     :scrim="false"
     transition="fade-transition"
-    aria-label="Фотографии товара"
+    aria-label="Фото, видео и файлы товара"
     @keydown.left.prevent="step(-1)"
     @keydown.right.prevent="step(1)"
   >
     <div class="lightbox" @click.self="open = false">
       <div class="lightbox-bar">
-        <span v-if="images.length > 1" aria-live="polite">{{ index + 1 }} / {{ images.length }}</span>
-        <button type="button" class="lightbox-close" aria-label="Закрыть фотографии" @click="open = false">
+        <div v-if="tabs.length > 1" class="lightbox-tabs" role="tablist" aria-label="Разделы просмотра">
+          <button
+            v-for="item in tabs"
+            :key="item.value"
+            type="button"
+            role="tab"
+            class="lightbox-tab"
+            :aria-selected="activeTab === item.value"
+            @click="tab = item.value"
+          >
+            {{ item.label }} <span class="lightbox-tab-count">{{ item.count }}</span>
+          </button>
+        </div>
+        <span v-if="activeTab === 'images' && images.length > 1" class="lightbox-counter" aria-live="polite">
+          {{ index + 1 }} / {{ images.length }}
+        </span>
+        <button type="button" class="lightbox-close" aria-label="Закрыть просмотр" @click="open = false">
           <v-icon icon="mdi-close" size="28" />
         </button>
       </div>
 
-      <div class="lightbox-stage" @click.self="open = false" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+      <div v-if="activeTab === 'videos' && currentVideo" class="lightbox-stage lightbox-stage--video">
+        <div class="lightbox-frame lightbox-frame--video">
+          <ProductVideo :key="currentVideo.url" :video="currentVideo" />
+        </div>
+      </div>
+
+      <div v-else-if="activeTab === 'files'" class="lightbox-stage lightbox-stage--files" @click.self="open = false">
+        <ul class="lightbox-files">
+          <li v-for="document in documents" :key="document.url">
+            <a class="lightbox-file" :href="document.url" target="_blank" rel="noopener">
+              <v-icon :icon="documentIcon(document.ext)" size="36" aria-hidden="true" />
+              <span class="lightbox-file-name">{{ document.name }}</span>
+              <span class="lightbox-file-meta">{{ document.ext.toUpperCase() }}<template v-if="document.size !== null"> · {{ formatFileSize(document.size) }}</template></span>
+              <v-icon icon="mdi-download" size="22" aria-hidden="true" class="lightbox-file-download" />
+            </a>
+          </li>
+        </ul>
+      </div>
+
+      <div v-else class="lightbox-stage" @click.self="open = false" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
         <button
           v-if="images.length > 1"
           type="button"
@@ -75,7 +129,20 @@ function onTouchEnd(event: TouchEvent) {
         </button>
       </div>
 
-      <div v-if="images.length > 1" class="lightbox-thumbs" role="group" aria-label="Миниатюры фотографий">
+      <div v-if="activeTab === 'videos' && videos.length > 1" class="lightbox-thumbs" role="group" aria-label="Видео">
+        <button
+          v-for="(video, thumbIndex) in videos"
+          :key="video.url + thumbIndex"
+          type="button"
+          class="lightbox-thumb lightbox-thumb--video"
+          :aria-label="video.title"
+          :aria-pressed="thumbIndex === videoIndex"
+          @click="videoIndex = thumbIndex"
+        >
+          <v-icon icon="mdi-play-circle" size="24" aria-hidden="true" />
+        </button>
+      </div>
+      <div v-else-if="activeTab === 'images' && images.length > 1" class="lightbox-thumbs" role="group" aria-label="Миниатюры фотографий">
         <button
           v-for="(image, thumbIndex) in images"
           :key="image.url + thumbIndex"
@@ -120,6 +187,113 @@ function onTouchEnd(event: TouchEvent) {
   background: rgb(255 255 255 / 12%);
   color: #fff;
   cursor: pointer;
+}
+
+.lightbox-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lightbox-tab {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lightbox-tab:hover {
+  background: rgb(255 255 255 / 20%);
+}
+
+.lightbox-tab[aria-selected='true'] {
+  background: rgb(var(--v-theme-primary));
+}
+
+.lightbox-tab-count {
+  opacity: 0.75;
+  font-weight: 500;
+}
+
+.lightbox-counter {
+  margin-left: 16px;
+}
+
+.lightbox-stage.lightbox-stage--video,
+.lightbox-stage.lightbox-stage--files {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 clamp(12px, 3vw, 40px) 16px;
+}
+
+.lightbox-frame.lightbox-frame--video {
+  grid-column: 1;
+  width: 100%;
+  max-width: 1100px;
+  justify-self: center;
+}
+
+.lightbox-stage.lightbox-stage--files {
+  align-items: start;
+  overflow-y: auto;
+}
+
+.lightbox-files {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 720px;
+  margin: 24px auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lightbox-file {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'icon name download' 'icon meta download';
+  align-items: center;
+  column-gap: 14px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+  text-decoration: none;
+}
+
+.lightbox-file:hover,
+.lightbox-file:focus-visible {
+  background: rgb(255 255 255 / 16%);
+}
+
+.lightbox-file > .v-icon:first-child {
+  grid-area: icon;
+}
+
+.lightbox-file-name {
+  grid-area: name;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.lightbox-file-meta {
+  grid-area: meta;
+  color: rgb(255 255 255 / 65%);
+  font-size: 0.8125rem;
+}
+
+.lightbox-file-download {
+  grid-area: download;
+}
+
+.lightbox-thumb--video {
+  display: grid;
+  place-items: center;
+  color: #fff;
 }
 
 .lightbox-close {
@@ -217,6 +391,17 @@ function onTouchEnd(event: TouchEvent) {
 
   .lightbox-stage {
     grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+
+  .lightbox-bar {
+    align-items: flex-start;
+    padding-left: 12px;
+  }
+
+  .lightbox-tab {
+    min-height: 36px;
+    padding: 4px 12px;
+    font-size: 0.875rem;
   }
 }
 </style>

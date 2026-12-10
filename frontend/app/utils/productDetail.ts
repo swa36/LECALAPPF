@@ -56,6 +56,9 @@ export function playableVideos(videos: Video[]): Video[] {
 
 type ProductDocument = components['schemas']['ProductDocument']
 
+/** Вкладки полноэкранного просмотра галереи. */
+export type LightboxTab = 'images' | 'videos' | 'files'
+
 /** Файлы инструкций из API: только свои файлы из /media/, без выхода из папки. */
 export function safeDocuments(documents: ProductDocument[]): ProductDocument[] {
   return documents.filter(document => document.url.startsWith('/media/') && !document.url.includes('..'))

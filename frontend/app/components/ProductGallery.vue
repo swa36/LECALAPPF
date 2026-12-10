@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import type { LightboxTab } from '~/utils/productDetail'
 
 type Image = components['schemas']['ProductImage']
 type Video = components['schemas']['ProductVideo']
+type Document = components['schemas']['ProductDocument']
 type Item = { type: 'image'; image: Image } | { type: 'video'; video: Video }
 
-const props = withDefaults(defineProps<{ images: Image[]; videos?: Video[] }>(), { videos: () => [] })
+const props = withDefaults(
+  defineProps<{ images: Image[]; videos?: Video[]; documents?: Document[] }>(),
+  { videos: () => [], documents: () => [] },
+)
 
 // Как на VDF: видео — такие же элементы галереи, после фото.
 const items = computed<Item[]>(() => [
@@ -15,6 +20,10 @@ const items = computed<Item[]>(() => [
 const dialog = ref(false)
 const currentIndex = ref(0)
 const lightboxIndex = ref(0)
+const lightboxTab = ref<LightboxTab>('images')
+const hasLightbox = computed(() => props.images.length + props.videos.length + props.documents.length > 0)
+// Файлы — не элемент галереи (их не показать в рамке), а отдельная миниатюра в конце полоски.
+const showStrip = computed(() => items.value.length > 1 || props.documents.length > 0)
 const current = computed(() => items.value[currentIndex.value])
 const unavailableImages = ref(new Set<string>())
 const strip = ref<HTMLElement | null>(null)
@@ -60,11 +69,17 @@ watch(items, () => {
 
 // Фото в списке идут первыми, поэтому номер в просмотре совпадает с номером в галерее.
 watch(lightboxIndex, (index) => {
-  if (dialog.value) currentIndex.value = index
+  if (dialog.value && lightboxTab.value === 'images') currentIndex.value = index
 })
 
 function openLightbox() {
   lightboxIndex.value = currentIndex.value
+  lightboxTab.value = 'images'
+  dialog.value = true
+}
+
+function openFiles() {
+  lightboxTab.value = 'files'
   dialog.value = true
 }
 
@@ -108,10 +123,18 @@ function markUnavailable(event: Event) {
       <v-icon icon="mdi-image-outline" size="48" aria-hidden="true" />
       <span>Фото пока нет</span>
     </div>
-    <ImageLightbox v-if="images.length" v-model="dialog" v-model:index="lightboxIndex" :images="images" />
+    <ImageLightbox
+      v-if="hasLightbox"
+      v-model="dialog"
+      v-model:index="lightboxIndex"
+      v-model:tab="lightboxTab"
+      :images="images"
+      :videos="videos"
+      :documents="documents"
+    />
 
     <div
-      v-if="items.length > 1"
+      v-if="showStrip"
       class="gallery-strip"
       :class="{ 'gallery-strip--more': canScrollForward, 'gallery-strip--before': canScrollBack }"
     >
@@ -125,7 +148,7 @@ function markUnavailable(event: Event) {
       >
         <v-icon icon="mdi-chevron-left" size="22" class="gallery-scroll-icon" />
       </button>
-      <div ref="strip" class="gallery-thumbs" role="group" aria-label="Фото и видео товара" @scroll.passive="updateScrollButtons">
+      <div ref="strip" class="gallery-thumbs" role="group" aria-label="Фото, видео и файлы товара" @scroll.passive="updateScrollButtons">
       <button
         v-for="(item, index) in items"
         :key="index"
@@ -144,6 +167,16 @@ function markUnavailable(event: Event) {
           <v-icon icon="mdi-play-circle" size="26" aria-hidden="true" />
           <span class="gallery-thumb-label">{{ videoLabel(item.video) }}</span>
         </template>
+      </button>
+      <button
+        v-if="documents.length"
+        type="button"
+        class="gallery-thumb gallery-thumb--video gallery-thumb--files"
+        :aria-label="'Файлы для скачивания: ' + documents.length"
+        @click="openFiles"
+      >
+        <v-icon icon="mdi-file-document-outline" size="26" aria-hidden="true" />
+        <span class="gallery-thumb-label">Файлы</span>
       </button>
       </div>
       <button

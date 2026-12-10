@@ -3,6 +3,7 @@ import type { components } from '~/types/api'
 import { formatProductionTime } from '~/utils/format'
 import {
   FITS_LIST_LIMIT, fitsToggleLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs,
+  safeDocuments,
 } from '~/utils/productDetail'
 
 const props = defineProps<{
@@ -13,6 +14,7 @@ const { public: { siteUrl } } = useRuntimeConfig()
 const breadcrumbs = computed(() => productBreadcrumbs(props.detail))
 const currentGeneration = computed(() => props.detail.vehicle?.generation.path)
 const videos = computed(() => playableVideos(props.detail.videos))
+const documents = computed(() => safeDocuments(props.detail.documents))
 const specs = computed(() => productSpecs(props.detail))
 // Длинный список прячем, чтобы кнопка покупки оставалась на первом экране.
 const SPECS_COLLAPSED = 5
@@ -100,6 +102,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
         :style="galleryHeight ? { '--gallery-height': `${galleryHeight}px` } : undefined"
         :images="detail.images"
         :videos="videos"
+        :documents="documents"
       />
 
       <div class="product-specs">

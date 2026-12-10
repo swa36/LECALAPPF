@@ -1,0 +1,44 @@
+export type YmProduct = { id: string, name: string, price: number, quantity: number, category?: string }
+export type YmAction = 'detail' | 'add' | 'remove' | 'purchase'
+export type YmActionField = { id: string, revenue?: number }
+
+export function ecommerceEvent(action: YmAction, products: YmProduct[], actionField?: YmActionField) {
+  return {
+    ecommerce: {
+      currencyCode: 'RUB',
+      [action]: actionField ? { products, actionField } : { products },
+    },
+  }
+}
+
+export function ymProductFromDetail(
+  detail: { article: string, name: string, price: number | null, category?: { name: string } | null },
+): YmProduct {
+  return {
+    id: detail.article,
+    name: detail.name,
+    price: detail.price ?? 0,
+    quantity: 1,
+    category: detail.category?.name,
+  }
+}
+
+export function ymProductFromCartItem(
+  item: { article: string, name: string, unit_price: number, quantity: number },
+  quantity = item.quantity,
+): YmProduct {
+  return { id: item.article, name: item.name, price: item.unit_price, quantity }
+}
+
+/** Без номера счётчика ничего не делает: dataLayer не создаётся. */
+export function pushEcommerceTo(target: { dataLayer?: unknown[] }, ymId: string | undefined, event: object) {
+  if (!ymId) return
+  target.dataLayer = target.dataLayer || []
+  target.dataLayer.push(event)
+}
+
+export function pushEcommerce(action: YmAction, products: YmProduct[], actionField?: YmActionField) {
+  if (!import.meta.client || !products.length) return
+  const ymId = useRuntimeConfig().public.yandexMetrikaId as string
+  pushEcommerceTo(window as unknown as { dataLayer?: unknown[] }, ymId, ecommerceEvent(action, products, actionField))
+}

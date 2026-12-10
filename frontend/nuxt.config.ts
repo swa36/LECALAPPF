@@ -12,7 +12,10 @@ export default defineNuxtConfig({
         { property: 'og:locale', content: 'ru_RU' },
         { name: 'twitter:card', content: 'summary_large_image' },
       ],
-      link: [{ rel: 'icon', href: '/favicon.ico' }],
+      link: [
+        { rel: 'icon', href: '/favicon.ico' },
+        { rel: 'preconnect', href: 'https://mc.yandex.ru' },
+      ],
     },
   },
   css: [
@@ -29,7 +32,7 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     apiInternalUrl: djangoUrl,
-    public: { siteUrl: '' },
+    public: { siteUrl: '', yandexMetrikaId: '', yandexVerification: '' },
   },
   nitro: {
     devProxy: {

@@ -2,6 +2,7 @@
 import type { components } from '~/types/api'
 import { apiResponseStatus } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
+import { pushEcommerce, ymProductFromCartItem } from '~/utils/ecommerce'
 import { checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutDelivery, type CheckoutFields } from '~/utils/checkout'
 
 type Schemas = components['schemas']
@@ -121,6 +122,8 @@ async function submit(paymentMethod: 'card' | 'invoice') {
     await api.get<void>('/api/v1/account/csrf/')
     const order = await api.request<Schemas['SiteOrderCreated']>('/api/v1/orders/', { method: 'POST', body: requestBody(paymentMethod) })
     orderKeys.rotate()
+    // Покупка уходит здесь, а не на странице результата: её обновление не должно задвоить событие.
+    pushEcommerce('purchase', (cart.value?.items ?? []).map(i => ymProductFromCartItem(i)), { id: order.number, revenue: props.goodsTotal })
     if (order.payment_method === 'card') {
       await payByCard(order)
     } else {

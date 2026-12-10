@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import { pushEcommerce, ymProductFromDetail } from '~/utils/ecommerce'
 import { formatProductionTime } from '~/utils/format'
 import {
   FITS_LIST_LIMIT, fitsToggleLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs,
@@ -83,6 +84,9 @@ watch(() => props.detail.path, () => {
   fitsOpen.value = false
   nextTick(measureGallery)
 })
+
+// Просмотр карточки: при открытии и при переходе на другой товар (компонент переиспользуется).
+watch(() => props.detail.path, () => pushEcommerce('detail', [ymProductFromDetail(props.detail)]), { immediate: import.meta.client })
 
 useHead(() => productPageHead(props.detail, siteUrl))
 </script>

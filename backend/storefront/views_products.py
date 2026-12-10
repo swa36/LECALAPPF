@@ -241,10 +241,8 @@ def _detail_response(request, product, links, link=None):
 
     product_images = list(product.images.exclude(image="").order_by("-main", "pk"))
     images.extend(product_images)
-    if link_images:
-        og_source = next((image for image in link_images if image.is_main), link_images[0])
-    else:
-        og_source = product_images[0] if product_images else None
+    # Превью: главное фото связки → остальные её фото → главное фото товара → остальные. Битое фото пропускаем.
+    og_sources = sorted(link_images, key=lambda image: not image.is_main) + product_images
     attributes, videos = _attributes_and_videos(product, ancestors)
     data = {
         "product": product,
@@ -271,7 +269,7 @@ def _detail_response(request, product, links, link=None):
             "description": truncate_words(product.description, 160) or name,
             "canonical": path,
             "noindex": link is None and bool(links),
-            "image": og_image_url(og_source.image) if og_source else None,
+            "image": next(filter(None, (og_image_url(image.image) for image in og_sources)), None),
         },
     }
     return Response(serializer(data, context={"price_field": price_field(request.user)}).data)

@@ -249,3 +249,54 @@ class VehiclePhotoSeoImageTests(MediaMixin, TestCase):
             image=image_file("g.webp", "WEBP"),
         )
         self.assertEqual(self.seo("/cars/aito/m5/i/")["image"], og_image_url(gen_image.image))
+
+
+class SeoImageFallThroughTests(MediaMixin, TestCase):
+    """Битое фото не превращает превью в логотип, пока есть следующее фото."""
+
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def seo_image(self, path):
+        response = self.api.get(f"/api/v1{path}")
+        self.assertEqual(response.status_code, 200)
+        return response.json()["seo"]["image"]
+
+    def break_photo(self, photo):
+        with open(default_storage.path(photo.image.name), "wb") as handle:
+            handle.write(b"not an image")
+
+    def test_product_skips_broken_main_photo(self):
+        film = product("Плёнка", images=2)
+        main = film.images.get(main=True)
+        other = film.images.get(main=False)
+        self.break_photo(main)
+
+        with self.assertLogs("storefront.og_image", level="WARNING"):
+            image = self.seo_image(f"/products/{film.slug}/")
+        self.assertEqual(image, og_image_url(other.image))
+
+    def test_link_skips_broken_link_photos_then_product_main(self):
+        film = product("Плёнка", images=2)
+        fitment = link(film, images=2)
+        link_main = fitment.images.get(is_main=True)
+        link_other = fitment.images.get(is_main=False)
+        self.break_photo(link_main)
+
+        with self.assertLogs("storefront.og_image", level="WARNING"):
+            image = self.seo_image(f"/cars/aito/m5/i/{film.slug}/")
+        self.assertEqual(image, og_image_url(link_other.image))
+
+        self.break_photo(link_other)
+        with self.assertLogs("storefront.og_image", level="WARNING"):
+            image = self.seo_image(f"/cars/aito/m5/i/{film.slug}/")
+        self.assertEqual(image, og_image_url(film.images.get(main=True).image))
+
+    def test_all_photos_broken_gives_none(self):
+        film = product("Плёнка", images=2)
+        for photo in film.images.all():
+            self.break_photo(photo)
+
+        with self.assertLogs("storefront.og_image", level="WARNING"):
+            self.assertIsNone(self.seo_image(f"/products/{film.slug}/"))

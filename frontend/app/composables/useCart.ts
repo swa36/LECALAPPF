@@ -1,7 +1,7 @@
 import type { NuxtApp } from '#app'
 import type { components } from '~/types/api'
 import { clampQuantity } from '~/utils/cart'
-import { pushEcommerce, ymProductFromCartItem } from '~/utils/ecommerce'
+import { cartChangeEvent, pushEcommerce, ymProductFromCartItem } from '~/utils/ecommerce'
 
 type CartView = components['schemas']['CartView']
 const cartUrl = '/api/v1/cart/'
@@ -49,6 +49,11 @@ export function useCart() {
     })
   }
 
+  function reportChange(before: CartView['items'][number] | undefined, snapshot: CartView) {
+    const change = cartChangeEvent(before, snapshot.items.find(i => i.id === before?.id))
+    if (change) pushEcommerce(change.action, [change.product])
+  }
+
   return {
     cart,
     load,
@@ -64,20 +69,17 @@ export function useCart() {
     },
     async setQuantity(id: number, q: number) {
       const before = cart.value?.items.find(i => i.id === id)
-      const quantity = clampQuantity(q)
       const snapshot = await write('PATCH', `items/${id}/`, {
-        quantity,
+        quantity: clampQuantity(q),
       } satisfies components['schemas']['SetQuantity'])
-      if (before && quantity !== before.quantity) {
-        const action = quantity > before.quantity ? 'add' : 'remove'
-        pushEcommerce(action, [ymProductFromCartItem(before, Math.abs(quantity - before.quantity))])
-      }
+      reportChange(before, snapshot)
       return snapshot
     },
-    remove(id: number) {
-      const item = cart.value?.items.find(i => i.id === id)
-      if (item) pushEcommerce('remove', [ymProductFromCartItem(item)])
-      return write('DELETE', `items/${id}/`)
+    async remove(id: number) {
+      const before = cart.value?.items.find(i => i.id === id)
+      const snapshot = await write('DELETE', `items/${id}/`)
+      reportChange(before, snapshot)
+      return snapshot
     },
   }
 }

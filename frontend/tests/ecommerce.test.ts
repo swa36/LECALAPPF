@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  ecommerceEvent, pushEcommerceTo, ymProductFromCartItem, ymProductFromDetail,
+  cartChangeEvent, ecommerceEvent, pushEcommerceTo, ymProductFromCartItem, ymProductFromDetail,
 } from '../app/utils/ecommerce.ts'
 
 const product = { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 2, category: 'Капот' }
@@ -52,4 +52,32 @@ test('С номером счётчика событие попадает в data
   const event = ecommerceEvent('add', [product])
   pushEcommerceTo(target, '123', event)
   assert.deepEqual(target.dataLayer, [event])
+})
+
+const line = (quantity: number) => ({ article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity })
+
+test('Количество выросло: add на разницу', () => {
+  assert.deepEqual(cartChangeEvent(line(1), line(4)), {
+    action: 'add', product: { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 3 },
+  })
+})
+
+test('Количество уменьшилось: remove на разницу', () => {
+  const change = cartChangeEvent(line(5), line(2))
+  assert.equal(change?.action, 'remove')
+  assert.equal(change?.product.quantity, 3)
+})
+
+test('Сервер оставил прежнее количество: события нет', () => {
+  assert.equal(cartChangeEvent(line(2), line(2)), null)
+})
+
+test('Позиция исчезла из корзины: remove на всё её количество', () => {
+  const change = cartChangeEvent(line(3), undefined)
+  assert.equal(change?.action, 'remove')
+  assert.equal(change?.product.quantity, 3)
+})
+
+test('Позиции не было до изменения: события нет', () => {
+  assert.equal(cartChangeEvent(undefined, line(1)), null)
 })

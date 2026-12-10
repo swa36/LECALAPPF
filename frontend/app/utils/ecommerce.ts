@@ -30,6 +30,19 @@ export function ymProductFromCartItem(
   return { id: item.article, name: item.name, price: item.unit_price, quantity }
 }
 
+type CartLine = { article: string, name: string, unit_price: number, quantity: number }
+
+/** Событие по фактическому изменению позиции: сравниваются количества до запроса и в ответе сервера. */
+export function cartChangeEvent(
+  before: CartLine | undefined,
+  after: CartLine | undefined,
+): { action: 'add' | 'remove', product: YmProduct } | null {
+  if (!before) return null
+  const delta = (after?.quantity ?? 0) - before.quantity
+  if (delta === 0) return null
+  return { action: delta > 0 ? 'add' : 'remove', product: ymProductFromCartItem(before, Math.abs(delta)) }
+}
+
 /** Без номера счётчика ничего не делает: dataLayer не создаётся. */
 export function pushEcommerceTo(target: { dataLayer?: unknown[] }, ymId: string | undefined, event: object) {
   if (!ymId) return

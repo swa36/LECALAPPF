@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import type { NuxtError } from '#app'
 import { pageErrorTitles } from '~/utils/apiError'
+import { buildErrorPageHead } from '~/utils/errorHead'
+
+// Снимок меты — обычные объекты; unhead ждёт узкие литеральные типы тегов.
+type HeadObject = Extract<Parameters<typeof useHead>[0], { meta?: unknown }>
 
 const props = defineProps<{ error: NuxtError }>()
 const statusCode = computed(() => props.error.statusCode || 500)
@@ -24,10 +28,11 @@ const copy = computed(() => errorCopy[statusCode.value] ?? {
   description: 'Попробуйте обновить страницу или вернуться на главную.',
 })
 
-useHead(() => ({
+useHead(() => buildErrorPageHead({
+  isServer: import.meta.server,
+  gone: [404, 410].includes(statusCode.value),
   title: copy.value.title,
-  meta: [{ name: 'robots', content: 'noindex' }],
-}))
+}) as HeadObject)
 </script>
 
 <template>

@@ -25,8 +25,9 @@ from storefront.serializers import (
     generation_title,
     vehicle_title,
 )
+from storefront.card_media import card_media
 from storefront.documents import category_documents
-from storefront.video import PRODUCT_VIDEO_TITLE, category_instruction, video_source
+from storefront.video import product_videos
 from storefront.visibility import is_visible, visible_links, visible_products
 from vehicles.models import CarModel, Generation, Make
 
@@ -160,7 +161,9 @@ def product_list(request):
     qs = card_queryset(qs.order_by(*sort_fields))
     paginator = StorefrontPagination()
     items = paginator.paginate_queryset(qs, request)
-    cards = card_serializer(items, many=True, context={"price_field": field}).data
+    products = [item.product for item in items] if card_serializer is LinkCardSerializer else items
+    context = {"price_field": field, "card_media": card_media(products)}
+    cards = card_serializer(items, many=True, context=context).data
     facets = ProductFacetsSerializer({"zones": zones}).data
     return paginator.get_paginated_response(cards, facets=facets)
 
@@ -191,20 +194,16 @@ def _attributes_and_videos(product, categories):
         .values_list("attribute_name__name_attribute", "attribute_name__show_on_site", "value_attribute")
     )
     attributes = []
-    product_video = None
+    urls = []
     for name, show, value in rows:
         value = value.strip()
         if not value:
             continue
         if show:
             attributes.append({"name": name, "value": value})
-        if name == "URL" and product_video is None:
-            product_video = video_source(value, PRODUCT_VIDEO_TITLE)
-    instruction = category_instruction(categories)
-    videos = [video for video in (product_video, instruction) if video]
-    if len(videos) == 2 and videos[0]["url"] == videos[1]["url"]:
-        videos.pop()
-    return attributes, videos
+        if name == "URL":
+            urls.append(value)
+    return attributes, product_videos(urls, categories)
 
 
 def _seo_description(description, name):

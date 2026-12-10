@@ -97,3 +97,13 @@ def category_instruction(categories) -> dict | None:
         if source:
             return source
     return None
+
+
+def product_videos(urls, categories) -> list[dict]:
+    """Видео товара (первая рабочая ссылка из реквизита URL), затем инструкция раздела; без повтора."""
+    product_video = next(filter(None, (video_source(url, PRODUCT_VIDEO_TITLE) for url in urls)), None)
+    instruction = category_instruction(categories)
+    videos = [video for video in (product_video, instruction) if video]
+    if len(videos) == 2 and videos[0]["url"] == videos[1]["url"]:
+        videos.pop()
+    return videos

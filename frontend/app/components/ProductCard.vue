@@ -2,17 +2,22 @@
 import type { components } from '~/types/api'
 import { formatPrice } from '~/utils/format'
 import { hoverImageIndex, swipeImageIndex } from '~/utils/imageCarousel'
+import { playableVideos, safeDocuments, type LightboxTab } from '~/utils/productDetail'
 
 const props = defineProps<{ card: components['schemas']['Card'] }>()
 
 const photos = computed(() => props.card.images.length ? props.card.images : props.card.image ? [props.card.image] : [])
 const lightboxImages = computed(() => photos.value.map(url => ({ url, alt: props.card.name })))
+// В просмотре фото — те же вкладки, что на странице товара: видео и файлы инструкций.
+const videos = computed(() => playableVideos(props.card.videos ?? []))
+const documents = computed(() => safeDocuments(props.card.documents ?? []))
 const unavailable = ref(new Set<string>())
 const current = ref(0)
 // Остальные фото грузятся, только когда на карточку навели или начали листать.
 const stackReady = ref(false)
 const lightbox = ref(false)
 const lightboxIndex = ref(0)
+const lightboxTab = ref<LightboxTab>('images')
 let touchStartX = 0
 let swiped = false
 
@@ -48,6 +53,7 @@ function onPhotoClick(event: MouseEvent) {
 
 function openLightbox() {
   lightboxIndex.value = current.value
+  lightboxTab.value = 'images'
   lightbox.value = true
 }
 </script>
@@ -116,7 +122,15 @@ function openLightbox() {
     >
       Узнать цену
     </v-btn>
-    <ImageLightbox v-if="photos.length" v-model="lightbox" v-model:index="lightboxIndex" :images="lightboxImages" />
+    <ImageLightbox
+      v-if="photos.length"
+      v-model="lightbox"
+      v-model:index="lightboxIndex"
+      v-model:tab="lightboxTab"
+      :images="lightboxImages"
+      :videos="videos"
+      :documents="documents"
+    />
   </article>
 </template>
 

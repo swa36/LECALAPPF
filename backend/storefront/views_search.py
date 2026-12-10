@@ -13,6 +13,7 @@ from rest_framework.response import Response
 from shop.pricing import price_field
 from storefront.pagination import StorefrontPagination
 from storefront.search import load_search_page, normalize_query, search_items, search_vehicles
+from storefront.card_media import card_media
 from storefront.serializers import CrumbSerializer, LinkCardSerializer, ProductCardSerializer
 from storefront.views_products import ProductListErrorSerializer
 from vehicles.models import Applicability
@@ -66,9 +67,11 @@ def search(request):
 
     paginator = StorefrontPagination()
     page = paginator.paginate_queryset(search_items(words, query=query), request)
-    context = {"price_field": price_field(request.user)}
+    items = load_search_page(page)
+    products = [item.product if isinstance(item, Applicability) else item for item in items]
+    context = {"price_field": price_field(request.user), "card_media": card_media(products)}
     cards = []
-    for item in load_search_page(page):
+    for item in items:
         serializer = LinkCardSerializer if isinstance(item, Applicability) else ProductCardSerializer
         cards.append(serializer(item, context=context).data)
     vehicles = VehicleSuggestionSerializer(search_vehicles(words), many=True).data

@@ -66,6 +66,7 @@ class SearchTests(TestCase):
                     "price": 1000,
                     "image": None,
                     "images": [],
+                    "videos": [], "documents": [],
                     "vehicle": None,
                     "cart_item": {"product": item.slug, "applicability": None},
                 }])
@@ -211,7 +212,8 @@ class SearchTests(TestCase):
         ])
         self.assertLessEqual(len(many_queries), len(few_queries))
         # Однословный запрос ищет марки и модели отдельными ограниченными выборками.
-        self.assertLessEqual(len(many_queries), 11)
+        # +3 запроса — видео и файлы инструкций карточек (предки, файлы, ссылки на видео).
+        self.assertLessEqual(len(many_queries), 14)
         self.assertEqual(loaded_products.call_count, 5)
         self.assertEqual(loaded_links.call_count, 1)
 

@@ -2013,6 +2013,16 @@ components:
           items:
             type: string
           readOnly: true
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVideo'
+          readOnly: true
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDocument'
+          readOnly: true
         vehicle:
           allOf:
           - $ref: '#/components/schemas/VehicleSummary'
@@ -2024,6 +2034,7 @@ components:
       required:
       - article
       - cart_item
+      - documents
       - image
       - images
       - kind
@@ -2031,6 +2042,7 @@ components:
       - path
       - price
       - vehicle
+      - videos
     LinkCardKindEnum:
       enum:
       - link
@@ -2540,6 +2552,16 @@ components:
           items:
             type: string
           readOnly: true
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVideo'
+          readOnly: true
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDocument'
+          readOnly: true
         vehicle:
           type: object
           nullable: true
@@ -2554,6 +2576,7 @@ components:
       required:
       - article
       - cart_item
+      - documents
       - image
       - images
       - kind
@@ -2561,6 +2584,7 @@ components:
       - path
       - price
       - vehicle
+      - videos
     ProductCardKindEnum:
       enum:
       - product

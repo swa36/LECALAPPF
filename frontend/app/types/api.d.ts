@@ -906,6 +906,8 @@ export interface components {
             price: number | null;
             readonly image: string | null;
             readonly images: string[];
+            readonly videos: components["schemas"]["ProductVideo"][];
+            readonly documents: components["schemas"]["ProductDocument"][];
             readonly vehicle: components["schemas"]["VehicleSummary"];
             readonly cart_item: components["schemas"]["CartItemReference"];
         };
@@ -1090,6 +1092,8 @@ export interface components {
             price: number | null;
             readonly image: string | null;
             readonly images: string[];
+            readonly videos: components["schemas"]["ProductVideo"][];
+            readonly documents: components["schemas"]["ProductDocument"][];
             readonly vehicle: null | null;
             readonly cart_item: components["schemas"]["CartItemReference"];
         };

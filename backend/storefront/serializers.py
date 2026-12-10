@@ -112,12 +112,12 @@ def _product_images(lookup):
 
 
 def card_queryset_products(qs):
-    return qs.select_related("prices").prefetch_related(_product_images("images"))
+    return qs.select_related("prices", "category").prefetch_related(_product_images("images"))
 
 
 def card_queryset_links(qs):
     images = ApplicabilityImage.objects.exclude(image="").order_by("order", "pk")
-    return qs.select_related("product__prices", "generation__car_model__make").prefetch_related(
+    return qs.select_related("product__prices", "product__category", "generation__car_model__make").prefetch_related(
         Prefetch("images", queryset=images, to_attr="site_images"),
         _product_images("product__images"),
     )
@@ -159,6 +159,26 @@ class CartItemReferenceSerializer(serializers.Serializer):
     applicability = serializers.IntegerField(allow_null=True)
 
 
+class ProductVideoSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=["embed", "file", "link"])
+    title = serializers.CharField()
+    provider = serializers.CharField(allow_blank=True)
+    url = serializers.CharField()
+    src = serializers.CharField(allow_null=True)
+
+
+class ProductDocumentSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    url = serializers.CharField()
+    ext = serializers.CharField()
+    size = serializers.IntegerField(allow_null=True)
+
+
+def _card_media(serializer, product) -> dict:
+    # Представление списка кладёт в контекст card_media(...) для всей страницы.
+    return serializer.context.get("card_media", {}).get(product.pk, {"videos": [], "documents": []})
+
+
 class ProductCardSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["product"], default="product", read_only=True)
     path = serializers.SerializerMethodField()
@@ -167,11 +187,21 @@ class ProductCardSerializer(serializers.Serializer):
     price = CardPriceField(source="*")
     image = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
+    videos = serializers.SerializerMethodField()
+    documents = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
     cart_item = serializers.SerializerMethodField()
 
     def get_path(self, product) -> str:
         return product_path(product)
+
+    @extend_schema_field(ProductVideoSerializer(many=True))
+    def get_videos(self, product):
+        return _card_media(self, product)["videos"]
+
+    @extend_schema_field(ProductDocumentSerializer(many=True))
+    def get_documents(self, product):
+        return _card_media(self, product)["documents"]
 
     def get_image(self, product) -> str | None:
         return _main_image(product.site_images, "main")
@@ -197,11 +227,21 @@ class LinkCardSerializer(serializers.Serializer):
     price = CardPriceField(source="product")
     image = serializers.SerializerMethodField()
     images = serializers.SerializerMethodField()
+    videos = serializers.SerializerMethodField()
+    documents = serializers.SerializerMethodField()
     vehicle = serializers.SerializerMethodField()
     cart_item = serializers.SerializerMethodField()
 
     def get_path(self, link) -> str:
         return link_path(link)
+
+    @extend_schema_field(ProductVideoSerializer(many=True))
+    def get_videos(self, link):
+        return _card_media(self, link.product)["videos"]
+
+    @extend_schema_field(ProductDocumentSerializer(many=True))
+    def get_documents(self, link):
+        return _card_media(self, link.product)["documents"]
 
     def get_image(self, link) -> str | None:
         return _main_image(link.site_images, "is_main") or _main_image(link.product.site_images, "main")
@@ -221,21 +261,6 @@ class LinkCardSerializer(serializers.Serializer):
 class ProductImageSerializer(serializers.Serializer):
     url = serializers.CharField()
     alt = serializers.CharField()
-
-
-class ProductVideoSerializer(serializers.Serializer):
-    kind = serializers.ChoiceField(choices=["embed", "file", "link"])
-    title = serializers.CharField()
-    provider = serializers.CharField(allow_blank=True)
-    url = serializers.CharField()
-    src = serializers.CharField(allow_null=True)
-
-
-class ProductDocumentSerializer(serializers.Serializer):
-    name = serializers.CharField()
-    url = serializers.CharField()
-    ext = serializers.CharField()
-    size = serializers.IntegerField(allow_null=True)
 
 
 class ProductZoneSerializer(serializers.Serializer):

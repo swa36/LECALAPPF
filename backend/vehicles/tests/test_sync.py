@@ -27,6 +27,16 @@ class SyncApplicabilityTest(TestCase):
         result = sync_applicability(self.product, [m5_entry(), m7_entry()])
         self.assertEqual((result.created, result.updated, result.deleted), (0, 0, 0))
 
+    def test_second_run_keeps_updated_at(self):
+        sync_applicability(self.product, [m5_entry(), m7_entry()])
+        generations = dict(Generation.objects.values_list("pk", "updated_at"))
+        links = dict(Applicability.objects.values_list("pk", "updated_at"))
+
+        sync_applicability(self.product, [m5_entry(), m7_entry()])
+
+        self.assertEqual(dict(Generation.objects.values_list("pk", "updated_at")), generations)
+        self.assertEqual(dict(Applicability.objects.values_list("pk", "updated_at")), links)
+
     def test_changed_years_counted_as_update(self):
         sync_applicability(self.product, [m5_entry()])
         result = sync_applicability(self.product, [m5_entry(year_to=2027)])

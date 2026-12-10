@@ -44,6 +44,7 @@ class Generation(models.Model):
     in_production = models.BooleanField(default=False, verbose_name='Выпускается')
     years = models.CharField(max_length=20, verbose_name='Годы для сайта')
     slug = models.SlugField(max_length=160)
+    updated_at = models.DateTimeField('Дата изменения', auto_now=True)
 
     class Meta:
         ordering = ['car_model', '-year_from']
@@ -63,6 +64,7 @@ class Applicability(models.Model):
     generation = models.ForeignKey(Generation, on_delete=models.PROTECT, related_name='applicability',
                                    verbose_name='Поколение')
     site_name = models.TextField(verbose_name='Наименование на сайте')
+    updated_at = models.DateTimeField('Дата изменения', auto_now=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['product', 'generation'], name='uniq_product_generation')]

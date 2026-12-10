@@ -1380,10 +1380,14 @@ export interface components {
         };
         Sitemap: {
             categories: string[];
-            cars: string[];
+            cars: components["schemas"]["SitemapEntry"][];
             products: string[];
-            links: string[];
-            pages: string[];
+            links: components["schemas"]["SitemapEntry"][];
+            pages: components["schemas"]["SitemapEntry"][];
+        };
+        SitemapEntry: {
+            path: string;
+            lastmod: string | null;
         };
         /**
          * @description * `new` - Новый

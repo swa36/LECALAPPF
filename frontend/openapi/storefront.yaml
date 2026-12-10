@@ -3337,7 +3337,7 @@ components:
         cars:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/SitemapEntry'
         products:
           type: array
           items:
@@ -3345,17 +3345,28 @@ components:
         links:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/SitemapEntry'
         pages:
           type: array
           items:
-            type: string
+            $ref: '#/components/schemas/SitemapEntry'
       required:
       - cars
       - categories
       - links
       - pages
       - products
+    SitemapEntry:
+      type: object
+      properties:
+        path:
+          type: string
+        lastmod:
+          type: string
+          nullable: true
+      required:
+      - lastmod
+      - path
     StatusEnum:
       enum:
       - new

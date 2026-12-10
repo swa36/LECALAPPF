@@ -1,3 +1,4 @@
+from datetime import UTC
 from types import SimpleNamespace
 
 import nh3
@@ -36,12 +37,17 @@ class HomeSerializer(serializers.Serializer):
     makes = MakeListSerializer(many=True)
 
 
+class SitemapEntrySerializer(serializers.Serializer):
+    path = serializers.CharField()
+    lastmod = serializers.CharField(allow_null=True)
+
+
 class SitemapSerializer(serializers.Serializer):
     categories = serializers.ListField(child=serializers.CharField())
-    cars = serializers.ListField(child=serializers.CharField())
+    cars = SitemapEntrySerializer(many=True)
     products = serializers.ListField(child=serializers.CharField())
-    links = serializers.ListField(child=serializers.CharField())
-    pages = serializers.ListField(child=serializers.CharField())
+    links = SitemapEntrySerializer(many=True)
+    pages = SitemapEntrySerializer(many=True)
 
 
 class PageMenuSerializer(serializers.ModelSerializer):
@@ -97,25 +103,39 @@ def _sitemap_categories(category_ids):
     return [category_path(category) for category in categories if category.pk in category_ids and category.slug_path]
 
 
+def _lastmod(moment):
+    return moment.astimezone(UTC).strftime("%Y-%m-%d") if moment else None
+
+
+def _latest(dates, key, moment):
+    if key not in dates or moment > dates[key]:
+        dates[key] = moment
+
+
 def _sitemap_cars_and_links(visible_fitments):
     rows = visible_fitments.order_by("pk").values_list(
         "generation__car_model__make__slug", "generation__car_model__slug", "generation__slug", "product__slug",
+        "updated_at", "generation__updated_at",
     )
     cars = {}
     links = []
     linked_slugs = set()
-    for make_slug, model_slug, generation_slug, product_slug in rows:
+    for make_slug, model_slug, generation_slug, product_slug, link_updated, generation_updated in rows:
         make = SimpleNamespace(slug=make_slug)
         car_model = SimpleNamespace(slug=model_slug, make=make)
         generation = SimpleNamespace(slug=generation_slug, car_model=car_model)
-        cars[make_path(make)] = None
-        cars[model_path(car_model)] = None
-        cars[generation_path(generation)] = None
+        # Дата машины: самая поздняя из даты поколения и дат его видимых связок; для модели и марки - по поколениям.
+        moment = max(link_updated, generation_updated)
+        for path in (make_path(make), model_path(car_model), generation_path(generation)):
+            _latest(cars, path, moment)
         if product_slug:
             linked_slugs.add(product_slug)
             product = SimpleNamespace(slug=product_slug)
-            links.append(link_path(SimpleNamespace(generation=generation, product=product)))
-    return list(cars), links, linked_slugs
+            links.append({
+                "path": link_path(SimpleNamespace(generation=generation, product=product)),
+                "lastmod": _lastmod(link_updated),
+            })
+    return [{"path": path, "lastmod": _lastmod(moment)} for path, moment in cars.items()], links, linked_slugs
 
 
 @extend_schema(responses=SitemapSerializer)
@@ -132,14 +152,14 @@ def sitemap(request):
             category_ids.add(product.category_id)
 
     pages = StaticPage.objects.filter(is_published=True).exclude(slug="home").order_by("pk").values_list(
-        "slug", named=True,
+        "slug", "updated_at", named=True,
     )
     data = {
         "categories": _sitemap_categories(category_ids),
         "cars": cars,
         "products": product_paths,
         "links": links,
-        "pages": [page_path(page) for page in pages],
+        "pages": [{"path": page_path(page), "lastmod": _lastmod(page.updated_at)} for page in pages],
     }
     return Response(SitemapSerializer(data).data)
 

@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
@@ -6,11 +7,13 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from pages.models import Banner, SiteSettings, StaticPage
 from storefront.paths import page_path
 from storefront.tests.factories import category, link, product
+from vehicles.models import Applicability, Generation
 
 
 class InitialPageTests(TestCase):
@@ -66,7 +69,7 @@ class InitialPageTests(TestCase):
         response = APIClient().get("/api/v1/sitemap/")
 
         self.assertEqual(response.status_code, 200)
-        paths = response.json()["pages"]
+        paths = [item["path"] for item in response.json()["pages"]]
         for slug, _, _ in self.menu_pages + self.legal_pages:
             with self.subTest(slug=slug):
                 self.assertIn(f"/{slug}/", paths)
@@ -226,6 +229,7 @@ class HomeAndSitemapTests(TestCase):
         )
 
     def test_sitemap_contains_visible_only(self):
+        today = timezone.now().astimezone(UTC).strftime("%Y-%m-%d")
         root = category("Kits")
         lamps = category("Lamps", parent=root)
         category("Empty", parent=root)
@@ -249,11 +253,56 @@ class HomeAndSitemapTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
             "categories": ["/catalog/kits/", "/catalog/kits/lamps/"],
-            "cars": ["/cars/aito/", "/cars/aito/m5/", "/cars/aito/m5/i/"],
+            "cars": [
+                {"path": "/cars/aito/", "lastmod": today},
+                {"path": "/cars/aito/m5/", "lastmod": today},
+                {"path": "/cars/aito/m5/i/", "lastmod": today},
+            ],
             "products": ["/product/screen/"],
-            "links": ["/cars/aito/m5/i/front/", "/cars/aito/m5/i/rear/"],
-            "pages": ["/info/dostavka/"],
+            "links": [
+                {"path": "/cars/aito/m5/i/front/", "lastmod": today},
+                {"path": "/cars/aito/m5/i/rear/", "lastmod": today},
+            ],
+            "pages": [{"path": "/info/dostavka/", "lastmod": today}],
         })
+
+    def test_sitemap_lastmod_aggregates_visible_links(self):
+        def stamp(model, pk, moment):
+            model.objects.filter(pk=pk).update(updated_at=moment)
+
+        first = link(product("Front"), model="M5", generation="I")
+        second = link(product("Rear"), model="M5", generation="I")
+        other_generation = link(product("Side"), model="M5", generation="II")
+        other_model = link(product("Roof"), model="M7", generation="I")
+        hidden = link(product("Old", archive=True), model="M5", generation="I")
+        generations = {item.generation_id for item in (first, other_generation, other_model)}
+        for pk in generations:
+            stamp(Generation, pk, datetime(2026, 1, 1, tzinfo=UTC))
+        stamp(Applicability, first.pk, datetime(2026, 3, 5, 23, 30, tzinfo=UTC))
+        stamp(Applicability, second.pk, datetime(2026, 2, 1, tzinfo=UTC))
+        stamp(Applicability, other_generation.pk, datetime(2025, 5, 1, tzinfo=UTC))
+        stamp(Applicability, other_model.pk, datetime(2026, 1, 1, tzinfo=UTC))
+        stamp(Applicability, hidden.pk, datetime(2027, 1, 1, tzinfo=UTC))
+        stamp(Generation, other_generation.generation_id, datetime(2026, 4, 1, 0, 30, tzinfo=UTC))
+        StaticPage.objects.all().delete()
+        page = StaticPage.objects.create(slug="dostavka", title="Доставка")
+        StaticPage.objects.filter(pk=page.pk).update(updated_at=datetime(2026, 6, 7, 12, tzinfo=UTC))
+
+        data = APIClient().get("/api/v1/sitemap/").json()
+
+        self.assertEqual({item["path"]: item["lastmod"] for item in data["cars"]}, {
+            "/cars/aito/": "2026-04-01",
+            "/cars/aito/m5/": "2026-04-01",
+            "/cars/aito/m5/i/": "2026-03-05",
+            "/cars/aito/m5/ii/": "2026-04-01",
+            "/cars/aito/m7/": "2026-01-01",
+            "/cars/aito/m7/i/": "2026-01-01",
+        })
+        links = {item["path"]: item["lastmod"] for item in data["links"]}
+        self.assertEqual(links[f"/cars/aito/m5/i/{first.product.slug}/"], "2026-03-05")
+        self.assertEqual(links[f"/cars/aito/m5/ii/{other_generation.product.slug}/"], "2025-05-01")
+        self.assertNotIn(f"/cars/aito/m5/i/{hidden.product.slug}/", links)
+        self.assertEqual(data["pages"], [{"path": "/info/dostavka/", "lastmod": "2026-06-07"}])
 
     def test_sitemap_query_count(self):
         lamps = category("Lamps")
@@ -282,7 +331,7 @@ class HomeAndSitemapTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["products"], [f"/product/{standalone.slug}/"])
-        self.assertEqual(response.json()["links"], [
+        self.assertEqual([item["path"] for item in response.json()["links"]], [
             f"/cars/aito/m5/i/{linked.slug}/",
             f"/cars/aito/m7/i/{linked.slug}/",
         ])

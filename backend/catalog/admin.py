@@ -9,7 +9,7 @@ from .models import (
     TypePrices,
     Prices,
     Images,
-    MarkUpItems, Category, Zone,
+    MarkUpItems, Category, CategoryDocument, Zone,
 )
 from django.utils.safestring import mark_safe
 
@@ -70,8 +70,15 @@ class ProductAdmin(admin.ModelAdmin):
         return obj.prices.retail_price if hasattr(obj, 'prices') else '-'
     retail_price.short_description = "Розница"
 
+class CategoryDocumentInline(admin.TabularInline):
+    model = CategoryDocument
+    extra = 1
+    fields = ('file', 'name', 'order')
+
+
 class CategoryAdmin(DjangoMpttAdmin):
     readonly_fields = ('id', 'slug', 'slug_path')
+    inlines = [CategoryDocumentInline]
 
 admin.site.register(Category, CategoryAdmin)
 

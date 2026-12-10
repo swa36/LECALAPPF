@@ -1,6 +1,9 @@
 import os
 from django.db import models, router, transaction
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
+from django.db.models.signals import post_delete, pre_save
+from django.dispatch import receiver
 from mptt.fields import TreeForeignKey
 from mptt.models import MPTTModel
 
@@ -60,6 +63,64 @@ class Category(MPTTModel):
                     return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
 
+
+MAX_CATEGORY_DOCUMENT_SIZE = 20 * 1024 * 1024
+
+
+def validate_category_document_size(file):
+    if file.size > MAX_CATEGORY_DOCUMENT_SIZE:
+        raise ValidationError('Файл больше 20 МБ.')
+
+
+def category_document_path(instance, filename):
+    return f'category_docs/{instance.category_id}/{filename}'
+
+
+class CategoryDocument(models.Model):
+    """Файл инструкции раздела: показывается во всех товарах раздела и его подразделов без своих файлов."""
+    category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='documents',
+                                 verbose_name='Раздел')
+    file = models.FileField(
+        upload_to=category_document_path, max_length=255, verbose_name='Файл',
+        validators=[FileExtensionValidator(['pdf', 'doc', 'docx']), validate_category_document_size],
+        help_text='PDF, DOC или DOCX, не больше 20 МБ.',
+    )
+    name = models.CharField(max_length=255, blank=True, verbose_name='Название',
+                            help_text='Если пусто — имя файла без расширения.')
+    order = models.PositiveIntegerField(default=100, verbose_name='Порядок')
+
+    class Meta:
+        ordering = ['order', 'pk']
+        verbose_name = 'Файл инструкции'
+        verbose_name_plural = 'Файлы инструкций'
+
+    def __str__(self):
+        return self.title
+
+    def save(self, *args, **kwargs):
+        # Хранилище меняет имя файла (пробелы → «_», суффикс при совпадении): название берём до него.
+        if not self.name.strip() and self.file and not self.file._committed:
+            self.name = os.path.splitext(os.path.basename(self.file.name))[0]
+        super().save(*args, **kwargs)
+
+    @property
+    def title(self):
+        return self.name.strip() or os.path.splitext(os.path.basename(self.file.name))[0]
+
+
+@receiver(pre_save, sender=CategoryDocument)
+def _delete_replaced_category_document(sender, instance, **kwargs):
+    if not instance.pk:
+        return
+    old = sender.objects.filter(pk=instance.pk).values_list('file', flat=True).first()
+    if old and old != instance.file.name:
+        instance.file.storage.delete(old)
+
+
+@receiver(post_delete, sender=CategoryDocument)
+def _delete_category_document_file(sender, instance, **kwargs):
+    if instance.file:
+        instance.file.storage.delete(instance.file.name)
 
 
 class Zone(models.Model):

@@ -23,16 +23,36 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;')
 }
 
+type SitemapEntry = { path: string, lastmod: string | null }
+
+const blockedBots = [
+  'AhrefsBot', 'SemrushBot', 'DotBot', 'MJ12bot', 'DataForSeoBot',
+  'SERankingBacklinksBot', 'keys-so-bot', 'PetalBot', 'Bytespider',
+  'meta-externalagent', 'meta-webindexer', 'Baiduspider', 'ElevenlabsCrawler', 'Reflectionbot', 'SashaLabBot',
+  'VelenPublicWebCrawler', 'ShapBot', 'CogBot',
+]
+
+const closedPaths = [
+  '/api/', '/search/', '/cart/', '/checkout/', '/pay/', '/account/', '/login/', '/register/', '/password-reset/',
+]
+
 export function buildSitemapXml(data: components['schemas']['Sitemap'], siteUrl: string): string {
-  const paths = new Set([
+  const toEntry = (item: string | SitemapEntry): SitemapEntry => typeof item === 'string' ? { path: item, lastmod: null } : item
+  const entries = new Map<string, string | null>()
+  for (const item of [
     '/', '/cars/', '/catalog/',
     ...data.categories, ...data.cars, ...data.links, ...data.products, ...data.pages,
-  ])
+  ]) {
+    const { path, lastmod } = toEntry(item)
+    const known = entries.get(path)
+    if (known === undefined || (lastmod && (!known || lastmod > known))) entries.set(path, lastmod)
+  }
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...Array.from(paths, path => `  <url><loc>${escapeXml(absoluteSiteUrl(path, siteUrl))}</loc></url>`),
+    ...Array.from(entries, ([path, lastmod]) =>
+      `  <url><loc>${escapeXml(absoluteSiteUrl(path, siteUrl))}</loc>${lastmod ? `<lastmod>${escapeXml(lastmod)}</lastmod>` : ''}</url>`),
     '</urlset>',
     '',
   ].join('\n')
@@ -40,9 +60,12 @@ export function buildSitemapXml(data: components['schemas']['Sitemap'], siteUrl:
 
 export function buildRobots(siteUrl: string): string {
   return [
+    ...blockedBots.map(bot => `User-agent: ${bot}`),
+    'Disallow: /',
+    '',
     'User-agent: *',
-    'Disallow: /search/',
-    'Disallow: /api/',
+    ...closedPaths.map(path => `Disallow: ${path}`),
+    '',
     `Sitemap: ${absoluteSiteUrl('/sitemap.xml', siteUrl)}`,
     '',
   ].join('\n')

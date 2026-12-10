@@ -7,10 +7,10 @@ import * as sitemap from '../server/utils/sitemap.ts'
 const siteUrl = 'https://lekalappf.ru'
 const data = {
   categories: ['/catalog/film/'],
-  cars: ['/cars/aito/'],
-  links: ['/cars/aito/m5/i/film/'],
+  cars: [{ path: '/cars/aito/', lastmod: '2026-12-01' }],
+  links: [{ path: '/cars/aito/m5/i/film/', lastmod: null }],
   products: ['/product/film/'],
-  pages: ['/info/about/'],
+  pages: [{ path: '/info/about/', lastmod: null }],
 }
 
 test('Адрес из запроса используется только в режиме разработки', () => {
@@ -23,14 +23,14 @@ test('Адрес из запроса используется только в р
 })
 
 test('Карта сайта экранирует специальные символы XML в адресах', () => {
-  const xml = buildSitemapXml({ ...data, pages: [`/info/?q=a&x=<>'"`] }, siteUrl)
+  const xml = buildSitemapXml({ ...data, pages: [{ path: `/info/?q=a&x=<>'"`, lastmod: null }] }, siteUrl)
 
   assert.ok(xml.includes(`<loc>${siteUrl}/info/?q=a&amp;x=&lt;&gt;&apos;&quot;</loc>`))
 })
 
 test('Карта сайта сохраняет порядок разделов и удаляет повторы', () => {
-  const xml = buildSitemapXml({ ...data, categories: ['/catalog/', ...data.categories], pages: ['/info/about/', '/'] }, siteUrl)
-  const paths = ['/', '/cars/', '/catalog/', ...data.categories, ...data.cars, ...data.links, ...data.products, ...data.pages]
+  const xml = buildSitemapXml({ ...data, categories: ['/catalog/', ...data.categories], pages: [{ path: '/info/about/', lastmod: null }, { path: '/', lastmod: null }] }, siteUrl)
+  const paths = ['/', '/cars/', '/catalog/', ...data.categories, '/cars/aito/', '/cars/aito/m5/i/film/', ...data.products, '/info/about/']
 
   assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/)
   assert.deepEqual(
@@ -44,11 +44,43 @@ test('Конечный слэш в адресе сайта не меняет к�
   assert.equal(buildRobots(`${siteUrl}/`), buildRobots(siteUrl))
 })
 
-test('robots.txt закрывает поиск и API и указывает абсолютный адрес карты сайта', () => {
+test('Карта сайта выводит lastmod только когда дата известна', () => {
+  const xml = buildSitemapXml(data, siteUrl)
+
+  assert.ok(xml.includes(`<url><loc>${siteUrl}/cars/aito/</loc><lastmod>2026-12-01</lastmod></url>`))
+  assert.ok(xml.includes(`<url><loc>${siteUrl}/cars/aito/m5/i/film/</loc></url>`))
+  assert.ok(xml.includes(`<url><loc>${siteUrl}/</loc></url>`))
+})
+
+test('При повторе пути выбирается запись с lastmod, а из двух дат — более поздняя', () => {
+  const xml = buildSitemapXml({
+    ...data,
+    cars: [{ path: '/cars/aito/', lastmod: '2026-12-01' }, { path: '/cars/aito/', lastmod: '2026-12-05' }],
+    links: [{ path: '/cars/aito/', lastmod: null }],
+    pages: [{ path: '/info/x/', lastmod: null }, { path: '/info/x/', lastmod: '2026-11-01' }],
+  }, siteUrl)
+
+  assert.equal(xml.match(/\/cars\/aito\/<\/loc>/g)?.length, 1)
+  assert.ok(xml.includes(`${siteUrl}/cars/aito/</loc><lastmod>2026-12-05</lastmod>`))
+  assert.ok(xml.includes(`${siteUrl}/info/x/</loc><lastmod>2026-11-01</lastmod>`))
+})
+
+const bots = [
+  'AhrefsBot', 'SemrushBot', 'DotBot', 'MJ12bot', 'DataForSeoBot',
+  'SERankingBacklinksBot', 'keys-so-bot', 'PetalBot', 'Bytespider',
+  'meta-externalagent', 'meta-webindexer', 'Baiduspider', 'ElevenlabsCrawler', 'Reflectionbot', 'SashaLabBot',
+  'VelenPublicWebCrawler', 'ShapBot', 'CogBot',
+]
+const closed = ['/api/', '/search/', '/cart/', '/checkout/', '/pay/', '/account/', '/login/', '/register/', '/password-reset/']
+
+test('robots.txt закрывает ботов, служебные разделы и указывает абсолютный адрес карты сайта последней строкой', () => {
   assert.equal(buildRobots(siteUrl).trimEnd(), [
+    ...bots.map(bot => `User-agent: ${bot}`),
+    'Disallow: /',
+    '',
     'User-agent: *',
-    'Disallow: /search/',
-    'Disallow: /api/',
+    ...closed.map(path => `Disallow: ${path}`),
+    '',
     `Sitemap: ${siteUrl}/sitemap.xml`,
   ].join('\n'))
 })

@@ -54,6 +54,11 @@ test('С номером счётчика событие попадает в data
   assert.deepEqual(target.dataLayer, [event])
 })
 
+test('Сбой push не выходит наружу: метрика не ломает корзину и заказ', () => {
+  const target = { dataLayer: { push() { throw new Error('boom') } } as unknown as unknown[] }
+  assert.doesNotThrow(() => pushEcommerceTo(target, '123', ecommerceEvent('add', [product])))
+})
+
 const line = (quantity: number) => ({ article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity })
 
 test('Количество выросло: add на разницу', () => {

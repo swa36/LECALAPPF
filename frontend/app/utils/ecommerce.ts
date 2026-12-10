@@ -43,15 +43,25 @@ export function cartChangeEvent(
   return { action: delta > 0 ? 'add' : 'remove', product: ymProductFromCartItem(before, Math.abs(delta)) }
 }
 
-/** Без номера счётчика ничего не делает: dataLayer не создаётся. */
+/** Без номера счётчика ничего не делает: dataLayer не создаётся. Сбой метрики не выходит наружу. */
 export function pushEcommerceTo(target: { dataLayer?: unknown[] }, ymId: string | undefined, event: object) {
   if (!ymId) return
-  target.dataLayer = target.dataLayer || []
-  target.dataLayer.push(event)
+  try {
+    target.dataLayer = target.dataLayer || []
+    target.dataLayer.push(event)
+  }
+  catch {
+    // Метрика не должна ломать корзину и заказ.
+  }
 }
 
 export function pushEcommerce(action: YmAction, products: YmProduct[], actionField?: YmActionField) {
   if (!import.meta.client || !products.length) return
-  const ymId = useRuntimeConfig().public.yandexMetrikaId as string
-  pushEcommerceTo(window as unknown as { dataLayer?: unknown[] }, ymId, ecommerceEvent(action, products, actionField))
+  try {
+    const ymId = useRuntimeConfig().public.yandexMetrikaId as string
+    pushEcommerceTo(window as unknown as { dataLayer?: unknown[] }, ymId, ecommerceEvent(action, products, actionField))
+  }
+  catch (error) {
+    if (import.meta.dev) console.warn('Не удалось отправить событие в Метрику', error)
+  }
 }

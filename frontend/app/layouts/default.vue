@@ -4,9 +4,10 @@ import { shouldLoadPageNavigation } from '~/utils/apiPage'
 // Данные шапки и подвала загружаются параллельно с основной страницей.
 const loadNavigation = shouldLoadPageNavigation(useError().value?.statusCode)
 
-const { public: { yandexVerification } } = useRuntimeConfig()
+const { public: { yandexVerification, yandexMetrikaId } } = useRuntimeConfig()
 
 useHead({
+  link: yandexMetrikaId ? [{ rel: 'preconnect', href: 'https://mc.yandex.ru' }] : [],
   meta: yandexVerification ? [{ name: 'yandex-verification', content: yandexVerification }] : [],
   script: [{
     // Учитываем высоту фиксированной шапки сразу после разбора HTML.

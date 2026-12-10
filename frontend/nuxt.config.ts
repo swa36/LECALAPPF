@@ -14,7 +14,6 @@ export default defineNuxtConfig({
       ],
       link: [
         { rel: 'icon', href: '/favicon.ico' },
-        { rel: 'preconnect', href: 'https://mc.yandex.ru' },
       ],
     },
   },

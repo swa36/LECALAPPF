@@ -53,7 +53,7 @@ class ProductDetailTests(MediaMixin, TestCase):
                 {"name": leaf.name, "path": f"/catalog/{leaf.slug_path}/"},
             ],
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
-            "attributes": [], "videos": [], "vehicles": [], "vehicle": None,
+            "attributes": [], "videos": [], "documents": [], "vehicles": [], "vehicle": None,
             "cart_item": {"product": film.slug, "applicability": None},
             "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False},
         })
@@ -314,7 +314,8 @@ class ProductDetailTests(MediaMixin, TestCase):
                     data = self.detail(f"/api/v1{path}")
                 self.assertEqual(len(data["vehicles"]), 16)
                 self.assertEqual(len(data["attributes"]), 16)
-                self.assertLessEqual(len(queries), 13)
+                # +1 запрос — файлы инструкций разделов (один на любую глубину дерева).
+                self.assertLessEqual(len(queries), 14)
 
     def test_detail_errors_in_schema(self):
         schema = SchemaGenerator().get_schema(public=True)

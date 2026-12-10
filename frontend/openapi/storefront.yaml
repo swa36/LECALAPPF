@@ -2090,6 +2090,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductVideo'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDocument'
         vehicles:
           type: array
           items:
@@ -2109,6 +2113,7 @@ components:
       - cart_item
       - category
       - description
+      - documents
       - images
       - kind
       - name
@@ -2615,6 +2620,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProductVideo'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductDocument'
         vehicles:
           type: array
           items:
@@ -2639,6 +2648,7 @@ components:
       - cart_item
       - category
       - description
+      - documents
       - images
       - kind
       - name
@@ -2658,6 +2668,23 @@ components:
           type: string
       required:
       - detail
+    ProductDocument:
+      type: object
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        ext:
+          type: string
+        size:
+          type: integer
+          nullable: true
+      required:
+      - ext
+      - name
+      - size
+      - url
     ProductFacets:
       type: object
       properties:

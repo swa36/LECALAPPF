@@ -25,6 +25,7 @@ from storefront.serializers import (
     generation_title,
     vehicle_title,
 )
+from storefront.documents import category_documents
 from storefront.video import PRODUCT_VIDEO_TITLE, category_instruction, video_source
 from storefront.visibility import is_visible, visible_links, visible_products
 from vehicles.models import CarModel, Generation, Make
@@ -264,6 +265,7 @@ def _detail_response(request, product, links, link=None):
         "zones": product.zones.order_by("order", "pk"),
         "attributes": attributes,
         "videos": videos,
+        "documents": category_documents(ancestors),
         "vehicles": [
             {"title": vehicle_title(fitment.generation), "path": generation_path(fitment.generation)}
             for fitment in links

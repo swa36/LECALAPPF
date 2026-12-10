@@ -930,6 +930,7 @@ export interface components {
             zones: components["schemas"]["ProductZone"][];
             attributes: components["schemas"]["ProductAttribute"][];
             videos: components["schemas"]["ProductVideo"][];
+            documents: components["schemas"]["ProductDocument"][];
             vehicles: components["schemas"]["VehicleSummary"][];
             vehicle: components["schemas"]["ProductVehicle"];
             readonly cart_item: components["schemas"]["CartItemReference"];
@@ -1113,6 +1114,7 @@ export interface components {
             zones: components["schemas"]["ProductZone"][];
             attributes: components["schemas"]["ProductAttribute"][];
             videos: components["schemas"]["ProductVideo"][];
+            documents: components["schemas"]["ProductDocument"][];
             vehicles: components["schemas"]["VehicleSummary"][];
             readonly vehicle: null | null;
             readonly cart_item: components["schemas"]["CartItemReference"];
@@ -1120,6 +1122,12 @@ export interface components {
         };
         ProductDetailError: {
             detail: string;
+        };
+        ProductDocument: {
+            name: string;
+            url: string;
+            ext: string;
+            size: number | null;
         };
         ProductFacets: {
             zones: components["schemas"]["ZoneFacet"][];

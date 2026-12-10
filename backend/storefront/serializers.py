@@ -231,6 +231,13 @@ class ProductVideoSerializer(serializers.Serializer):
     src = serializers.CharField(allow_null=True)
 
 
+class ProductDocumentSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    url = serializers.CharField()
+    ext = serializers.CharField()
+    size = serializers.IntegerField(allow_null=True)
+
+
 class ProductZoneSerializer(serializers.Serializer):
     slug = serializers.SlugField()
     name = serializers.CharField()
@@ -262,6 +269,7 @@ class ProductDetailSerializer(serializers.Serializer):
     zones = ProductZoneSerializer(many=True)
     attributes = ProductAttributeSerializer(many=True)
     videos = ProductVideoSerializer(many=True)
+    documents = ProductDocumentSerializer(many=True)
     vehicles = VehicleSummarySerializer(many=True)
     vehicle = serializers.SerializerMethodField()
     cart_item = serializers.SerializerMethodField()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
 import { formatCount } from '~/utils/format'
+import { makeTileImage } from '~/utils/makeTile'
 
 const props = defineProps<{
   makes: components['schemas']['MakeList'][]
@@ -8,24 +9,29 @@ const props = defineProps<{
 }>()
 
 const visibleMakes = computed(() => props.makes.slice(0, props.limit))
-const unavailableLogos = ref(new Set<string>())
+// Картинки, которые не загрузились: плитка переходит к следующему варианту.
+const unavailable = ref(new Set<string>())
+const tiles = computed(() => visibleMakes.value.map(make => ({ make, image: makeTileImage(make, unavailable.value) })))
 </script>
 
 <template>
   <ul class="make-tiles">
-    <li v-for="make in visibleMakes" :key="make.path">
+    <li v-for="{ make, image } in tiles" :key="make.path">
       <NuxtLink
         :to="make.path"
         :title="make.name + ' — ' + formatCount(make.count, { one: 'товар', few: 'товара', many: 'товаров' })"
-        class="make-tile"
+        :class="['make-tile', { 'make-tile--photo': image?.kind === 'photo' }]"
       >
-        <img
-          v-if="make.logo && !unavailableLogos.has(make.logo)"
-          :src="make.logo"
-          :alt="make.name"
-          loading="lazy"
-          @error="make.logo && unavailableLogos.add(make.logo)"
-        >
+        <template v-if="image">
+          <img
+            :key="image.src"
+            :src="image.src"
+            :alt="image.kind === 'logo' ? make.name : ''"
+            loading="lazy"
+            @error="unavailable.add(image.src)"
+          >
+          <span v-if="image.kind === 'photo'" class="make-tile-caption">{{ make.name }}</span>
+        </template>
         <span v-else>{{ make.name }}</span>
       </NuxtLink>
     </li>
@@ -70,6 +76,32 @@ const unavailableLogos = ref(new Set<string>())
   max-width: 100%;
   height: 40px;
   object-fit: contain;
+}
+
+/* Фото машины вместо логотипа: на всю плитку, название поверх снизу. */
+.make-tile--photo {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.make-tile.make-tile--photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+}
+
+.make-tile-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 10px 4px 3px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.65));
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.2;
 }
 
 @media (max-width: 1000px) {

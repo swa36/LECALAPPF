@@ -6,11 +6,11 @@ import * as catalogMenu from '../app/utils/catalogMenu.ts'
 const { filterMakes } = catalogMenu
 
 const makes: components['schemas']['MakeList'][] = [
-  { name: 'Mazda', slug: 'mazda', path: '/cars/mazda/', logo: null, count: 12, aliases: [] },
-  { name: 'AITO', slug: 'aito', path: '/cars/aito/', logo: null, count: 8, aliases: [] },
-  { name: 'Jaguar', slug: 'jaguar', path: '/cars/jaguar/', logo: null, count: 4, aliases: [] },
-  { name: 'Alfa Romeo', slug: 'alfa-romeo', path: '/cars/alfa-romeo/', logo: null, count: 3, aliases: [] },
-  { name: 'Елка', slug: 'elka', path: '/cars/elka/', logo: null, count: 1, aliases: [] },
+  { name: 'Mazda', slug: 'mazda', path: '/cars/mazda/', logo: null, photo: null, count: 12, aliases: [] },
+  { name: 'AITO', slug: 'aito', path: '/cars/aito/', logo: null, photo: null, count: 8, aliases: [] },
+  { name: 'Jaguar', slug: 'jaguar', path: '/cars/jaguar/', logo: null, photo: null, count: 4, aliases: [] },
+  { name: 'Alfa Romeo', slug: 'alfa-romeo', path: '/cars/alfa-romeo/', logo: null, photo: null, count: 3, aliases: [] },
+  { name: 'Елка', slug: 'elka', path: '/cars/elka/', logo: null, photo: null, count: 1, aliases: [] },
 ]
 
 test('Возвращает все марки в исходном порядке при пустом запросе', () => {
@@ -35,10 +35,10 @@ test('Находит марку по slug', () => {
 })
 
 test('Находит марки по началу русского алиаса', () => {
-  const toyota = { name: 'Toyota', slug: 'toyota', path: '/cars/toyota/', logo: null, count: 2, aliases: ['тойота'] }
+  const toyota = { name: 'Toyota', slug: 'toyota', path: '/cars/toyota/', logo: null, photo: null, count: 2, aliases: ['тойота'] }
   const mercedes = {
     name: 'Mercedes-Benz', slug: 'mercedes-benz', path: '/cars/mercedes-benz/',
-    logo: null, count: 3, aliases: ['мерседес', 'мерс'],
+    logo: null, photo: null, count: 3, aliases: ['мерседес', 'мерс'],
   }
   assert.deepEqual(filterMakes([toyota, mercedes], '  ТОЙО '), [toyota])
   assert.deepEqual(filterMakes([toyota, mercedes], 'мерс'), [mercedes])

@@ -20,6 +20,7 @@ const product: components['schemas']['ProductDetail'] = {
   zones: [],
   attributes: [],
   videos: [],
+  documents: [],
   vehicles: [],
   vehicle: null,
   seo: {

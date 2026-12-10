@@ -54,6 +54,27 @@ export function playableVideos(videos: Video[]): Video[] {
   })
 }
 
+type ProductDocument = components['schemas']['ProductDocument']
+
+/** Файлы инструкций из API: только свои файлы из /media/, без выхода из папки. */
+export function safeDocuments(documents: ProductDocument[]): ProductDocument[] {
+  return documents.filter(document => document.url.startsWith('/media/') && !document.url.includes('..'))
+}
+
+/** «391 КБ», «1,2 МБ»; неизвестный размер — пустая строка. */
+export function formatFileSize(bytes: number | null): string {
+  if (bytes === null) return ''
+  const megabytes = bytes / 1024 / 1024
+  if (megabytes >= 1) return `${megabytes.toFixed(1).replace('.', ',')} МБ`
+  return `${Math.max(1, Math.round(bytes / 1024))} КБ`
+}
+
+export function documentIcon(ext: string): string {
+  if (ext === 'pdf') return 'mdi-file-pdf-box'
+  if (ext === 'doc' || ext === 'docx') return 'mdi-file-word-box'
+  return 'mdi-file-document-outline'
+}
+
 export type ProductSpec = { name: string; value: string }
 
 /** Строки таблицы характеристик в правой колонке (как на VDF): машина, зоны, свойства из 1С. */

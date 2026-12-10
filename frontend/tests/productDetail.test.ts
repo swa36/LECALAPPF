@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { components } from '../app/types/api.d.ts'
-import { FITS_LIST_LIMIT, fitsToggleLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs } from '../app/utils/productDetail.ts'
+import { FITS_LIST_LIMIT, documentIcon, fitsToggleLabel, formatFileSize, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs, safeDocuments } from '../app/utils/productDetail.ts'
 
 const siteUrl = 'https://lekalappf.ru/'
 const detail: components['schemas']['LinkDetail'] = {
@@ -27,6 +27,7 @@ const detail: components['schemas']['LinkDetail'] = {
   zones: [],
   attributes: [],
   videos: [],
+  documents: [],
   vehicles: [],
   vehicle: {
     make: { name: 'AITO', path: '/cars/aito/' },
@@ -125,4 +126,32 @@ test('«Подходит также к»: до двух машин списко�
   assert.equal(fitsToggleLabel(5), '5 автомобилей')
   assert.equal(fitsToggleLabel(21), '21 автомобиль')
   assert.equal(fitsToggleLabel(12), '12 автомобилей')
+})
+
+type Document = components['schemas']['ProductDocument']
+const doc = (url: string): Document => ({ name: 'Инструкция', url, ext: 'pdf', size: 1024 })
+
+test('Файлы инструкций: только свои файлы из /media/', () => {
+  const good = [doc('/media/category_docs/1/instr.pdf'), doc('/media/category_docs/1/%D0%98.pdf')]
+  assert.deepEqual(safeDocuments(good), good)
+  assert.deepEqual(safeDocuments([
+    doc('https://evil.example/x.pdf'),
+    doc('/media/../settings.py'),
+    doc('//evil.example/x.pdf'),
+    doc('javascript:alert(1)'),
+  ]), [])
+})
+
+test('Размер файла по-русски: КБ и МБ', () => {
+  assert.equal(formatFileSize(1_258_291), '1,2 МБ')
+  assert.equal(formatFileSize(400_000), '391 КБ')
+  assert.equal(formatFileSize(900), '1 КБ')
+  assert.equal(formatFileSize(null), '')
+})
+
+test('Иконка файла по расширению', () => {
+  assert.equal(documentIcon('pdf'), 'mdi-file-pdf-box')
+  assert.equal(documentIcon('docx'), 'mdi-file-word-box')
+  assert.equal(documentIcon('doc'), 'mdi-file-word-box')
+  assert.equal(documentIcon('txt'), 'mdi-file-document-outline')
 })

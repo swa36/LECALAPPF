@@ -6,6 +6,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from storefront.make_aliases import MAKE_ALIASES
+from storefront.og_image import og_image_url
 from storefront.paths import generation_path, make_path, model_path
 from storefront.serializers import (
     CarModelDetailSerializer,
@@ -53,16 +54,25 @@ def visible_make_data():
     ]
 
 
-def _generation_image(generation):
+def _generation_main_image(generation):
     images = generation.site_images
     if not images:
         return None
-    main = next((image for image in images if image.is_main), images[0])
-    return main.image.url
+    return next((image for image in images if image.is_main), images[0])
 
 
-def _seo(title, path):
-    return {"title": title, "description": title, "canonical": path}
+def _generation_image(generation):
+    main = _generation_main_image(generation)
+    return main.image.url if main else None
+
+
+def _seo(title, path, image=None):
+    return {"title": title, "description": title, "canonical": path, "image": image}
+
+
+def _og_url(generation):
+    main = _generation_main_image(generation) if generation else None
+    return og_image_url(main.image) if main else None
 
 
 @extend_schema(responses=MakeListSerializer(many=True))
@@ -123,7 +133,10 @@ def model_detail(request, make, model):
             }
             for gen in generations
         ],
-        "seo": _seo(f"{parent.name} {car_model.name}", path),
+        "seo": _seo(
+            f"{parent.name} {car_model.name}", path,
+            _og_url(next((gen for gen in generations if gen.site_images), None)),
+        ),
     }
     return Response(CarModelDetailSerializer(data).data)
 
@@ -150,6 +163,6 @@ def generation_detail(request, make, model, generation):
             {"name": car_model.name, "path": model_path(car_model)},
             {"name": title, "path": path},
         ],
-        "seo": _seo(vehicle_title(gen), path),
+        "seo": _seo(vehicle_title(gen), path, _og_url(gen)),
     }
     return Response(GenerationDetailSerializer(data).data)

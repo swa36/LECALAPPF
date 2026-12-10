@@ -1024,6 +1024,7 @@ export interface components {
             readonly canonical: string;
             /** @default false */
             readonly noindex: boolean;
+            image?: string | null;
         };
         PasswordChange: {
             new_password: string;
@@ -1234,6 +1235,7 @@ export interface components {
             canonical: string;
             /** @default false */
             readonly noindex: boolean;
+            image?: string | null;
         };
         SetQuantity: {
             quantity: number;

@@ -105,7 +105,7 @@ class CategoryTests(TestCase):
             ],
             "seo": {
                 "title": "Toyota", "description": "Toyota",
-                "canonical": "/catalog/gotovye-lekala/fary/toyota/", "noindex": False,
+                "canonical": "/catalog/gotovye-lekala/fary/toyota/", "noindex": False, "image": None,
             },
         })
 

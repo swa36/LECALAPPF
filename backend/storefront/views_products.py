@@ -27,6 +27,7 @@ from storefront.serializers import (
 )
 from storefront.card_media import card_media
 from storefront.documents import category_documents
+from storefront.og_image import og_image_url
 from storefront.video import product_videos
 from storefront.visibility import is_visible, visible_links, visible_products
 from vehicles.models import CarModel, Generation, Make
@@ -223,6 +224,7 @@ def _detail_response(request, product, links, link=None):
     category = product.category
     section_path = category_path(category) if category is not None else None
     images = []
+    link_images = []
     vehicle = None
     ancestors = list(category.get_ancestors(include_self=True)) if category is not None else []
     if link is None:
@@ -245,10 +247,16 @@ def _detail_response(request, product, links, link=None):
             "generation": {"title": generation_crumb["name"], "path": generation_crumb["path"]},
         }
         breadcrumbs = [vehicle["make"], vehicle["model"], generation_crumb]
-        images = list(link.images.exclude(image="").order_by("order", "pk"))
+        link_images = list(link.images.exclude(image="").order_by("order", "pk"))
+        images = list(link_images)
         serializer = LinkDetailSerializer
 
-    images.extend(product.images.exclude(image="").order_by("-main", "pk"))
+    product_images = list(product.images.exclude(image="").order_by("-main", "pk"))
+    images.extend(product_images)
+    if link_images:
+        og_source = next((image for image in link_images if image.is_main), link_images[0])
+    else:
+        og_source = product_images[0] if product_images else None
     attributes, videos = _attributes_and_videos(product, ancestors)
     data = {
         "product": product,
@@ -275,6 +283,7 @@ def _detail_response(request, product, links, link=None):
             "description": _seo_description(product.description, name),
             "canonical": path,
             "noindex": link is None and bool(links),
+            "image": og_image_url(og_source.image) if og_source else None,
         },
     }
     return Response(serializer(data, context={"price_field": price_field(request.user)}).data)

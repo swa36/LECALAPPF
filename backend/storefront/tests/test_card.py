@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 from catalog.models import NameAdditionalAttributes, Zone
 from pages.models import SiteSettings
+from storefront.og_image import og_image_url
 from storefront.tests.factories import MediaMixin, category, link, product
 
 
@@ -55,7 +56,7 @@ class ProductDetailTests(MediaMixin, TestCase):
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
             "attributes": [], "videos": [], "documents": [], "vehicles": [], "vehicle": None,
             "cart_item": {"product": film.slug, "applicability": None},
-            "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False},
+            "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False, "image": None},
         })
 
     def test_link_card_name_images_order(self):
@@ -95,6 +96,7 @@ class ProductDetailTests(MediaMixin, TestCase):
         ])
         self.assertEqual(data["seo"], {
             "title": fitment.site_name, "description": fitment.site_name, "canonical": path, "noindex": False,
+            "image": og_image_url(first.image),
         })
         general = self.detail(f"/api/v1/products/{film.slug}/")
         self.assertEqual(general["images"], [

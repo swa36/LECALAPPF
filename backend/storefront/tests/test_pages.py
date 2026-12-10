@@ -94,6 +94,7 @@ class StaticPageTests(TestCase):
                 "description": "Условия доставки",
                 "canonical": "/info/dostavka/",
                 "noindex": False,
+                "image": None,
             },
         })
 

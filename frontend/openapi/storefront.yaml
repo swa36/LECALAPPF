@@ -2367,6 +2367,9 @@ components:
           type: boolean
           readOnly: true
           default: false
+        image:
+          type: string
+          nullable: true
       required:
       - canonical
       - description
@@ -3002,6 +3005,9 @@ components:
           type: boolean
           readOnly: true
           default: false
+        image:
+          type: string
+          nullable: true
       required:
       - canonical
       - description

@@ -1,0 +1,170 @@
+import os
+from io import BytesIO
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.test import TestCase
+from PIL import Image
+from rest_framework.test import APIClient
+
+from catalog.models import Images
+from storefront.og_image import og_image_url, render_og_jpeg
+from storefront.tests.factories import MediaMixin, category, link, product
+
+
+def png(size, color, mode="RGB"):
+    with BytesIO() as buffer:
+        Image.new(mode, size, color).save(buffer, format="PNG")
+        return buffer.getvalue()
+
+
+def rendered(data):
+    image = Image.open(BytesIO(data))
+    image.load()
+    return image
+
+
+def near(pixel, expected, tolerance=3):
+    return all(abs(a - b) <= tolerance for a, b in zip(pixel, expected))
+
+
+class RenderTests(TestCase):
+    def test_render_size_and_format(self):
+        data = render_og_jpeg(Image.open(BytesIO(png((1600, 900), "red"))))
+        image = rendered(data)
+
+        self.assertEqual(image.format, "JPEG")
+        self.assertEqual(image.size, (1200, 630))
+        self.assertLessEqual(len(data), 300 * 1024)
+
+    def test_render_keeps_whole_photo(self):
+        image = rendered(render_og_jpeg(Image.open(BytesIO(png((1000, 1000), (200, 30, 30))))))
+
+        self.assertTrue(near(image.getpixel((2, 315)), (255, 255, 255)))
+        self.assertTrue(near(image.getpixel((1197, 315)), (255, 255, 255)))
+        self.assertTrue(near(image.getpixel((600, 315)), (200, 30, 30)))
+        self.assertTrue(near(image.getpixel((600, 2)), (200, 30, 30)))
+
+    def test_render_transparent_on_white(self):
+        source = Image.open(BytesIO(png((400, 400), (0, 0, 0, 0), "RGBA")))
+
+        image = rendered(render_og_jpeg(source))
+
+        self.assertTrue(near(image.getpixel((600, 5)), (255, 255, 255)))
+        self.assertTrue(near(image.getpixel((600, 315)), (255, 255, 255)))
+
+
+class UrlTests(MediaMixin, TestCase):
+    def make_photo(self, data=None):
+        film = product("Плёнка")
+        photo = Images.objects.create(
+            product=film, filename="a.png", main=True,
+            image=ContentFile(data or png((800, 800), "green"), name="a.png"),
+        )
+        return photo
+
+    def test_url_cached(self):
+        photo = self.make_photo()
+
+        first = og_image_url(photo.image)
+        path = default_storage.path(first.removeprefix("/media/"))
+        mtime = os.stat(path).st_mtime_ns
+        second = og_image_url(photo.image)
+
+        self.assertTrue(first.startswith("/media/og/") and first.endswith(".jpg"))
+        self.assertEqual(first, second)
+        self.assertEqual(os.stat(path).st_mtime_ns, mtime)
+        self.assertEqual(len(default_storage.listdir("og")[1]), 1)
+
+    def test_url_changes_with_source(self):
+        photo = self.make_photo()
+        first = og_image_url(photo.image)
+
+        path = default_storage.path(photo.image.name)
+        with open(path, "wb") as handle:
+            handle.write(png((800, 800), "blue"))
+        os.utime(path, (1_900_000_000, 1_900_000_000))
+
+        self.assertNotEqual(og_image_url(photo.image), first)
+
+    def test_missing_or_broken_source_is_none(self):
+        photo = self.make_photo()
+        path = default_storage.path(photo.image.name)
+        with open(path, "wb") as handle:
+            handle.write(b"not an image")
+        with self.assertLogs("storefront.og_image", level="WARNING"):
+            self.assertIsNone(og_image_url(photo.image))
+
+        os.remove(path)
+        with self.assertLogs("storefront.og_image", level="WARNING"):
+            self.assertIsNone(og_image_url(photo.image))
+
+
+class ApiSeoImageTests(MediaMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+
+    def seo(self, path):
+        response = self.api.get(f"/api/v1{path}")
+        self.assertEqual(response.status_code, 200)
+        return response.json()["seo"]
+
+    def assertOg(self, value):
+        self.assertTrue(value.startswith("/media/og/") and value.endswith(".jpg"), value)
+
+    def og_of(self, field_file):
+        return og_image_url(field_file)
+
+    def test_product_seo_image(self):
+        with_photo = product("С фото", images=2)
+        without = product("Без фото")
+
+        self.assertEqual(
+            self.seo(f"/products/{with_photo.slug}/")["image"],
+            self.og_of(with_photo.images.get(main=True).image),
+        )
+        self.assertOg(self.seo(f"/products/{with_photo.slug}/")["image"])
+        self.assertIsNone(self.seo(f"/products/{without.slug}/")["image"])
+
+    def test_link_seo_image_prefers_link_photo(self):
+        film = product("Плёнка", images=1)
+        with_photo = link(film, images=2)
+        bare_film = product("Плёнка 2", images=1)
+        bare = link(bare_film, generation="II")
+        main_link_photo = with_photo.images.get(is_main=True)
+
+        self.assertEqual(
+            self.seo(f"/cars/aito/m5/i/{film.slug}/")["image"], self.og_of(main_link_photo.image),
+        )
+        self.assertEqual(
+            self.seo(f"/cars/aito/m5/ii/{bare_film.slug}/")["image"],
+            self.og_of(bare_film.images.get(main=True).image),
+        )
+        self.assertIsNotNone(bare)
+
+    def test_generation_and_model_seo_image(self):
+        film = product("Плёнка")
+        old = link(film, generation="I", year_from=2020, year_to=2022, generation_images=1)
+        newest_without = link(film, generation="III", year_from=2026, year_to=2027)
+        new = link(film, generation="II", year_from=2023, year_to=2025, generation_images=2)
+        self.assertIsNotNone(newest_without)
+
+        new_main = new.generation.images.get(is_main=True)
+        old_main = old.generation.images.get(is_main=True)
+
+        self.assertEqual(self.seo("/cars/aito/m5/ii/")["image"], self.og_of(new_main.image))
+        self.assertEqual(self.seo("/cars/aito/m5/i/")["image"], self.og_of(old_main.image))
+        self.assertEqual(self.seo("/cars/aito/m5/")["image"], self.og_of(new_main.image))
+
+    def test_make_category_page_seo_image_none(self):
+        from pages.models import StaticPage
+
+        film = product("Плёнка", images=1, category=category("Раздел"))
+        link(film, generation_images=1)
+
+        self.assertIsNone(self.seo("/cars/aito/")["image"])
+        self.assertIsNone(self.seo(f"/categories/{film.category.slug_path}/")["image"])
+        page = StaticPage.objects.filter(is_published=True).first()
+        self.assertIsNotNone(page)
+        self.assertIsNone(self.seo(f"/pages/{page.slug}/")["image"])

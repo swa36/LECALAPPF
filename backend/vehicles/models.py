@@ -1,11 +1,17 @@
 from django.db import models
 
+from vehicles.photos import make_photo_path, model_photo_path, prepare_photo
+
+PHOTO_HELP = 'Фото машины для плиток на сайте. Сохраняется в WEBP, не больше 800 px по длинной стороне.'
+
 
 class Make(models.Model):
     name = models.CharField(max_length=150, verbose_name='Название для сайта')
     avito_id = models.CharField(max_length=20, null=True, blank=True, unique=True, verbose_name='Код Авито')
     slug = models.SlugField(max_length=160, unique=True)
     logo = models.ImageField(upload_to='vehicles/makes/', null=True, blank=True, verbose_name='Логотип')
+    photo = models.ImageField(upload_to=make_photo_path, max_length=255, blank=True,
+                              verbose_name='Фото автомобиля', help_text=PHOTO_HELP)
     sort_order = models.PositiveIntegerField(default=1000, verbose_name='Порядок на главной')
 
     class Meta:
@@ -16,12 +22,18 @@ class Make(models.Model):
     def __str__(self):
         return self.name
 
+    def save(self, *args, **kwargs):
+        prepare_photo(self)
+        super().save(*args, **kwargs)
+
 
 class CarModel(models.Model):
     make = models.ForeignKey(Make, on_delete=models.PROTECT, related_name='car_models', verbose_name='Марка')
     name = models.CharField(max_length=150, verbose_name='Название для сайта')
     avito_id = models.CharField(max_length=20, null=True, blank=True, unique=True, verbose_name='Код Авито')
     slug = models.SlugField(max_length=160)
+    photo = models.ImageField(upload_to=model_photo_path, max_length=255, blank=True,
+                              verbose_name='Фото автомобиля', help_text=PHOTO_HELP)
 
     class Meta:
         ordering = ['make', 'name']
@@ -31,6 +43,10 @@ class CarModel(models.Model):
 
     def __str__(self):
         return f'{self.make} {self.name}'
+
+    def save(self, *args, **kwargs):
+        prepare_photo(self)
+        super().save(*args, **kwargs)
 
 
 class Generation(models.Model):

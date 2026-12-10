@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
 from .models import Applicability, ApplicabilityImage, CarModel, Generation, GenerationImage, Make
@@ -32,6 +33,35 @@ def preview(obj):
     return mark_safe(f'<img src="{obj.image.url}" width="120" />') if obj.image else '-'
 
 
+class HasPhotoListFilter(admin.SimpleListFilter):
+    title = 'Фото есть'
+    parameter_name = 'has_photo'
+
+    def lookups(self, request, model_admin):
+        return [('yes', 'Да'), ('no', 'Нет')]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'yes':
+            return queryset.exclude(photo='')
+        if self.value() == 'no':
+            return queryset.filter(photo='')
+        return queryset
+
+
+class VehiclePhotoAdminMixin:
+    """Колонка и фильтр «Фото есть», превью загруженного фото."""
+
+    @admin.display(boolean=True, description='Фото есть')
+    def has_photo(self, obj):
+        return bool(obj.photo)
+
+    @admin.display(description='Превью фото')
+    def photo_preview(self, obj):
+        if not obj.photo:
+            return '-'
+        return format_html('<img src="{}" style="max-width:320px;max-height:180px;border-radius:6px" />', obj.photo.url)
+
+
 class GenerationImageInline(ReadOnlyInline):
     model = GenerationImage
     fields = ['order', 'is_main', 'version', 'preview']
@@ -46,12 +76,13 @@ class ApplicabilityImageInline(GenerationImageInline):
 
 
 @admin.register(Make)
-class MakeAdmin(admin.ModelAdmin):
-    list_display = ['name', 'avito_id', 'slug', 'sort_order']
+class MakeAdmin(VehiclePhotoAdminMixin, admin.ModelAdmin):
+    list_display = ['name', 'avito_id', 'slug', 'has_photo', 'sort_order']
     list_editable = ['sort_order']
+    list_filter = [HasPhotoListFilter]
     search_fields = ['name']
-    fields = ['name', 'avito_id', 'slug', 'logo', 'sort_order']
-    readonly_fields = ['name', 'avito_id', 'slug']
+    fields = ['name', 'avito_id', 'slug', 'logo', 'photo', 'photo_preview', 'sort_order']
+    readonly_fields = ['name', 'avito_id', 'slug', 'photo_preview']
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -61,10 +92,20 @@ class MakeAdmin(admin.ModelAdmin):
 
 
 @admin.register(CarModel)
-class CarModelAdmin(ReadOnlyAdmin):
-    list_display = ['name', 'make', 'avito_id', 'slug']
-    list_filter = ['make']
+class CarModelAdmin(VehiclePhotoAdminMixin, admin.ModelAdmin):
+    """Модели приходят из 1С; владелец меняет только фото машины."""
+    list_display = ['name', 'make', 'avito_id', 'slug', 'has_photo']
+    list_filter = [HasPhotoListFilter, 'make']
+    list_select_related = ['make']
     search_fields = ['name', 'make__name']
+    fields = ['make', 'name', 'avito_id', 'slug', 'photo', 'photo_preview']
+    readonly_fields = ['make', 'name', 'avito_id', 'slug', 'photo_preview']
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(Generation)

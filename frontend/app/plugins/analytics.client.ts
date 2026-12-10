@@ -1,4 +1,4 @@
-import { createHitTracker, isSecretUrl } from '~/utils/metrika'
+import { createHitTracker, isSecretUrl, removeHydrationPayload } from '~/utils/metrika'
 
 // Яндекс Метрика. Без номера счётчика (NUXT_PUBLIC_YANDEX_METRIKA_ID) на странице нет никакого кода счётчика.
 // Ссылки с секретами (/pay/<токен>/, сброс пароля) в Метрику не попадают: на таком адресе счётчик не подключается,
@@ -13,6 +13,8 @@ export default defineNuxtPlugin((nuxtApp) => {
   const tagUrl = 'https://mc.yandex.ru/metrika/tag.js'
 
   function initTag() {
+    // До запуска Вебвизора: в данных гидратации может остаться токен из адреса или заказа.
+    removeHydrationPayload(document)
     win.dataLayer = win.dataLayer || []
     win.ym = win.ym || function () {
       // tag.js ждёт именно объект arguments, как в оригинальном сниппете Метрики.

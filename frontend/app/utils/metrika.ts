@@ -45,6 +45,16 @@ export function withoutSecretQuery<T>(query: Record<string, T>): Record<string, 
   return Object.fromEntries(Object.entries(query).filter(([key]) => !secret.includes(key)))
 }
 
+/**
+ * Убирает со страницы данные гидратации Nuxt (`#__NUXT_DATA__`). В них лежит адрес первого запроса
+ * (с токеном оплаты или сброса пароля) и данные страницы — например, токен оплаты в заказе из кабинета.
+ * Nuxt читает их один раз при старте и держит в памяти, поэтому к подключению счётчика они уже не нужны,
+ * а Вебвизор, записывающий страницу, их не увидит.
+ */
+export function removeHydrationPayload(doc: { getElementById(id: string): { remove(): void } | null }): void {
+  doc.getElementById('__NUXT_DATA__')?.remove()
+}
+
 export type HitOptions ={ title: string, referer?: string }
 
 /**

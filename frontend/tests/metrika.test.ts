@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { createHitTracker, isSecretUrl, sanitizeHitUrl, withoutSecretQuery } from '../app/utils/metrika.ts'
+import { createHitTracker, isSecretUrl, removeHydrationPayload, sanitizeHitUrl, withoutSecretQuery } from '../app/utils/metrika.ts'
 
 const TOKEN = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'
 
@@ -121,4 +121,16 @@ test('Из запроса страницы убираются только token
   )
   assert.deepEqual(withoutSecretQuery({ uid: 'MQ', token: 'abc' }), {})
   assert.equal(withoutSecretQuery({ status: 'paid' }), null)
+})
+
+test('Данные гидратации (с токеном из адреса и заказа) убираются со страницы перед запуском счётчика', () => {
+  const removed: string[] = []
+  const element = (id: string) => ({ remove: () => removed.push(id) })
+  const doc = { getElementById: (id: string) => (id === '__NUXT_DATA__' ? element(id) : null) }
+
+  removeHydrationPayload(doc)
+  assert.deepEqual(removed, ['__NUXT_DATA__'])
+
+  // Повторный вызов и страница без данных — без ошибок.
+  assert.doesNotThrow(() => removeHydrationPayload({ getElementById: () => null }))
 })

@@ -1,0 +1,80 @@
+// Адреса с секретами (ссылка на оплату, токен заказа, ссылка сброса пароля) не должны попадать в Метрику.
+
+/** Параметры запроса, которые несут секрет: токен оплаты, uid и token сброса пароля. */
+export const SECRET_QUERY_PARAMS = ['token', 'uid'] as const
+
+const PAY_TOKEN_PATH = /^\/pay\/(?!hidden(?:\/|$))[^/]+/
+const PAY_TOKEN_MASK = '/pay/hidden'
+const ABSOLUTE_URL = /^[a-z][a-z\d+.-]*:/i
+
+function queryKey(part: string) {
+  const key = part.split('=', 1)[0] ?? ''
+  try {
+    return decodeURIComponent(key.replace(/\+/g, ' '))
+  } catch {
+    return key
+  }
+}
+
+function isSecretParam(part: string) {
+  return (SECRET_QUERY_PARAMS as readonly string[]).includes(queryKey(part))
+}
+
+function parse(url: string) {
+  return new URL(url, 'http://local.invalid')
+}
+
+export function isSecretUrl(url: string): boolean {
+  const { pathname, search } = parse(url)
+  return PAY_TOKEN_PATH.test(pathname) || search.slice(1).split('&').some(isSecretParam)
+}
+
+/** Адрес для хита: токен в /pay/ заменён, параметры token и uid убраны. Обычный адрес возвращается как есть. */
+export function sanitizeHitUrl(url: string): string {
+  if (!isSecretUrl(url)) return url
+  const parsed = parse(url)
+  const query = parsed.search.slice(1).split('&').filter(part => part && !isSecretParam(part)).join('&')
+  const path = parsed.pathname.replace(PAY_TOKEN_PATH, PAY_TOKEN_MASK) + (query ? `?${query}` : '') + parsed.hash
+  return ABSOLUTE_URL.test(url) ? parsed.origin + path : path
+}
+
+/** Запрос страницы без token и uid — для router.replace; null, если убирать нечего. */
+export function withoutSecretQuery<T>(query: Record<string, T>): Record<string, T> | null {
+  const secret = SECRET_QUERY_PARAMS as readonly string[]
+  if (!Object.keys(query).some(key => secret.includes(key))) return null
+  return Object.fromEntries(Object.entries(query).filter(([key]) => !secret.includes(key)))
+}
+
+export type HitOptions ={ title: string, referer?: string }
+
+/**
+ * Решает, когда подключать счётчик и какой адрес отправлять в хит.
+ * Пока адрес страницы содержит секрет, счётчик не подключается: тег Метрики (Вебвизор, карта кликов)
+ * сам читает location, поэтому очистки хита мало. Подключение — на первой странице без секрета.
+ */
+export function createHitTracker(deps: { init: () => void, hit: (url: string, options: HitOptions) => void }) {
+  let initialised = false
+  let lastHitUrl = ''
+  let previousUrl = ''
+
+  return {
+    get initialised() {
+      return initialised
+    },
+    track(href: string, title: string) {
+      const url = sanitizeHitUrl(href)
+      if (!initialised) {
+        if (isSecretUrl(href)) {
+          previousUrl = url
+          return
+        }
+        deps.init()
+        initialised = true
+      }
+      if (url === lastHitUrl) return
+      deps.hit(url, previousUrl ? { title, referer: previousUrl } : { title })
+      lastHitUrl = url
+      previousUrl = url
+    },
+  }
+}

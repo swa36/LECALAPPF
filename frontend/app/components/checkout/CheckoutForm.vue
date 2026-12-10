@@ -13,6 +13,7 @@ const api = useStorefrontApi()
 const { me } = useAuth()
 const { cart } = useCart()
 const payment = useOrderPayment()
+const paymentToken = useCheckoutPaymentToken()
 
 const options = ref<Schemas['DeliveryOptions'] | null>(null)
 const publicId = ref<string | null>(null)
@@ -101,10 +102,15 @@ function requestBody(paymentMethod: 'card' | 'invoice'): Schemas['CreateSiteOrde
   }
 }
 
+// Токен оплаты — секрет: на страницу результата он идёт через состояние, не через адрес (адрес видит Метрика).
+function showResult(order: Schemas['SiteOrderCreated'], status: 'paid' | 'fail' | 'invoice') {
+  paymentToken.value = order.payment_token
+  return navigateTo({ path: '/checkout/result/', query: { status, number: order.number } })
+}
+
 async function payByCard(order: Schemas['SiteOrderCreated']) {
   const result = await payment.pay(`/api/v1/pay/${order.payment_token}/payment-data/`)
-  const status = result === 'success' ? 'paid' : 'fail'
-  await navigateTo({ path: '/checkout/result/', query: { status, number: order.number, token: order.payment_token } })
+  await showResult(order, result === 'success' ? 'paid' : 'fail')
 }
 
 async function submit(paymentMethod: 'card' | 'invoice') {
@@ -127,7 +133,7 @@ async function submit(paymentMethod: 'card' | 'invoice') {
     if (order.payment_method === 'card') {
       await payByCard(order)
     } else {
-      await navigateTo({ path: '/checkout/result/', query: { status: 'invoice', number: order.number, token: order.payment_token } })
+      await showResult(order, 'invoice')
     }
   } catch (error) {
     const status = apiResponseStatus(error)
@@ -150,7 +156,7 @@ async function submit(paymentMethod: 'card' | 'invoice') {
 </script>
 
 <template>
-  <form class="checkout" method="post" novalidate @submit.prevent="submit(publicId ? 'card' : 'invoice')">
+  <form class="checkout ym-hide-content" method="post" novalidate @submit.prevent="submit(publicId ? 'card' : 'invoice')">
     <v-defaults-provider :defaults="{ VTextField: { variant: 'outlined', density: 'comfortable' }, VTextarea: { variant: 'outlined', density: 'comfortable' }, VAutocomplete: { variant: 'outlined', density: 'comfortable' }, VCombobox: { variant: 'outlined', density: 'comfortable' }, VSelect: { variant: 'outlined', density: 'comfortable' } }">
       <section class="checkout-block" aria-labelledby="recipient-title">
         <h2 id="recipient-title" class="checkout-title">Получатель</h2>

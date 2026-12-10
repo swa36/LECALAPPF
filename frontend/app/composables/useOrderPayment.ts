@@ -30,3 +30,12 @@ export function useOrderPayment() {
 
   return { pending, error, pay }
 }
+
+/**
+ * Токен оплаты для страницы «Заказ оформлен» передаётся в состоянии приложения, а не в адресе:
+ * адрес видят Метрика и история браузера. После перезагрузки страницы кнопки оплаты и счёта пропадают —
+ * ссылка на оплату есть в письме о заказе.
+ */
+export function useCheckoutPaymentToken() {
+  return useState<string>('checkout-payment-token', () => '')
+}

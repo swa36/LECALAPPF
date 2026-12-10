@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAccountForm, useAuth } from '~/composables/useAuth'
+import { withoutSecretQuery } from '~/utils/metrika'
 
 useSeoMeta({ title: 'Новый пароль', robots: 'noindex, follow' })
 
@@ -8,23 +9,47 @@ if (import.meta.server) {
   useResponseHeader('Cache-Control').value = 'private, no-store'
 }
 
-// При переходе между ссылками форма и её результат должны сбрасываться.
-definePageMeta({ key: route => route.path + JSON.stringify([route.query.uid, route.query.token]) })
-
 const route = useRoute()
+const router = useRouter()
 const { confirmPasswordReset } = useAuth()
 const { errors, pending, submit } = useAccountForm('Не удалось сохранить пароль. Попробуйте ещё раз.')
 const password = ref('')
 const confirmedPassword = ref('')
 const saved = ref(false)
-const { uid, token } = route.query
+const uid = ref('')
+const token = ref('')
 const invalidLink = 'Ссылка для сброса пароля недействительна или устарела.'
-const missingCredentials = typeof uid !== 'string' || !uid || typeof token !== 'string' || !token
+const missingCredentials = computed(() => !uid.value || !token.value)
+
+// uid и token из письма держим в состоянии страницы, а из адреса убираем после монтирования:
+// адрес видят Метрика и история браузера. Новая ссылка из письма сбрасывает форму и её результат.
+function readCredentials() {
+  if (!withoutSecretQuery(route.query)) return false
+  const { uid: nextUid, token: nextToken } = route.query
+  uid.value = typeof nextUid === 'string' ? nextUid : ''
+  token.value = typeof nextToken === 'string' ? nextToken : ''
+  password.value = ''
+  confirmedPassword.value = ''
+  saved.value = false
+  errors.value = {}
+  return true
+}
+
+function dropCredentialsFromUrl() {
+  const query = withoutSecretQuery(route.query)
+  if (query) void router.replace({ path: route.path, query })
+}
+
+readCredentials()
+onMounted(dropCredentialsFromUrl)
+watch(() => route.query, () => {
+  if (readCredentials()) dropCredentialsFromUrl()
+})
 
 function savePassword() {
-  if (missingCredentials) return
+  if (missingCredentials.value) return
   return submit(async () => {
-    await confirmPasswordReset({ uid, token, new_password: password.value })
+    await confirmPasswordReset({ uid: uid.value, token: token.value, new_password: password.value })
     password.value = ''
     confirmedPassword.value = ''
     saved.value = true
@@ -33,7 +58,7 @@ function savePassword() {
 </script>
 
 <template>
-  <v-card tag="section" aria-labelledby="new-password-title" max-width="480" class="mx-auto pa-4 pa-sm-6" rounded="lg" variant="flat" border>
+  <v-card tag="section" aria-labelledby="new-password-title" max-width="480" class="mx-auto pa-4 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="new-password-title" class="text-h5 font-weight-bold mb-4">Новый пароль</h1>
 
     <div v-if="saved">

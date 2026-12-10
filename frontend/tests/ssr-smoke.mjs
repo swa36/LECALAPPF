@@ -148,11 +148,17 @@ try {
   })
   await checkOgImage('Карточка под машину: og:image', link.path, /^\/media\/og\/[^/]+\.jpg$/)
 
-  const { results: products } = await getApi('/products/?page_size=20')
+  const { results: products } = await getApi('/products/?page_size=50')
   const product = products.find(item => item.kind === 'product' && item.image)
   if (product) {
     await check('Товар: JSON-LD', product.path, { assertBody: expectJsonLd('Product', 'BreadcrumbList') })
     await checkOgImage('Товар: og:image', product.path, /^\/media\/og\/[^/]+\.jpg$/)
+  } else {
+    rows.push({
+      Проверка: 'Товар: og:image',
+      Результат: 'Ошибка',
+      Подробности: 'Нет товара с фото среди первых 50 — проверка og:image товара не выполнена',
+    })
   }
 
   const [, cars, makeSlug, modelSlug, , productSlug] = link.path.split('/')

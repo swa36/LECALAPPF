@@ -7,14 +7,21 @@ const { positionals, values } = parseArgs({
 })
 
 if (positionals.length !== 1 || (values.archived !== undefined && !/^\/product\/[^/?#]+\/$/.test(values.archived))) {
-  console.error('Использование: node tests/ssr-smoke.mjs <адрес Nuxt> [--archived=/product/<slug>/] [--metrika]')
+  console.error([
+    'Использование: node tests/ssr-smoke.mjs <адрес Nuxt> [--archived=/product/<slug>/] [--metrika]',
+    '  NUXT_PUBLIC_SITE_URL — адрес сайта, как у запущенного Nuxt: с ним сверяется источник og:image',
+    '    (без переменной — с <адрес Nuxt>).',
+    '  --metrika — Nuxt запущен с NUXT_PUBLIC_YANDEX_METRIKA_ID=<любой номер> и NUXT_PUBLIC_YANDEX_VERIFICATION=test-code.',
+    '  NUXT_API_INTERNAL_URL — адрес Django (по умолчанию http://127.0.0.1:8000).',
+  ].join('\n'))
   process.exit(1)
 }
 
 const baseUrl = new URL(positionals[0])
 const apiBaseUrl = (process.env.NUXT_API_INTERNAL_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
 const rows = []
-const siteOrigin = baseUrl.origin
+// На проде смоук идёт на http://127.0.0.1:3000, а og:image строится от NUXT_PUBLIC_SITE_URL (https://lekalappf.ru).
+const siteOrigin = new URL(process.env.NUXT_PUBLIC_SITE_URL || baseUrl.href).origin
 
 async function check(name, path, { status = 200, marker, notMarker, headers, location, noindex = false, assertBody } = {}) {
   const row = { Проверка: name, Адрес: path, Результат: 'OK' }
@@ -147,6 +154,7 @@ try {
     assertBody: expectJsonLd('Product', 'BreadcrumbList'),
   })
   await checkOgImage('Карточка под машину: og:image', link.path, /^\/media\/og\/[^/]+\.jpg$/)
+  await check('Карточка под машину без слеша', link.path.slice(0, -1), { status: 301, location: link.path })
 
   const { results: products } = await getApi('/products/?page_size=50')
   const product = products.find(item => item.kind === 'product' && item.image)
@@ -181,6 +189,9 @@ await check('Неизвестный адрес верхнего уровня', '
 await check('Вход', '/login/', { marker: /<h1\b/i, noindex: true })
 await check('Регистрация', '/register/', { marker: /<h1\b/i, noindex: true })
 await check('Корзина', '/cart/', { marker: /<h1\b[^>]*>\s*Корзина\s*<\/h1>/i, noindex: true })
+await check('Корзина без слеша', '/cart', { status: 301, location: '/cart/' })
+await check('Каталог без слеша с запросом', '/catalog?page=2', { status: 301, location: '/catalog/?page=2' })
+await check('Товар без слеша', '/product/no-such-product', { status: 301, location: '/product/no-such-product/' })
 await check('Результат оформления со счётом', '/checkout/result/?status=invoice&number=LP-000001', {
   marker: /<h1\b[^>]*>\s*Заказ оформлен\s*<\/h1>/i,
   noindex: true,

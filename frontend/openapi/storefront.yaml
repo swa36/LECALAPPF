@@ -2171,6 +2171,9 @@ components:
         logo:
           type: string
           nullable: true
+        photo:
+          type: string
+          nullable: true
         breadcrumbs:
           type: array
           items:
@@ -2187,6 +2190,7 @@ components:
       - models
       - name
       - path
+      - photo
       - seo
     MakeList:
       type: object
@@ -2196,6 +2200,9 @@ components:
         path:
           type: string
         logo:
+          type: string
+          nullable: true
+        photo:
           type: string
           nullable: true
         slug:
@@ -2213,6 +2220,7 @@ components:
       - logo
       - name
       - path
+      - photo
       - slug
     Me:
       type: object

@@ -44,8 +44,17 @@ def _visible_generations():
     )
 
 
+def _photo_url(field) -> str | None:
+    return field.url if field else None
+
+
 def _make_data(make):
-    return {"name": make.name, "path": make_path(make), "logo": make.logo.url if make.logo else None}
+    return {
+        "name": make.name,
+        "path": make_path(make),
+        "logo": _photo_url(make.logo),
+        "photo": _photo_url(make.photo),
+    }
 
 
 def visible_make_data():
@@ -65,6 +74,16 @@ def _generation_main_image(generation):
 def _generation_image(generation):
     main = _generation_main_image(generation)
     return main.image.url if main else None
+
+
+def _admin_photo(car_model):
+    """Фото из админки: модели, иначе марки."""
+    return _photo_url(car_model.photo) or _photo_url(car_model.make.photo)
+
+
+def _generation_tile_image(generation):
+    """Плитка поколения и «Ваш автомобиль»: фото 1С → модели → марки."""
+    return _generation_image(generation) or _admin_photo(generation.car_model)
 
 
 def _og_url(generation):
@@ -88,14 +107,17 @@ def make_detail(request, make):
     models = {}
     for generation in generations:
         model = generation.car_model
+        # Плитка модели: фото модели → фото поколения из 1С → фото марки.
         summary = models.setdefault(model.pk, {
-            "name": model.name, "path": model_path(model), "image": None, "count": 0,
+            "name": model.name, "path": model_path(model), "image": _photo_url(model.photo), "count": 0,
         })
         summary["count"] += generation.count
         if summary["image"] is None:
             summary["image"] = _generation_image(generation)
     if not models:
         raise NotFound()
+    for summary in models.values():
+        summary["image"] = summary["image"] or _photo_url(car_make.photo)
 
     data = _make_data(car_make)
     data.update(
@@ -131,7 +153,7 @@ def model_detail(request, make, model):
                 "title": generation_title(gen),
                 "years": gen.years,
                 "path": generation_path(gen),
-                "image": _generation_image(gen),
+                "image": _generation_tile_image(gen),
                 "count": gen.count,
             }
             for gen in generations
@@ -161,7 +183,8 @@ def generation_detail(request, make, model, generation):
         "title": title,
         "years": gen.years,
         "path": path,
-        "images": [image.image.url for image in gen.site_images],
+        # Без фото из 1С — фото модели или марки из админки (одно).
+        "images": [image.image.url for image in gen.site_images] or list(filter(None, [_admin_photo(car_model)])),
         "breadcrumbs": [
             {"name": parent.name, "path": make_path(parent)},
             {"name": car_model.name, "path": model_path(car_model)},

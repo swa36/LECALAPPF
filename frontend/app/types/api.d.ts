@@ -951,6 +951,7 @@ export interface components {
             name: string;
             path: string;
             logo: string | null;
+            photo: string | null;
             breadcrumbs: components["schemas"]["Crumb"][];
             models: components["schemas"]["CarModelSummary"][];
             seo: components["schemas"]["Seo"];
@@ -959,6 +960,7 @@ export interface components {
             name: string;
             path: string;
             logo: string | null;
+            photo: string | null;
             slug: string;
             count: number;
             aliases: string[];

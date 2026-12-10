@@ -56,6 +56,7 @@ def vehicle_title(gen: Generation) -> str:
 
 class MakeSummarySerializer(CrumbSerializer):
     logo = serializers.CharField(allow_null=True)
+    photo = serializers.CharField(allow_null=True)
 
 
 class MakeListSerializer(MakeSummarySerializer):

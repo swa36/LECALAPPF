@@ -27,13 +27,16 @@ class CarTests(MediaMixin, TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [
-            {"name": "LADA", "slug": "lada", "path": "/cars/lada/", "logo": None, "count": 1, "aliases": ["лада"]},
+            {"name": "LADA", "slug": "lada", "path": "/cars/lada/", "logo": None, "photo": None, "count": 1,
+             "aliases": ["лада"]},
             {
                 "name": "AITO", "slug": "aito", "path": "/cars/aito/", "logo": "/media/vehicles/makes/aito.png",
-                "count": 3, "aliases": ["айто"],
+                "photo": None, "count": 3, "aliases": ["айто"],
             },
-            {"name": "Geely", "slug": "geely", "path": "/cars/geely/", "logo": None, "count": 1, "aliases": ["джили"]},
-            {"name": "Unknown", "slug": "unknown", "path": "/cars/unknown/", "logo": None, "count": 1, "aliases": []},
+            {"name": "Geely", "slug": "geely", "path": "/cars/geely/", "logo": None, "photo": None, "count": 1,
+             "aliases": ["джили"]},
+            {"name": "Unknown", "slug": "unknown", "path": "/cars/unknown/", "logo": None, "photo": None, "count": 1,
+             "aliases": []},
         ])
 
     def test_make_with_only_hidden_products_absent(self):
@@ -82,6 +85,7 @@ class CarTests(MediaMixin, TestCase):
             "name": "AITO",
             "path": "/cars/aito/",
             "logo": None,
+            "photo": None,
             "breadcrumbs": [{"name": "AITO", "path": "/cars/aito/"}],
             "models": [
                 {"name": "M5", "path": "/cars/aito/m5/", "image": main_photo.image.url, "count": 4},
@@ -157,3 +161,77 @@ class CarTests(MediaMixin, TestCase):
                 self.assertEqual(response.status_code, 404)
                 self.assertEqual(response.headers["Content-Type"], "application/json")
                 self.assertIn("detail", response.json())
+
+
+class VehiclePhotoChainTests(MediaMixin, TestCase):
+    """Фото из админки подставляются туда, где нет фото поколения из 1С."""
+
+    def setUp(self):
+        super().setUp()
+        self.api = APIClient()
+        self.with_1c = link(product("Плёнка I"), generation_images=1).generation
+        self.without_1c = link(product("Плёнка II"), generation="II", year_from=2024).generation
+        self.model = self.with_1c.car_model
+        self.make = self.model.make
+        self.gen_photo = self.with_1c.images.get().image.url
+
+    def set_photo(self, owner):
+        owner.photo = image_file("car.png")
+        owner.save()
+        return owner.photo.url
+
+    def get(self, path):
+        response = self.api.get(f"/api/v1/cars/{path}")
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def model_tile(self):
+        return self.get("aito/")["models"][0]["image"]
+
+    def generation_tiles(self):
+        return {gen["title"]: gen["image"] for gen in self.get("aito/m5/")["generations"]}
+
+    def test_make_photo_in_list_and_detail(self):
+        self.assertEqual(self.get("")[0]["photo"], None)
+        self.assertEqual(self.get("aito/")["photo"], None)
+
+        photo = self.set_photo(self.make)
+
+        self.assertTrue(photo.startswith("/media/vehicles/makes/photos/aito-"), photo)
+        self.assertEqual(self.get("")[0]["photo"], photo)
+        self.assertEqual(self.get("aito/")["photo"], photo)
+
+    def test_model_tile_chain(self):
+        self.assertEqual(self.model_tile(), self.gen_photo)
+
+        make_photo = self.set_photo(self.make)
+        self.assertEqual(self.model_tile(), self.gen_photo)
+
+        model_photo = self.set_photo(self.model)
+        self.assertEqual(self.model_tile(), model_photo)
+
+        self.with_1c.images.all().delete()
+        self.model.photo = None
+        self.model.save()
+        self.assertEqual(self.model_tile(), make_photo)
+
+    def test_model_tile_without_any_photo(self):
+        self.with_1c.images.all().delete()
+
+        self.assertIsNone(self.model_tile())
+
+    def test_generation_tiles_and_detail_chain(self):
+        self.assertEqual(self.generation_tiles(), {"I 2023-": self.gen_photo, "II 2024-": None})
+        self.assertEqual(self.get("aito/m5/ii/")["images"], [])
+
+        make_photo = self.set_photo(self.make)
+        self.assertEqual(self.generation_tiles(), {"I 2023-": self.gen_photo, "II 2024-": make_photo})
+        self.assertEqual(self.get("aito/m5/ii/")["images"], [make_photo])
+
+        model_photo = self.set_photo(self.model)
+        self.assertEqual(self.generation_tiles(), {"I 2023-": self.gen_photo, "II 2024-": model_photo})
+        detail = self.get("aito/m5/ii/")
+        self.assertEqual(detail["images"], [model_photo])
+        # Превью ссылки — только из фото 1С: фото из админки не того поколения.
+        self.assertIsNone(detail["seo"]["image"])
+        self.assertEqual(self.get("aito/m5/i/")["images"], [self.gen_photo])

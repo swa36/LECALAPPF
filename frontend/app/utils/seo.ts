@@ -14,7 +14,13 @@ export function paginatedCanonical(path: string, page: number): string {
   return path.split('?', 1)[0] + '?page=' + page
 }
 
-export function pageSeo(seo: SeoFields, siteUrl: string) {
+export const DEFAULT_OG_IMAGE = '/og-default.jpg'
+
+export function pageSeo(
+  seo: SeoFields & { image?: string | null },
+  siteUrl: string,
+  ogType: 'website' | 'product' = 'website',
+) {
   const canonical = absoluteSiteUrl(seo.canonical, siteUrl)
 
   return {
@@ -23,5 +29,10 @@ export function pageSeo(seo: SeoFields, siteUrl: string) {
     canonical,
     robots: seo.noindex ? 'noindex, follow' : 'index, follow',
     ogUrl: canonical,
+    ogType,
+    ogImage: absoluteSiteUrl(seo.image || DEFAULT_OG_IMAGE, siteUrl),
+    ogImageWidth: 1200,
+    ogImageHeight: 630,
+    ogImageType: 'image/jpeg' as const,
   }
 }

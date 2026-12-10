@@ -6,7 +6,7 @@ import { slugSegment } from '~/utils/routeSlug'
 const { params } = useRoute()
 const slug = slugSegment(params.slug)
 const apiPath = `/api/v1/products/${slug}/`
-const page = await useApiPage<components['schemas']['ProductDetail']>(apiPath, apiPath)
+const page = await useApiPage<components['schemas']['ProductDetail']>(apiPath, apiPath, { ogType: 'product' })
 </script>
 
 <template>

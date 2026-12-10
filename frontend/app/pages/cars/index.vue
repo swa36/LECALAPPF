@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import { absoluteSiteUrl } from '~/utils/seo'
+import { usePageSeo } from '~/composables/usePageSeo'
+import { pageSeo } from '~/utils/seo'
 
 const title = 'Подбор лекал по марке автомобиля'
 const query = ref<string | null>('')
@@ -13,9 +14,7 @@ const filteredMakes = computed(() => {
 
 const description = 'Готовые лекала PPF под вашу машину: выберите марку, модель и поколение.'
 const { public: { siteUrl } } = useRuntimeConfig()
-const canonical = absoluteSiteUrl('/cars/', siteUrl)
-useSeoMeta({ title, description, ogTitle: title, ogDescription: description, ogUrl: canonical })
-useHead({ link: [{ rel: 'canonical', href: canonical }] })
+usePageSeo(() => pageSeo({ title, description, canonical: '/cars/' }, siteUrl))
 </script>
 
 <template>

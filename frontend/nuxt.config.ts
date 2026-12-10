@@ -7,6 +7,11 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'ru' },
       titleTemplate: '%s | LEKALA PPF',
+      meta: [
+        { property: 'og:site_name', content: 'LEKALA PPF' },
+        { property: 'og:locale', content: 'ru_RU' },
+        { name: 'twitter:card', content: 'summary_large_image' },
+      ],
       link: [{ rel: 'icon', href: '/favicon.ico' }],
     },
   },

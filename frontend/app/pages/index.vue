@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useApiPage } from '~/composables/useApiPage'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
+import { usePageSeo } from '~/composables/usePageSeo'
 import { useStorefrontApi } from '~/composables/useStorefrontApi'
 import type { components } from '~/types/api'
 import { formatCount } from '~/utils/format'
 import { defaultBannerSubtitle, firstParagraphText, homeSectionData, newProductsQuery } from '~/utils/home'
-import { absoluteSiteUrl } from '~/utils/seo'
+import { pageSeo } from '~/utils/seo'
 
 type Home = components['schemas']['Home']
 type PageDetail = components['schemas']['PageDetail']
@@ -48,13 +49,11 @@ const showMakesLabel = computed(() => {
 })
 
 const { public: { siteUrl } } = useRuntimeConfig()
-const canonical = absoluteSiteUrl('/', siteUrl)
-useSeoMeta({
+usePageSeo(() => pageSeo({
   title: 'Готовые лекала PPF для авто и мото',
-  description: () => firstParagraphText(about.value) || defaultBannerSubtitle,
-  ogUrl: canonical,
-})
-useHead({ link: [{ rel: 'canonical', href: canonical }] })
+  description: firstParagraphText(about.value) || defaultBannerSubtitle,
+  canonical: '/',
+}, siteUrl))
 
 function categoryIcon(name: string) {
   const label = name.toLocaleLowerCase('ru-RU')

@@ -49,12 +49,10 @@ test('Оставляет поколение ссылкой и завершает
   ])
 })
 
-test('Использует первое фото связки в Open Graph и сохраняет порядок фото в JSON-LD', () => {
+test('Сохраняет порядок фото в JSON-LD и не задаёт og:image', () => {
   const head = productPageHead(detail, siteUrl)
 
-  assert.deepEqual(head.meta, [
-    { property: 'og:image', content: 'https://lekalappf.ru/media/aito-m5.webp' },
-  ])
+  assert.equal(Object.hasOwn(head, 'meta'), false)
   const documents = head.script.map(script => JSON.parse(script.innerHTML))
   const product = documents.find(document => document['@type'] === 'Product')
   const breadcrumbs = documents.find(document => document['@type'] === 'BreadcrumbList')
@@ -64,10 +62,6 @@ test('Использует первое фото связки в Open Graph и �
   ])
   assert.equal(Object.hasOwn(product, 'offers'), false)
   assert.equal(breadcrumbs.itemListElement.at(-1).item, 'https://lekalappf.ru/cars/aito/m5/i/ppf-42/')
-})
-
-test('Пропускает og:image для товара без фотографий', () => {
-  assert.deepEqual(productPageHead({ ...detail, images: [] }, siteUrl).meta, [])
 })
 
 test('Сохраняет текст описания при безопасной вставке JSON-LD в HTML', () => {

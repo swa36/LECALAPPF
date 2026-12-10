@@ -1,16 +1,15 @@
 <script setup lang="ts">
+import { usePageSeo } from '~/composables/usePageSeo'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import { toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
-import { absoluteSiteUrl } from '~/utils/seo'
+import { pageSeo } from '~/utils/seo'
 
 const catalog = { name: 'Каталог', path: '/catalog/' }
 const description = 'Каталог готовых лекал PPF для автомобилей, мотоциклов и экранов.'
 const { public: { siteUrl } } = useRuntimeConfig()
-const canonical = absoluteSiteUrl(catalog.path, siteUrl)
 
-useSeoMeta({ title: catalog.name, description, ogTitle: catalog.name, ogDescription: description, ogUrl: canonical })
-useHead({ link: [{ rel: 'canonical', href: canonical }] })
+usePageSeo(() => pageSeo({ title: catalog.name, description, canonical: catalog.path }, siteUrl))
 
 const { data: categories, error, execute } = useCategoriesRoots()
 if (!categories.value && (!import.meta.server || !error.value)) await execute()

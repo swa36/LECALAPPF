@@ -9,14 +9,12 @@ export function productBreadcrumbs(detail: Detail) {
 }
 
 export function productPageHead(detail: Detail, siteUrl: string) {
-  const firstImage = detail.images[0]
   const documents = [
     productJsonLd(detail, siteUrl),
     breadcrumbJsonLd(productBreadcrumbs(detail), siteUrl),
   ]
 
   return {
-    meta: firstImage ? [{ property: 'og:image', content: absoluteSiteUrl(firstImage.url, siteUrl) }] : [],
     script: documents.map(document => ({
       key: document['@type'],
       type: 'application/ld+json' as const,

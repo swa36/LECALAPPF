@@ -3,13 +3,15 @@ import { toPageError } from '~/utils/apiError'
 import { apiDataKey } from '~/utils/apiPage'
 import { listQueryFromRoute } from '~/utils/listQuery'
 import { pageSeo, paginatedCanonical, type SeoFields } from '~/utils/seo'
+import { usePageSeo } from '~/composables/usePageSeo'
 
 export async function useApiPage<T>(
   key: string,
   path: string | (() => string),
-  { query, paginated = false }: {
+  { query, paginated = false, ogType }: {
     query?: () => Record<string, string | number | undefined>
     paginated?: boolean
+    ogType?: 'website' | 'product'
   } = {},
 ): Promise<Ref<T | undefined>> {
   const nuxtApp = useNuxtApp()
@@ -23,25 +25,15 @@ export async function useApiPage<T>(
   })
 
   const seo = computed(() => {
-    const rawSeo = (request.data.value as { seo?: SeoFields } | undefined)?.seo
+    const rawSeo = (request.data.value as { seo?: SeoFields & { image?: string | null } } | undefined)?.seo
     if (!rawSeo) return
 
     const canonical = paginated
       ? paginatedCanonical(rawSeo.canonical, listQueryFromRoute(route.query).page)
       : rawSeo.canonical
-    return pageSeo({ ...rawSeo, canonical }, siteUrl)
+    return pageSeo({ ...rawSeo, canonical }, siteUrl, ogType)
   })
-  useSeoMeta({
-    title: () => seo.value?.title,
-    description: () => seo.value?.description,
-    robots: () => seo.value?.robots,
-    ogTitle: () => seo.value?.title,
-    ogDescription: () => seo.value?.description,
-    ogUrl: () => seo.value?.ogUrl,
-  })
-  useHead(() => ({
-    link: seo.value ? [{ rel: 'canonical', href: seo.value.canonical }] : [],
-  }))
+  usePageSeo(() => seo.value)
 
   async function handleError(err: unknown) {
     const { statusCode, redirect, message } = toPageError(err)

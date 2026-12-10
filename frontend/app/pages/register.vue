@@ -34,7 +34,7 @@ function createAccount() {
 </script>
 
 <template>
-  <v-card tag="section" aria-labelledby="register-title" max-width="640" class="mx-auto pa-4 pa-sm-6" rounded="lg" variant="flat" border>
+  <v-card tag="section" aria-labelledby="register-title" max-width="640" class="mx-auto pa-4 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="register-title" class="text-h5 font-weight-bold mb-4">Регистрация</h1>
 
     <form method="post" @submit.prevent="createAccount">

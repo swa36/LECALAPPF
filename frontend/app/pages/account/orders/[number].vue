@@ -53,7 +53,7 @@ const deliveryText = computed(() => {
 </script>
 
 <template>
-  <section v-if="order" aria-labelledby="order-title" class="order">
+  <section v-if="order" aria-labelledby="order-title" class="order ym-hide-content">
     <NuxtLink to="/account/" class="order-back">← Личный кабинет</NuxtLink>
     <h1 id="order-title" class="text-h5 font-weight-bold my-3">Заказ {{ order.number }}</h1>
 

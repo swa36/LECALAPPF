@@ -17,7 +17,7 @@ function sendResetLink() {
 </script>
 
 <template>
-  <v-card tag="section" aria-labelledby="reset-title" max-width="480" class="mx-auto pa-4 pa-sm-6" rounded="lg" variant="flat" border>
+  <v-card tag="section" aria-labelledby="reset-title" max-width="480" class="mx-auto pa-4 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="reset-title" class="text-h5 font-weight-bold mb-4">Восстановление пароля</h1>
 
     <v-alert v-if="sent" role="status" type="success" variant="tonal">

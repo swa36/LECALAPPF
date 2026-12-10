@@ -26,7 +26,7 @@ function signIn() {
 </script>
 
 <template>
-  <v-card tag="section" aria-labelledby="login-title" max-width="480" class="mx-auto pa-4 pa-sm-6" rounded="lg" variant="flat" border>
+  <v-card tag="section" aria-labelledby="login-title" max-width="480" class="mx-auto pa-4 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="login-title" class="text-h5 font-weight-bold mb-4">Вход</h1>
 
     <form method="post" @submit.prevent="signIn">

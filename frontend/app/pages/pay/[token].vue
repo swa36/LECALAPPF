@@ -45,7 +45,7 @@ const statusLabel = computed(() => ({ new: 'Ожидает оплаты', paid: 
 </script>
 
 <template>
-  <v-card v-if="order" tag="section" aria-labelledby="pay-title" max-width="720" class="mx-auto pa-5 pa-sm-6" rounded="lg" variant="flat" border>
+  <v-card v-if="order" tag="section" aria-labelledby="pay-title" max-width="720" class="mx-auto pa-5 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="pay-title" class="text-h5 font-weight-bold mb-2">Заказ {{ order.number }}</h1>
     <p class="text-muted mb-4">{{ statusLabel }}</p>
 

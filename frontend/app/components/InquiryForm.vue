@@ -61,7 +61,7 @@ async function submit() {
       Спасибо! Менеджер свяжется с вами.
     </v-alert>
 
-    <form v-else method="post" novalidate @submit.prevent="submit">
+    <form v-else class="ym-hide-content" method="post" novalidate @submit.prevent="submit">
       <v-defaults-provider :defaults="{ VTextField: { variant: 'outlined', density: 'comfortable' }, VTextarea: { variant: 'outlined', density: 'comfortable' } }">
         <v-row dense>
           <v-col cols="12" sm="6">

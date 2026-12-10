@@ -70,7 +70,7 @@ function signOut() {
 </script>
 
 <template>
-  <section v-if="me" aria-labelledby="account-title" class="account">
+  <section v-if="me" aria-labelledby="account-title" class="account ym-hide-content">
     <div class="d-flex flex-wrap justify-space-between align-center ga-3 mb-4">
       <h1 id="account-title" class="text-h5 font-weight-bold">Личный кабинет</h1>
       <v-btn variant="tonal" prepend-icon="mdi-logout" :loading="logoutForm.pending.value" @click="signOut">Выйти</v-btn>

@@ -165,6 +165,11 @@ CELERY_TASK_SERIALIZER = 'json'
 # неидемпотентных задач (например, order_change → риск дублей заказов в 1С).
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CATALOG_CHUNK_SIZE = 100
+# Корневые категории 1С, товарам которых остаток всегда 0 (вместе с подкатегориями).
+# «Лекала для камер кругового обзора» — снято с продажи 2026-12-15.
+ZERO_STOCK_CATEGORY_UUIDS = [
+    "39b96f10-0a19-11f0-8a26-00155d46f78d",
+]
 CELERY_TASK_ROUTES = {
     "catalog.tasks.get_data_1C": {"queue": "catalog"},
     "catalog.tasks.process_catalog_chunk": {"queue": "catalog"},

@@ -190,6 +190,11 @@ paths:
       description: |
         Все изображения товара по его UUID, содержимое — в base64.
         Объединяет три запроса старого ТЗ (2.9 список файлов + 2.10/2.11 base64 из двух хранилищ).
+
+        Без параметра `applicability` — общие фото номенклатуры, как раньше, в порядке UUID файла
+        (порядок прежний, теперь гарантирован). Фото связок сюда не попадают.
+        С параметром `applicability` — свои фото связки «товар — поколение» в порядке из 1С;
+        у каждого фото дополнительно `order` и `version` (ТЗ автокаталога, 8.4, 8.5).
       operationId: getProductImages
       parameters:
         - name: id
@@ -200,15 +205,23 @@ paths:
             type: string
             format: uuid
           example: 7e019266-24a4-11ef-8009-00155d46f78d
+        - name: applicability
+          in: query
+          required: false
+          description: |
+            UUID связки (= `products[].applicability[].id`). Пустое значение — как без параметра.
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
-          description: Изображения товара.
+          description: Изображения товара или связки. У связки без своих фото — `images: []`.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductImages'
         '400':
-          description: Некорректный UUID товара.
+          description: Некорректный UUID товара или связки.
           content:
             application/json:
               schema:
@@ -218,6 +231,85 @@ paths:
                   value:
                     error: Некорректный UUID товара
                     code: INVALID_UUID
+        '404':
+          description: Связки нет, она помечена на удаление или принадлежит другому товару.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                not_found:
+                  value:
+                    error: Связка не найдена у товара
+                    code: NOT_FOUND
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /generation-images/{id}:
+    get:
+      tags: [Изображения]
+      summary: Фото поколения автомобиля (base64)
+      description: |
+        Фото поколения в порядке из 1С, главное — первое (ТЗ автокаталога, 8.5).
+        Описания этих фото приходят в `products[].applicability[].generation_images`.
+      operationId: getGenerationImages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: UUID поколения (= `products[].applicability[].generation_id`).
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Фото поколения. Нет фото — `images: []`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [images]
+                properties:
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CarImage'
+        '400':
+          description: Некорректный UUID поколения.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Поколение не найдено.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /zones:
+    get:
+      tags: [Каталог]
+      summary: Зоны оклейки
+      description: |
+        Все зоны оклейки, не помеченные на удаление, по возрастанию `order`
+        (дополнение к ТЗ «Зоны оклейки», 3.1). Сайт вызывает метод до `products`.
+      operationId: getZones
+      responses:
+        '200':
+          description: Зоны оклейки.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value]
+                properties:
+                  value:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Zone'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -337,6 +429,7 @@ components:
             - MISSING_ITEMS
             - MISSING_BUYER
             - ITEM_NOT_FOUND
+            - NOT_FOUND
             - UNKNOWN_ENDPOINT
             - INTERNAL_ERROR
 
@@ -399,6 +492,8 @@ components:
       description: Товар (с встроенными ценами и остатком).
       required:
         - ref_key
+        - data_version
+        - deletion_mark
         - parent_key
         - is_folder
         - code
@@ -410,6 +505,9 @@ components:
         - additional_attributes
         - prices
         - in_stock
+        - site_name_template
+        - applicability
+        - zones
       properties:
         ref_key:
           type: string
@@ -417,7 +515,17 @@ components:
           description: UUID товара (бывш. Ref_Key).
         data_version:
           type: string
-          description: Версия объекта 1С (бывш. DataVersion). Для отслеживания изменений.
+          description: |
+            Версия данных для отслеживания изменений. У товара без применяемости — версия объекта 1С
+            (бывш. DataVersion), как раньше. У товара с применяемостью — SHA-1 (40 hex-символов) от версий
+            товара, его связок, их поколений, моделей и марок, фото связок и фото поколений: меняется при
+            любой правке, видной в `applicability`. Значение непрозрачное: сравнивать только на равенство.
+            Шаблон наименования и зоны оклейки хранятся в самом товаре и меняют версию объекта.
+        deletion_mark:
+          type: boolean
+          description: |
+            Признак удалённого товара: `true`, только если он помечен на удаление и лежит в группе
+            «Удалено (архив)» (код AA-00008731). Во всех остальных случаях `false`.
         parent_key:
           type: string
           format: uuid
@@ -457,6 +565,145 @@ components:
         in_stock:
           type: number
           description: Остаток «в наличии» на текущую дату (бывш. ВНаличии). Заменяет ТЗ 2.6.
+        site_name_template:
+          type: string
+          description: |
+            Шаблон наименования для сайта как есть, с подстановками {make}, {model}, {generation},
+            {years}, {yearFrom}, {yearTo}. Пустая строка — на сайте рабочее наименование (`description`).
+          example: Бронеплёнка для оклейки фар {make} {model} ({generation}) ({years})
+        applicability:
+          type: array
+          description: |
+            Непомеченные связки товара с поколениями автомобилей, по марке, модели и году начала.
+            Нет связок — пустой массив.
+          items:
+            $ref: '#/components/schemas/Applicability'
+        zones:
+          type: array
+          description: |
+            Зоны оклейки товара, без помеченных на удаление, по `order`. Нет зон — пустой массив.
+            Переименование и порядок зоны `data_version` товара не меняют.
+          items:
+            $ref: '#/components/schemas/Zone'
+
+    Applicability:
+      type: object
+      description: Связка товара с поколением автомобиля (ТЗ автокаталога, 8.5).
+      required: [id, generation_id, avito_make_id, avito_model_id, avito_generation_id, make, model,
+        generation, year_from, year_to, in_production, years, site_name, has_images, images, generation_images]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID связки — параметр `applicability` метода `product-images`.
+        generation_id:
+          type: string
+          format: uuid
+          description: UUID поколения — параметр метода `generation-images`.
+        avito_make_id:
+          type: string
+          nullable: true
+          description: id марки в каталоге Авито; `null` у записи, заведённой вручную.
+          example: '17351846'
+        avito_model_id:
+          type: string
+          nullable: true
+          description: id модели в каталоге Авито; `null` у ручной записи.
+        avito_generation_id:
+          type: string
+          nullable: true
+          description: id поколения в каталоге Авито; `null` у ручной записи.
+        make:
+          type: string
+          description: Наименование марки для сайта.
+          example: AITO
+        model:
+          type: string
+          description: Наименование модели для сайта.
+          example: M5
+        generation:
+          type: string
+          description: Наименование поколения для сайта, без годов.
+          example: I рестайлинг
+        year_from:
+          type: integer
+          example: 2024
+        year_to:
+          type: integer
+          example: 2026
+        in_production:
+          type: boolean
+          description: Поколение выпускается по настоящее время.
+        years:
+          type: string
+          description: Годы в формате подстановки {years}.
+          example: 2024-
+        site_name:
+          type: string
+          description: Наименование на сайте по шаблону для этой машины — для сверки с расчётом сайта.
+        has_images:
+          type: boolean
+          description: У связки есть свои фото.
+        images:
+          type: array
+          description: Описания своих фото связки, без содержимого.
+          items:
+            $ref: '#/components/schemas/CarImageInfo'
+        generation_images:
+          type: array
+          description: Описания фото поколения, без содержимого.
+          items:
+            $ref: '#/components/schemas/CarImageInfo'
+
+    CarImageInfo:
+      type: object
+      description: Описание фото связки или поколения без содержимого.
+      required: [file_uuid, is_main, order, version]
+      properties:
+        file_uuid:
+          type: string
+          format: uuid
+          description: UUID фото.
+        is_main:
+          type: boolean
+          description: Главное фото — первое в ленте.
+        order:
+          type: integer
+          description: Порядок из 1С, с 1.
+        version:
+          type: string
+          description: |
+            Версия содержимого (SHA-256 файла): меняется только при замене файла, перестановка фото её
+            не меняет. Изменилась — перекачать картинку.
+
+    CarImage:
+      allOf:
+        - $ref: '#/components/schemas/CarImageInfo'
+        - type: object
+          required: [data_base64]
+          properties:
+            data_base64:
+              type: string
+              format: byte
+              description: Содержимое файла в base64.
+
+    Zone:
+      type: object
+      description: Зона оклейки (дополнение к ТЗ «Зоны оклейки», 3).
+      required: [id, name, order]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: UUID зоны — по нему сайт узнаёт зону при переименовании.
+        name:
+          type: string
+          description: Наименование для сайта.
+          example: Фары и фонари
+        order:
+          type: integer
+          description: Порядок показа по возрастанию.
+          example: 10
 
     ProductAttribute:
       type: object
@@ -543,7 +790,15 @@ components:
           description: UUID файла (бывш. Ref_Key файла).
         is_main:
           type: boolean
-          description: Признак главного изображения (= picture_file_key товара).
+          description: |
+            Признак главного изображения: без `applicability` — `picture_file_key` товара,
+            с `applicability` — первое фото связки.
+        order:
+          type: integer
+          description: Только с `applicability` — порядок фото связки из 1С, с 1.
+        version:
+          type: string
+          description: Только с `applicability` — версия содержимого, см. `CarImageInfo.version`.
         data_base64:
           type: string
           format: byte

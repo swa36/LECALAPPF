@@ -11,7 +11,7 @@ from vehicles.models import Generation
 
 
 def _with_data(descriptors: list[dict], render) -> list[dict]:
-    return [dict(d, file_uuid=d["id"], data_base64=base64.b64encode(render(d)).decode()) for d in descriptors]
+    return [dict(d, data_base64=base64.b64encode(render(d)).decode()) for d in descriptors]
 
 
 def applicability_images(product: Product, link_id: str) -> list[dict]:

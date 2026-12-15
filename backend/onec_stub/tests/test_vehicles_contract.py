@@ -66,7 +66,7 @@ class VehiclesContractTest(StubCatalogMixin, TestCase):
     def test_generation_images(self):
         entry = self.items()["B5"]["applicability"][0]
         images = self.get(f"generation-images/{entry['generation_id']}").json()["images"]
-        self.assertEqual([i["id"] for i in images], [d["id"] for d in entry["generation_images"]])
+        self.assertEqual([i["file_uuid"] for i in images], [d["file_uuid"] for d in entry["generation_images"]])
         self.assertTrue(base64.b64decode(images[0]["data_base64"]).startswith(b"\xff\xd8"))
         self.assertEqual(self.get(f"generation-images/{uuid.uuid4()}").json(), {"images": []})
 

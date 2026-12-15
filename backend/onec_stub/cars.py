@@ -79,11 +79,11 @@ def make_hint(product) -> str | None:
 
 
 def _version(owner_id: str, order: int) -> str:
-    return hashlib.sha1(f"{owner_id}|{order}|v1".encode()).hexdigest()[:16]
+    return hashlib.sha256(f"{owner_id}|{order}|v1".encode()).hexdigest()  # как в 1С: SHA-256 файла
 
 
 def photo_descriptors(owner_id: str, count: int) -> list[dict]:
-    return [{"id": str(uuid.uuid5(NS, f"{owner_id}|{order}")), "is_main": order == 1, "order": order,
+    return [{"file_uuid": str(uuid.uuid5(NS, f"{owner_id}|{order}")), "is_main": order == 1, "order": order,
              "version": _version(owner_id, order)} for order in range(1, count + 1)]
 
 

@@ -42,6 +42,18 @@ class ImportTest(TestCase):
         app_images.assert_called_once_with(m5_entry()["id"], m5_entry()["images"])
         self.assertEqual(gen_images.call_count, 1)  # у M7 фото поколения нет и не было
 
+    def test_real_1c_shape_sha1_data_version(self, app_images, gen_images, get_img):
+        """У товара с машинами 1С отдаёт data_version — SHA-1 (40 символов), у фото только file_uuid."""
+        version = "0123456789abcdef0123456789abcdef01234567"
+        images = [{"file_uuid": "33333333-0000-0000-0000-00000000000a", "is_main": True, "order": 1,
+                   "version": "a" * 64}]
+        entry = m5_entry(images=images, generation_images=[])
+        GetData1C().set_catalog_data_stock([item_1c(self.category, [entry], version=version)])
+        product = Product.objects.get(code_1C="AIM5")
+        self.assertEqual(product.data_version, version)
+        self.assertEqual(product.applicability.count(), 1)
+        app_images.assert_called_once_with(entry["id"], images)
+
     def test_import_without_applicability_key_keeps_links(self, *mocks):
         GetData1C().set_catalog_data_stock([item_1c(self.category, [m5_entry()])])
         GetData1C().set_catalog_data_stock([item_1c(self.category, None, version="v3")])

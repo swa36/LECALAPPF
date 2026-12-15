@@ -98,17 +98,16 @@ def orders_in_shipping(request):
 
 
 def general_images(product: Product) -> list[dict]:
-    """Общие фото товара в формате product-images (ТЗ 8.5: + id, order, version)."""
+    """Общие фото товара в формате product-images без applicability: file_uuid, is_main, data_base64."""
     images = []
-    for position, img in enumerate(product.images.order_by("id"), start=1):
+    for img in product.images.order_by("id"):
         try:
             with img.image.open("rb") as file:
                 data = file.read()
         except (OSError, ValueError):
             continue
         file_uuid = str(uuid.uuid5(NS, img.image.name))
-        images.append({"file_uuid": file_uuid, "id": file_uuid, "is_main": img.main, "order": position,
-                       "version": file_uuid[:8], "data_base64": base64.b64encode(data).decode()})
+        images.append({"file_uuid": file_uuid, "is_main": img.main, "data_base64": base64.b64encode(data).decode()})
     return images
 
 

@@ -67,7 +67,7 @@ class CatalogContractTest(StubCatalogMixin, TestCase):
         self.assertTrue(image["is_main"])
         with self.product.images.get().image.open("rb") as file:
             self.assertEqual(base64.b64decode(image["data_base64"]), file.read())
-        self.assertEqual(image["id"], image["file_uuid"])
+        self.assertEqual(set(image), {"file_uuid", "is_main", "data_base64"})
 
     def test_invalid_uuid_400(self):
         response = self.get("product-images/not-a-uuid")

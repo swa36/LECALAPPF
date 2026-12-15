@@ -66,6 +66,16 @@ class OwnerImagesTest(TestCase):
         fetch.assert_called_once()
         self.assertEqual(self.link.images.get(file_uuid=FILE_A).version, "a2")
 
+    def test_real_1c_shape_file_uuid_and_sha256(self):
+        """1С отдаёт у фото только file_uuid, version — SHA-256 (64 символа)."""
+        real = [{"file_uuid": d["id"], "is_main": d["is_main"], "order": d["order"], "version": "f" * 64}
+                for d in descriptors()]
+        self.assertTrue(sync_owner_images(self.link, real, lambda: full(real)))
+        self.assertEqual([str(i.file_uuid) for i in self.link.images.all()], [FILE_A, FILE_B])
+        fetch = Mock()
+        self.assertFalse(sync_owner_images(self.link, real, fetch))
+        fetch.assert_not_called()
+
     def test_reorder_without_download(self):
         sync_owner_images(self.link, descriptors(), lambda: full(descriptors()))
         fetch = Mock()

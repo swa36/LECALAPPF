@@ -213,3 +213,45 @@ class PostImgLinkRetryTest(SimpleTestCase):
 
         self.assertLessEqual(post.call_count, 5)
         self.assertEqual(result.status_code, 429)
+
+
+class SendStockBatchTest(SimpleTestCase):
+    def _api(self, responses):
+        api = mock.Mock()
+        api.update_remains.side_effect = responses
+        return api
+
+    def test_ok_batch_sent_once(self):
+        from wildberries.tasks import send_stock_batch_wb
+        api = self._api([None])
+        batch = [{"sku": "1", "amount": 5}, {"sku": "2", "amount": 0}]
+        self.assertEqual(send_stock_batch_wb(api, batch), [])
+        api.update_remains.assert_called_once_with(data=batch, save_to_file=False)
+
+    def test_not_found_skus_dropped_and_rest_resent(self):
+        from wildberries.tasks import send_stock_batch_wb
+        error = [{"code": "NotFound", "message": "Not found",
+                  "data": [{"sku": "2", "chrtId": 0, "amount": 0}]}]
+        api = self._api([error, None])
+        batch = [{"sku": "1", "amount": 5}, {"sku": "2", "amount": 0}, {"sku": "3", "amount": 7}]
+        self.assertEqual(send_stock_batch_wb(api, batch), ["2"])
+        self.assertEqual(api.update_remains.call_count, 2)
+        self.assertEqual(
+            api.update_remains.call_args.kwargs["data"],
+            [{"sku": "1", "amount": 5}, {"sku": "3", "amount": 7}],
+        )
+
+    def test_error_without_skus_is_not_retried(self):
+        from wildberries.tasks import send_stock_batch_wb
+        api = self._api([[{"code": "SomethingElse", "message": "x", "data": None}]])
+        self.assertEqual(send_stock_batch_wb(api, [{"sku": "1", "amount": 5}]), [])
+        api.update_remains.assert_called_once()
+
+    def test_retries_are_bounded(self):
+        from wildberries.tasks import send_stock_batch_wb
+        def err(sku):
+            return [{"code": "NotFound", "data": [{"sku": sku}]}]
+        api = self._api([err("1"), err("2"), err("3"), err("4"), None])
+        batch = [{"sku": str(i), "amount": 1} for i in range(1, 6)]
+        send_stock_batch_wb(api, batch)
+        self.assertLessEqual(api.update_remains.call_count, 4)

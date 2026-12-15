@@ -91,20 +91,61 @@ def update_price_wb():
 
 
 
+def _rejected_skus(response):
+    """Штрихкоды из ответа WB с ошибкой 409: [{"code", "message", "data": [{"sku"...}]}]."""
+    if not isinstance(response, list):
+        return set()
+    skus = set()
+    for error in response:
+        if not isinstance(error, dict):
+            continue
+        for row in error.get("data") or []:
+            if isinstance(row, dict) and row.get("sku"):
+                skus.add(str(row["sku"]))
+    return skus
+
+
+def send_stock_batch_wb(wb_api, batch, max_attempts=4):
+    """Отправляет пачку остатков на WB.
+
+    WB отклоняет всю пачку целиком, если в ней есть хоть один штрихкод, которого
+    нет на складе (409 NotFound). Такие штрихкоды выкидываем и шлём пачку
+    повторно, чтобы остальные товары обновились. Возвращает отброшенные штрихкоды.
+    """
+    dropped = []
+    for _ in range(max_attempts):
+        if not batch:
+            break
+        response = wb_api.update_remains(data=batch, save_to_file=False)
+        rejected = _rejected_skus(response)
+        if not rejected:
+            if response:
+                print(f"WB отклонил пачку остатков без списка штрихкодов: {str(response)[:300]}")
+            break
+        print(f"WB отклонил штрихкоды {sorted(rejected)}: {str(response)[:300]} — повтор без них")
+        dropped.extend(sorted(rejected))
+        batch = [row for row in batch if str(row["sku"]) not in rejected]
+    return dropped
+
+
 @shared_task
 def update_remains_wb():
     print("Start update stock WB")
     wb_api = StockItemWB()
+    work_time = wb_api.work_time_wb()
     product_wb = Product.objects.filter(wb__isnull=False).values_list('wb__wb_barcode', 'stock')
     list_stock = []
-    for i in product_wb:
+    dropped = []
+    for barcode, stock in product_wb:
         if len(list_stock) > 999:
-            wb_api.update_remains(data=list_stock, save_to_file=False)
-            list_stock.clear()
-        if i[0] and i[0] != "2000000046747":
-            list_stock.append({"sku": str(i[0]), "amount": int(i[1]) if wb_api.work_time_wb() else 0})
+            dropped += send_stock_batch_wb(wb_api, list_stock)
+            list_stock = []
+        if barcode and barcode != "2000000046747":
+            list_stock.append({"sku": str(barcode), "amount": int(stock) if work_time else 0})
     if list_stock:
-        wb_api.update_remains(data=list_stock, save_to_file=False)
+        dropped += send_stock_batch_wb(wb_api, list_stock)
+    if dropped:
+        print(f"Нет на складе WB, пропущены: {dropped}")
     print("End update stock WB")
 
 @shared_task

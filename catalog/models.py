@@ -40,7 +40,7 @@ class Product(models.Model):
     main_img_uuid = models.UUIDField(null=True, editable=False, verbose_name='UUUID main img')
     article_1C = models.CharField(max_length=255, verbose_name='Артикл 1С')
     code_1C = models.CharField(max_length=255, verbose_name='Код 1С', unique=True,)
-    data_version = models.CharField(max_length=30, verbose_name='DataVersion')
+    data_version = models.CharField(max_length=64, verbose_name='DataVersion')
     name = models.TextField(verbose_name='Наименование товара')
     description = models.TextField(verbose_name='Описание товара')
     stock = models.PositiveIntegerField(verbose_name='Остаток', default=0)

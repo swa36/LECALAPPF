@@ -239,6 +239,10 @@ CATALOG_CHUNK_SIZE = 100
 
 # Заглушка HTTP-сервиса 1С (onec_stub). На проде не включать.
 ONEC_STUB_ENABLED = env.bool('ONEC_STUB_ENABLED', default=False)
+# Корневые категории 1С, товарам которых остаток всегда 0 (вместе с подкатегориями).
+# «Лекала для камер кругового обзора» (39b96f10-0a19-11f0-8a26-00155d46f78d)
+# снимали с продажи 2026-12-15, вернули 2026-12-17.
+ZERO_STOCK_CATEGORY_UUIDS = []
 CELERY_TASK_ROUTES = {
     "catalog.tasks.get_data_1C": {"queue": "catalog"},
     "catalog.tasks.process_catalog_chunk": {"queue": "catalog"},

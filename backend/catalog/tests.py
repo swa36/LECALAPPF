@@ -415,6 +415,32 @@ class GetData1CCatalogStockTest(TestCase):
             0,
         )
 
+    def test_zero_stock_category_tree_gets_zero_stock(self):
+        root = Category.objects.create(
+            uuid_1C="39b96f10-0a19-11f0-8a26-00155d46f78d", name="Камеры"
+        )
+        Category.objects.create(
+            uuid_1C="11111111-0a19-11f0-8a26-00155d46f78d", name="KIA", parent=root
+        )
+        item = self._item()
+        item["parent_key"] = "11111111-0a19-11f0-8a26-00155d46f78d"
+        with self.settings(ZERO_STOCK_CATEGORY_UUIDS=[str(root.uuid_1C)]), \
+                patch.object(self.data, "get_img"):
+            self.data.set_catalog_data_stock([item])
+        self.assertEqual(
+            Product.objects.get(uuid_1C="7e019266-24a4-11ef-8009-00155d46f78d").stock,
+            0,
+        )
+
+    def test_other_categories_keep_stock_when_zero_list_set(self):
+        with self.settings(ZERO_STOCK_CATEGORY_UUIDS=["39b96f10-0a19-11f0-8a26-00155d46f78d"]), \
+                patch.object(self.data, "get_img"):
+            self.data.set_catalog_data_stock([self._item()])
+        self.assertEqual(
+            Product.objects.get(uuid_1C="7e019266-24a4-11ef-8009-00155d46f78d").stock,
+            46,
+        )
+
     def test_deletion_mark_archives_product_and_zeroes_stock(self):
         item = self._item()
         item["deletion_mark"] = True

@@ -3,6 +3,8 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Dict
 
+from django.conf import settings
+
 from catalog.models import (
     Category,
     NameAdditionalAttributes,
@@ -186,8 +188,24 @@ class GetData1C(ExChange1C):
 
         return quantities
 
+    @staticmethod
+    def _zero_stock_category_ids():
+        """Категории, товарам которых остаток ставится 0 независимо от 1С.
+
+        Корни берутся из settings.ZERO_STOCK_CATEGORY_UUIDS, ноль получает
+        всё их поддерево. Ноль дальше штатно уходит на маркетплейсы.
+        """
+        uuids = getattr(settings, "ZERO_STOCK_CATEGORY_UUIDS", None) or []
+        ids = set()
+        for root in Category.objects.filter(uuid_1C__in=uuids):
+            ids.update(
+                root.get_descendants(include_self=True).values_list("id", flat=True)
+            )
+        return ids
+
     def set_catalog_data_stock(self, data_catalog, async_images=False):
         type_prices = TypePrices.objects.all()
+        zero_stock_category_ids = self._zero_stock_category_ids()
 
         for item in data_catalog:
             try:
@@ -238,6 +256,12 @@ class GetData1C(ExChange1C):
                         f"категория {item['parent_key']} не найдена (архив в 1С) — "
                         f"оставлена прежняя «{product_before.category}»"
                     )
+
+                effective_category_id = (
+                    category.id if category is not None else product_before.category_id
+                )
+                if effective_category_id in zero_stock_category_ids:
+                    defaults["stock"] = 0
 
                 product, created = Product.objects.update_or_create(
                     uuid_1C=item["ref_key"],

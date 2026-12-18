@@ -198,3 +198,6 @@ backup/
 /frontend/.output/
 !/frontend/package.json
 !/frontend/tsconfig.json
+
+# Переменные витрины на сервере (docker compose)
+deploy/frontend.env

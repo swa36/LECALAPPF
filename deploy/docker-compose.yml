@@ -1,0 +1,64 @@
+# Прод lpff.ru в Docker. Инструкция: docs/deploy/docker.md
+#
+# Postgres, Redis и nginx остаются на сервере. Все контейнеры в сети хоста
+# (network_mode: host): Django ходит в базу и Redis на localhost, как и раньше,
+# gunicorn слушает 127.0.0.1:8000, Nuxt — 127.0.0.1:3000, снаружи их не видно.
+#
+# Запуск из корня репозитория:
+#   docker compose -f deploy/docker-compose.yml up -d --build
+
+name: lekala
+
+x-backend: &backend
+  image: lekala-backend
+  # Образ собирает сервис backend, остальные берут готовый.
+  pull_policy: never
+  network_mode: host
+  restart: unless-stopped
+  # Код, .env (backend/lekala_ppf/.env) и все рабочие папки — с сервера.
+  volumes:
+    - ../backend:/app
+  logging: &logging
+    driver: json-file
+    options: { max-size: "20m", max-file: "3" }
+
+services:
+  backend:
+    <<: *backend
+    build:
+      context: ../backend
+      dockerfile: ../deploy/backend.Dockerfile
+    command: >
+      gunicorn lekala_ppf.wsgi:application
+      --workers 3 --bind 127.0.0.1:8000 --timeout 60
+      --access-logfile logs/gunicorn_access.log
+      --error-logfile logs/gunicorn_error.log
+
+  # Те же очереди и параллельность, что были в /etc/systemd/celery.conf.
+  celery:
+    <<: *backend
+    command: >
+      celery -A lekala_ppf.celery worker -n worker1@%h
+      -Q celery,catalog,images -c 4 -O fair
+      --loglevel=WARNING --logfile=logs/celery.log
+    # Дать текущим задачам (обмен с 1С, остатки WB) доработать при остановке.
+    stop_grace_period: 10m
+
+  # Ровно один экземпляр: второй beat продублирует задачи маркетплейсов.
+  celerybeat:
+    <<: *backend
+    command: >
+      celery -A lekala_ppf beat
+      --scheduler django_celery_beat.schedulers:DatabaseScheduler
+      --loglevel=INFO --logfile=logs/celerybeat.log --pidfile=
+
+  frontend:
+    image: lekala-frontend
+    build:
+      context: ../frontend
+    network_mode: host
+    restart: unless-stopped
+    # NUXT_PUBLIC_SITE_URL и др. — в deploy/frontend.env на сервере (не в git),
+    # образец: frontend/.env.example.
+    env_file: frontend.env
+    logging: *logging

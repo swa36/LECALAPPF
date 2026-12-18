@@ -1,5 +1,12 @@
+import os
+
 from django import forms
 from django.contrib import admin
+from django.core.files.storage import default_storage
+from django.core.validators import FileExtensionValidator
+from django.utils.text import slugify
+
+from vehicles.slugs import transliterate
 from django_mptt_admin.admin import DjangoMpttAdmin
 
 from .models import (
@@ -76,9 +83,47 @@ class CategoryDocumentInline(admin.TabularInline):
     fields = ('file', 'name', 'order')
 
 
+MAX_CATEGORY_VIDEO_SIZE = 200 * 1024 * 1024  # как client_max_body_size в nginx
+
+
+class CategoryAdminForm(forms.ModelForm):
+    upload_video = forms.FileField(
+        label='Загрузить видео',
+        required=False,
+        validators=[FileExtensionValidator(['mov', 'mp4', 'm4v'])],
+        help_text='MOV или MP4, до 200 МБ. Заменяет «Видео инструкции». После сохранения '
+                  'для сайта автоматически готовится .mp4 — обычно за 1–2 минуты.',
+    )
+
+    class Meta:
+        model = Category
+        fields = '__all__'
+
+    def clean_upload_video(self):
+        video = self.cleaned_data.get('upload_video')
+        if video and video.size > MAX_CATEGORY_VIDEO_SIZE:
+            raise forms.ValidationError('Файл больше 200 МБ.')
+        return video
+
+
 class CategoryAdmin(DjangoMpttAdmin):
+    form = CategoryAdminForm
     readonly_fields = ('id', 'slug', 'slug_path')
     inlines = [CategoryDocumentInline]
+
+    def save_model(self, request, obj, form, change):
+        video = form.cleaned_data.get('upload_video')
+        if video:
+            # Хранится как 'media/video/<имя>' — как у выбранных из списка файлов: по этому
+            # значению собирается ссылка на видео для WB. Имя уникальное (хранилище добавит
+            # суффикс), поэтому чужое видео с тем же именем не перезапишется, а смена значения
+            # запускает подготовку .mp4 (сигнал в catalog/models.py).
+            # Имя латиницей: ссылка уходит в WB как есть, без кодирования.
+            stem, ext = os.path.splitext(os.path.basename(video.name))
+            name = (slugify(transliterate(stem)) or 'video') + ext.lower()
+            saved = default_storage.save(os.path.join('video', name), video)
+            obj.file = 'media/' + saved.replace('\\', '/')
+        super().save_model(request, obj, form, change)
 
 admin.site.register(Category, CategoryAdmin)
 

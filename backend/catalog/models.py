@@ -2,7 +2,7 @@ import os
 from django.db import models, router, transaction
 from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
-from django.db.models.signals import post_delete, pre_save
+from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from mptt.fields import TreeForeignKey
 from mptt.models import MPTTModel
@@ -263,3 +263,21 @@ class MarkUpItems(models.Model):
     class Meta:
         verbose_name = 'Наценка'
         verbose_name_plural = 'Наценки'
+
+
+@receiver(pre_save, sender=Category)
+def _remember_category_video_change(sender, instance, **kwargs):
+    # Видео есть у десятка категорий, поэтому лишний запрос только у них, а не на
+    # каждое сохранение категории при обмене с 1С.
+    if not instance.file:
+        instance._video_changed = False
+        return
+    old = sender.objects.filter(pk=instance.pk).values_list('file', flat=True).first() if instance.pk else None
+    instance._video_changed = old != instance.file
+
+
+@receiver(post_save, sender=Category)
+def _prepare_changed_category_video(sender, instance, **kwargs):
+    if getattr(instance, '_video_changed', False):
+        from catalog.tasks import prepare_category_videos
+        transaction.on_commit(prepare_category_videos.delay)

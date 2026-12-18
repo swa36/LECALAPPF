@@ -14,6 +14,26 @@ from aliexpress.tasks import update_stock_ali
 from django.core.files import File
 
 
+@shared_task
+def prepare_category_videos():
+    """.mp4 для видеоинструкций категорий (catalog/videos.py).
+
+    Ставится после загрузки или смены видео у категории в админке. Замок в Redis:
+    два сохранения подряд не должны готовить один файл одновременно.
+    """
+    from django.core.cache import cache
+    from catalog.videos import prepare_category_videos as prepare
+
+    lock = "catalog:prepare_category_videos"
+    if not cache.add(lock, 1, timeout=3 * 3600):
+        print("Видео категорий: уже идёт другой запуск, пропуск")
+        return None
+    try:
+        return prepare()
+    finally:
+        cache.delete(lock)
+
+
 @shared_task(acks_late=True)
 def update_product_images(uuid):
     ExChange1C().get_img(uuid)

@@ -34,7 +34,8 @@ FROM python:3.13-slim-bookworm
 
 RUN sed -i 's|deb.debian.org|mirror.yandex.ru|g' /etc/apt/sources.list.d/debian.sources \
     && apt-get update \
-    && apt-get install -y --no-install-recommends libpq5 tzdata \
+    # ffmpeg — .mp4 для видеоинструкций категорий (catalog/videos.py).
+    && apt-get install -y --no-install-recommends libpq5 tzdata ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /opt/venv /opt/venv

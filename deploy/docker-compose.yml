@@ -30,6 +30,9 @@ services:
     build:
       context: ../backend
       dockerfile: ../deploy/backend.Dockerfile
+      # Сборка в сети хоста (как в jootoon): у сетевой карты прода MTU 1450, у моста
+      # Docker 1500 — TLS к PyPI из моста зависает на рукопожатии.
+      network: host
     # Код, .env (backend/lekala_ppf/.env) и рабочие папки — с сервера.
     volumes:
       - ../backend:/app
@@ -84,6 +87,7 @@ services:
     image: lekala-frontend
     build:
       context: ../frontend
+      network: host
     network_mode: host
     init: true
     restart: unless-stopped

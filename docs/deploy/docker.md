@@ -96,7 +96,8 @@
       `logs/backend/gunicorn_access.log`, `logs/nuxt/nuxt.log`, `logs/nginx/access.log` пишутся.
 - [ ] Остатки WB: дождаться штатного прогона или запустить задачу вручную, в логе нет пачек с 409.
 - [ ] В tmux `LPPF`: `dc run --rm backend python manage.py sync_vehicles` (долго).
-- [ ] Видео категорий (`prepare_category_videos`) требует ffmpeg, в образе его нет — отдельным шагом позже.
+- [ ] Видео категорий: `dc run --rm backend python manage.py prepare_category_videos` (ffmpeg в образе).
+      Дальше .mp4 готовится сам после загрузки или смены видео у категории в админке.
 
 ## Откат
 

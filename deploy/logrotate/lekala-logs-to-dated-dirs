@@ -1,0 +1,23 @@
+#!/bin/sh
+# Раскладывает архивы logrotate (name.log-YYYY-MM-DD) по папкам дат и сжимает,
+# удаляет папки дат старше 30 дней. Вызывается из lastaction в
+# /etc/logrotate.d/lekala. Установка:
+#   install -m 755 /var/www/LECALAPPF/deploy/logrotate/lekala-logs-to-dated-dirs /usr/local/sbin/
+set -u
+dir="$1"
+[ -d "$dir" ] || exit 0
+
+for rotated in "$dir"/*.log-????-??-?? "$dir"/*.log-????-??-??.gz; do
+    [ -f "$rotated" ] || continue
+    date=$(basename "$rotated" | sed -n 's/^.*\.log-\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\)\(\.gz\)\{0,1\}$/\1/p')
+    [ -n "$date" ] || continue
+    mkdir -p "$dir/$date"
+    target="$dir/$date/$(basename "$rotated")"
+    mv "$rotated" "$target"
+    case "$target" in
+        *.gz) ;;
+        *) gzip -f "$target" ;;
+    esac
+done
+
+find "$dir" -mindepth 1 -maxdepth 1 -type d -name '????-??-??' -mtime +30 -exec rm -rf {} + 2>/dev/null || true

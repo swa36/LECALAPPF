@@ -4,6 +4,10 @@
 # (network_mode: host): Django ходит в базу и Redis на localhost, как и раньше,
 # gunicorn слушает 127.0.0.1:8000, Nuxt — 127.0.0.1:3000, снаружи их не видно.
 #
+# Логи — на сервере в /var/www/LECALAPPF/logs/{backend,celery,nuxt,nginx}:
+# каждый контейнер видит свою папку как /app/logs. Ротация — в полночь, по папкам
+# дат (lekala_ppf/log_handlers.py и deploy/logrotate/lekala.conf).
+#
 # Запуск из корня репозитория:
 #   docker compose -f deploy/docker-compose.yml up -d --build
 
@@ -14,10 +18,8 @@ x-backend: &backend
   # Образ собирает сервис backend, остальные берут готовый.
   pull_policy: never
   network_mode: host
+  init: true
   restart: unless-stopped
-  # Код, .env (backend/lekala_ppf/.env) и все рабочие папки — с сервера.
-  volumes:
-    - ../backend:/app
   logging: &logging
     driver: json-file
     options: { max-size: "20m", max-file: "3" }
@@ -28,37 +30,69 @@ services:
     build:
       context: ../backend
       dockerfile: ../deploy/backend.Dockerfile
+    # Код, .env (backend/lekala_ppf/.env) и рабочие папки — с сервера.
+    volumes:
+      - ../backend:/app
+      - ../logs/backend:/app/logs
+    # --keep-alive 75: держать соединение дольше nginx (keepalive к upstream),
+    #   иначе nginx берёт уже закрытый сокет и отдаёт 502.
+    # --max-requests: воркеры перезапускаются и отдают память, jitter разводит перезапуски.
+    # В журнале запросов первым полем — адрес клиента от nginx (X-Real-IP),
+    #   %(D)s — длительность ответа в микросекундах.
     command: >
       gunicorn lekala_ppf.wsgi:application
-      --workers 3 --bind 127.0.0.1:8000 --timeout 60
+      --bind 127.0.0.1:8000
+      --workers 3 --threads 4 --worker-class gthread
+      --timeout 120 --keep-alive 75
+      --max-requests 1000 --max-requests-jitter 100
+      --log-level info
       --access-logfile logs/gunicorn_access.log
       --error-logfile logs/gunicorn_error.log
+      --access-logformat '%({x-real-ip}i)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s %(D)s "%(f)s" "%(a)s"'
 
   # Те же очереди и параллельность, что были в /etc/systemd/celery.conf.
   celery:
     <<: *backend
+    environment:
+      PROCESS_TYPE: celery
+      CELERY_LOG_SUFFIX: worker
+    volumes:
+      - ../backend:/app
+      - ../logs/celery:/app/logs
     command: >
       celery -A lekala_ppf.celery worker -n worker1@%h
       -Q celery,catalog,images -c 4 -O fair
-      --loglevel=WARNING --logfile=logs/celery.log
+      --loglevel=INFO
     # Дать текущим задачам (обмен с 1С, остатки WB) доработать при остановке.
     stop_grace_period: 10m
 
   # Ровно один экземпляр: второй beat продублирует задачи маркетплейсов.
   celerybeat:
     <<: *backend
+    environment:
+      PROCESS_TYPE: celery
+      CELERY_LOG_SUFFIX: beat
+    volumes:
+      - ../backend:/app
+      - ../logs/celery:/app/logs
     command: >
       celery -A lekala_ppf beat
       --scheduler django_celery_beat.schedulers:DatabaseScheduler
-      --loglevel=INFO --logfile=logs/celerybeat.log --pidfile=
+      --loglevel=INFO --pidfile=
 
   frontend:
     image: lekala-frontend
     build:
       context: ../frontend
     network_mode: host
+    init: true
     restart: unless-stopped
     # NUXT_PUBLIC_SITE_URL и др. — в deploy/frontend.env на сервере (не в git),
     # образец: frontend/.env.example.
     env_file: frontend.env
+    volumes:
+      - ../logs/nuxt:/app/logs
+    # Вывод — в файл, а не только в docker logs: при пересоздании контейнера
+    # docker logs пропадают, а история нужна. Ротирует logrotate (copytruncate).
+    command: sh -c "exec node .output/server/index.mjs >> /app/logs/nuxt.log 2>&1"
     logging: *logging

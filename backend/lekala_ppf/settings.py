@@ -292,47 +292,77 @@ YA_KEY = env('YA_KEY')
 TOKEN_YA_MARKET = env('TOKEN_YA_MARKET')
 
 # Loging
+# ==================== Логирование ====================
+# Как в newVDF. Каждый контейнер монтирует в /app/logs свою папку сервера
+# (/var/www/LECALAPPF/logs/backend, …/celery, …/nuxt — deploy/docker-compose.yml).
+# Файлы django.log и celery_*.log в полночь уходят в папку вчерашней даты
+# (lekala_ppf/log_handlers.py), gunicorn, Nuxt и nginx ротирует logrotate
+# (deploy/logrotate/lekala.conf). Локально при DEBUG — только консоль.
+LOGS_DIR = BASE_DIR / 'logs'
+LOGS_DIR.mkdir(exist_ok=True)
+
+# PROCESS_TYPE=celery задаёт docker-compose воркеру и beat; всё остальное
+# (gunicorn, manage.py) — процесс Django.
+_PROCESS_TYPE = os.environ.get('PROCESS_TYPE', 'django')
+
+_LOG_HANDLERS = {
+    'console': {
+        'class': 'logging.StreamHandler',
+        'formatter': 'verbose',
+    },
+}
+_LOG_LOGGERS = {}
+
+if _PROCESS_TYPE == 'celery':
+    # Worker и beat пишут в разные файлы (celery_worker.log, celery_beat.log):
+    # в одном файле их строки перемешиваются и их не отличить.
+    _celery_suffix = os.environ.get('CELERY_LOG_SUFFIX', '')
+    _celery_log_name = f'celery_{_celery_suffix}.log' if _celery_suffix else 'celery.log'
+    _LOG_HANDLERS['app_file'] = {
+        'class': 'lekala_ppf.log_handlers.DatedRotatingFileHandler',
+        'filename': str(LOGS_DIR / _celery_log_name),
+        'formatter': 'verbose',
+    }
+    _ROOT_HANDLERS = ['app_file', 'console']
+elif DEBUG:
+    _ROOT_HANDLERS = ['console']
+else:
+    _LOG_HANDLERS['app_file'] = {
+        'class': 'lekala_ppf.log_handlers.DatedRotatingFileHandler',
+        'filename': str(LOGS_DIR / 'django.log'),
+        'formatter': 'verbose',
+    }
+    _ROOT_HANDLERS = ['app_file', 'console']
+    # Сам Django пишет только важное: 404 и прочие WARNING из django.request
+    # раздували django.log до десятков мегабайт.
+    _LOG_LOGGERS = {
+        'django': {'handlers': _ROOT_HANDLERS, 'level': 'WARNING', 'propagate': False},
+        'django.request': {'handlers': _ROOT_HANDLERS, 'level': 'ERROR', 'propagate': False},
+        'django.security': {'handlers': _ROOT_HANDLERS, 'level': 'WARNING', 'propagate': False},
+    }
+
 LOGGING = {
     'version': 1,
-    'disable_existing_loggers': False,  # оставляем встроенные логгеры Django
-
+    'disable_existing_loggers': False,
     'formatters': {
         'verbose': {
-            'format': '[{asctime}] {levelname} {name} {message}',
+            'format': '{asctime} [{levelname}] {name}: {message}',
             'style': '{',
-        },
-        'simple': {
-            'format': '{levelname}: {message}',
-            'style': '{',
+            'datefmt': '%Y-%m-%d %H:%M:%S',
         },
     },
-
-    'handlers': {
-        'file': {
-            'level': 'INFO',
-            'class': 'logging.FileHandler',
-            'filename': os.path.join(BASE_DIR, 'logs', 'django.log'),
-            'formatter': 'verbose',
-        },
-        'console': {
-            'class': 'logging.StreamHandler',
-            'formatter': 'simple',
-        },
+    'handlers': _LOG_HANDLERS,
+    # Логгеры модулей проекта (logging.getLogger(__name__)) и print() из задач
+    # Celery (он перенаправляет stdout в логгер) попадают сюда через root.
+    'root': {
+        'handlers': _ROOT_HANDLERS,
+        'level': 'INFO',
     },
-
-    'loggers': {
-        'django': {
-            'handlers': ['file', 'console'],
-            'level': 'INFO',
-            'propagate': True,
-        },
-        'ozon': {  # пример кастомного логгера
-            'handlers': ['file', 'console'],
-            'level': 'DEBUG',
-            'propagate': False,
-        },
-    }
+    'loggers': _LOG_LOGGERS,
 }
+
+# Celery не перехватывает root: пишет через LOGGING выше, а не в свой --logfile.
+CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 
 # DBBACKUP
 DBBACKUP_STORAGE = 'django.core.files.storage.FileSystemStorage'

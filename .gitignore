@@ -201,3 +201,4 @@ backup/
 
 # Переменные витрины на сервере (docker compose)
 deploy/frontend.env
+/logs/

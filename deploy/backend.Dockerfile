@@ -12,7 +12,10 @@ FROM python:3.13-slim-bookworm AS build
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /usr/local/bin/uv
 
 # psycopg2 (не -binary) собирается из исходников: нужен компилятор и заголовки libpq.
-RUN apt-get update \
+# deb.debian.org (CDN Fastly) с российских серверов бывает недоступен — зеркало Яндекса
+# (так же в newVDF).
+RUN sed -i 's|deb.debian.org|mirror.yandex.ru|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends build-essential libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -29,7 +32,8 @@ RUN uv sync --frozen --no-install-project --no-dev
 
 FROM python:3.13-slim-bookworm
 
-RUN apt-get update \
+RUN sed -i 's|deb.debian.org|mirror.yandex.ru|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
     && apt-get install -y --no-install-recommends libpq5 tzdata \
     && rm -rf /var/lib/apt/lists/*
 

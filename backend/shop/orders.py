@@ -161,34 +161,37 @@ def _order_delivery(delivery, item_count, goods_total, *, wholesale=False):
         "delivery_method": method, "city": delivery["city"], "city_guid": city_guid,
         "provider": provider, "delivery_price": None,
     }
+    point = None
+    try:
+        if to_point and delivery.get("point_code") is not None:
+            point_code = delivery["point_code"]
+            # Используем тот же список пунктов, который получил покупатель.
+            points = cache.get_or_set(f"delivery:points:{city_guid}", lambda: _get_points(city_guid), POINTS_CACHE_TTL)
+            point = next((point for point in points
+                          if point["code"] == point_code and point["provider"] == fields["provider"]), None)
+            if point is None:
+                raise serializers.ValidationError({"delivery": {"point_code": ["Выберите действующий пункт выдачи."]}})
+    except DeliveryUnavailable as error:
+        raise DeliveryServiceUnavailable from error
+
     tariff_id = delivery.get("tariff_id")
     if tariff_id is not None:
         # Доставку покупатель оплачивает при получении, цена тут справочная: если тариф пропал
         # или ApiShip не ответил, заказ сохраняем без цены — её уточнит менеджер.
+        # С пунктом выдачи — цена именно до него (у СДЭК она немного разная по пунктам).
         try:
-            tariff = find_tariff(city_guid, to_point, item_count, goods_total, tariff_id, wholesale=wholesale)
+            tariff = find_tariff(city_guid, to_point, item_count, goods_total, tariff_id, wholesale=wholesale,
+                                 point_id=point.get("id") if point else None)
         except DeliveryUnavailable:
             tariff = None
         if tariff is not None and tariff["provider"] == provider:
             fields.update(tariff_id=tariff["id"], tariff_name=tariff["name"], delivery_price=tariff["price"])
 
-    try:
-        if not to_point:
-            return {**fields, "address": delivery["address"]}
-
-        point_code = delivery.get("point_code")
-        if point_code is None:
-            return {**fields, "point_address": delivery["point_address"]}
-
-        # Используем тот же список пунктов, который получил покупатель.
-        points = cache.get_or_set(f"delivery:points:{city_guid}", lambda: _get_points(city_guid), POINTS_CACHE_TTL)
-        point = next((point for point in points
-                      if point["code"] == point_code and point["provider"] == fields["provider"]), None)
-        if point is None:
-            raise serializers.ValidationError({"delivery": {"point_code": ["Выберите действующий пункт выдачи."]}})
-        return {**fields, "point_code": point_code, "point_address": point["address"]}
-    except DeliveryUnavailable as error:
-        raise DeliveryServiceUnavailable from error
+    if not to_point:
+        return {**fields, "address": delivery["address"]}
+    if point is None:
+        return {**fields, "point_address": delivery["point_address"]}
+    return {**fields, "point_code": point["code"], "point_address": point["address"]}
 
 
 def _retry_order(order, request):

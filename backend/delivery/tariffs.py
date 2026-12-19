@@ -30,13 +30,21 @@ def _money(value) -> Decimal | None:
 
 
 def _price(row: dict) -> Decimal | None:
+    """Стоимость доставки без страховки и наложки.
+
+    Страховой сбор не показываем: ApiShip отдаёт его равным всей объявленной стоимости
+    (заказ на 3000 ₽ → +3000 ₽ к доставке), а наложенного платежа у нас нет. Цена на сайте
+    справочная — доставку покупатель оплачивает при получении.
+    """
     price = _money(row.get("deliveryCost"))
     if price is None:
         return None
     try:
-        if row.get("feesIncluded") is False:
+        if row.get("feesIncluded") is True:
             for name in ("insuranceFee", "cashServiceFee"):
-                price += _money(row.get(name)) or Decimal(0)
+                price -= _money(row.get(name)) or Decimal(0)
+        if price < 0:
+            return None
         return price.quantize(KOPECK, rounding=ROUND_HALF_UP)
     except DecimalException:
         return None
@@ -48,13 +56,28 @@ def _nonnegative_int(value) -> int | None:
     return value if type(value) is int and value >= 0 else None
 
 
-def calculate(
-    city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, *, wholesale: bool = False,
-) -> list[Tariff]:
-    # Службы, способы и скрытые тарифы задаются в админке («Транспортные компании»).
-    allowed = allowed_providers(to_point=pickup_point, wholesale=wholesale)
-    if not allowed:
-        return []
+def _point_ids(row: dict) -> set[int] | None:
+    """Пункты, к которым относится строка тарифа; None — ко всем."""
+    ids = row.get("pointIds")
+    if not isinstance(ids, list):
+        return None
+    return {value for value in map(_nonnegative_int, ids) if value is not None}
+
+
+def _merge(first: Tariff, other: Tariff) -> Tariff | None:
+    """Одна и та же служба и тариф несколькими строками (СДЭК — по группам пунктов):
+    берём минимальную цену и общий разброс сроков. Разные службы с одним ID — не сливаем."""
+    if (first["provider"], first["name"]) != (other["provider"], other["name"]):
+        return None
+    mins = [value for value in (first["days_min"], other["days_min"]) if value is not None]
+    maxs = [value for value in (first["days_max"], other["days_max"]) if value is not None]
+    return {
+        **first, "price": min(first["price"], other["price"]),
+        "days_min": min(mins) if mins else None, "days_max": max(maxs) if maxs else None,
+    }
+
+
+def _request(city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, allowed) -> list:
     data = apiship_request("post", "calculator", json={
         "from": DeliverySettings.load().sender(),
         "providerKeys": list(allowed),
@@ -64,13 +87,16 @@ def calculate(
         "timeout": 8000,
         "assessedCost": float(declared_value),
         "codCost": 0,
-        "includeFees": True,
+        # Сборы (страховка, наложка) в цену не включаем — см. _price.
+        "includeFees": False,
     })
-    group = "deliveryToPoint" if pickup_point else "deliveryToDoor"
-    providers = data.get(group, [])
+    providers = data.get("deliveryToPoint" if pickup_point else "deliveryToDoor", [])
     if not isinstance(providers, list):
         raise DeliveryUnavailable
+    return providers
 
+
+def _tariffs(providers: list, allowed, pickup_point: bool, point_id: int | None = None) -> list[Tariff]:
     tariffs: dict[int, Tariff] = {}
     conflicting_ids = set()
     for provider in response_rows(providers):
@@ -85,6 +111,9 @@ def calculate(
             price = _price(row)
             if not tariff_id or price is None or tariff_id in allowed[key]:
                 continue
+            points = _point_ids(row)
+            if point_id is not None and points is not None and point_id not in points:
+                continue
             name = row.get("tariffName")
             tariff = Tariff(
                 id=tariff_id, provider=key, provider_name=provider_name,
@@ -92,9 +121,15 @@ def calculate(
                 price=price, days_min=_nonnegative_int(row.get("daysMin")),
                 days_max=_nonnegative_int(row.get("daysMax")), to_point=pickup_point,
             )
-            # Заказ хранит только ID тарифа, поэтому разные варианты с одним ID неоднозначны.
-            if tariffs.setdefault(tariff_id, tariff) != tariff:
-                conflicting_ids.add(tariff_id)
+            if tariff_id in tariffs:
+                # Заказ хранит только ID тарифа, поэтому разные тарифы с одним ID неоднозначны.
+                merged = _merge(tariffs[tariff_id], tariff)
+                if merged is None:
+                    conflicting_ids.add(tariff_id)
+                else:
+                    tariffs[tariff_id] = merged
+            else:
+                tariffs[tariff_id] = tariff
 
     return sorted(
         (tariff for tariff_id, tariff in tariffs.items() if tariff_id not in conflicting_ids),
@@ -102,12 +137,29 @@ def calculate(
     )
 
 
+def calculate(
+    city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, *, wholesale: bool = False,
+) -> list[Tariff]:
+    """Тарифы для выбора на сайте. До пункта выдачи у тарифа — минимальная цена по пунктам города."""
+    # Службы, способы и скрытые тарифы задаются в админке («Транспортные компании»).
+    allowed = allowed_providers(to_point=pickup_point, wholesale=wholesale)
+    if not allowed:
+        return []
+    return _tariffs(_request(city_guid, pickup_point, item_count, declared_value, allowed), allowed, pickup_point)
+
+
 def find_tariff(
     city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, tariff_id: int,
-    *, wholesale: bool = False,
+    *, wholesale: bool = False, point_id: int | None = None,
 ) -> Tariff | None:
-    return next(
-        (tariff for tariff in calculate(city_guid, pickup_point, item_count, declared_value, wholesale=wholesale)
-         if tariff["id"] == tariff_id),
-        None,
-    )
+    """Тариф для заказа; с point_id — цена и сроки именно до этого пункта выдачи."""
+    allowed = allowed_providers(to_point=pickup_point, wholesale=wholesale)
+    if not allowed:
+        return None
+    providers = _request(city_guid, pickup_point, item_count, declared_value, allowed)
+    for for_point in ((point_id, None) if point_id is not None else (None,)):
+        found = next((tariff for tariff in _tariffs(providers, allowed, pickup_point, for_point)
+                      if tariff["id"] == tariff_id), None)
+        if found is not None:
+            return found
+    return None

@@ -184,7 +184,7 @@ class SiteOrderTests(TestCase):
         self.set_delivery()
         with patch("shop.orders.find_tariff", return_value=TARIFF) as find_tariff:
             order = self.created_order(self.post_order())
-        find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12, wholesale=False)
+        find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12, wholesale=False, point_id=None)
         self.assertEqual((order.goods_total, order.delivery_price, order.total), (
             Decimal("2400.50"), Decimal("350.50"), Decimal("2400.50"),
         ))
@@ -203,7 +203,7 @@ class SiteOrderTests(TestCase):
         self.set_delivery("point")
         points = [
             {"code": "TUL1", "provider": "dpd", "address": "Неверный перевозчик"},
-            {"code": "TUL1", "provider": "cdek", "address": "Тула, ул. Ленина, д. 10"},
+            {"id": 7, "code": "TUL1", "provider": "cdek", "address": "Тула, ул. Ленина, д. 10"},
         ]
         cache.set(f"delivery:points:{CITY_GUID}", points)
         with patch("shop.orders.find_tariff", return_value={**TARIFF, "to_point": True}) as find_tariff:
@@ -212,7 +212,8 @@ class SiteOrderTests(TestCase):
             self.payload["delivery"]["point_code"] = "INVALID"
             self.add_item()
             invalid = self.post_order()
-        find_tariff.assert_called_with(CITY_GUID, True, 1, Decimal("2400.50"), 12, wholesale=False)
+        # Цена — до выбранного пункта (id пункта в ApiShip); неверный пункт отклоняется до расчёта.
+        find_tariff.assert_called_once_with(CITY_GUID, True, 1, Decimal("2400.50"), 12, wholesale=False, point_id=7)
         self.assertEqual((order.point_code, order.point_address, order.delivery_price), (
             "TUL1", points[1]["address"], Decimal("350.50"),
         ))

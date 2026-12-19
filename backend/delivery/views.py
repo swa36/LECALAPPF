@@ -20,7 +20,7 @@ from shop.pricing import is_wholesale
 
 from .clients import DeliveryUnavailable, apiship_request, dadata_geolocate, dadata_suggest, response_rows
 from .models import DeliverySettings, allowed_providers, buyer_providers
-from .tariffs import calculate
+from .tariffs import _nonnegative_int, calculate
 
 
 POINTS_CACHE_TTL = 3600
@@ -288,6 +288,8 @@ def _get_points(city_guid: str) -> list[dict]:
                 continue
             timetable = row.get("timetable") or row.get("workTime")
             points.append({
+                # id — номер пункта в ApiShip: по нему тариф берёт цену до этого пункта.
+                "id": _nonnegative_int(row.get("id")),
                 "code": code, "provider": provider, "address": address,
                 "lat": _coordinate(row.get("lat"), 90), "lon": _coordinate(row.get("lng"), 180),
                 "work_time": timetable if isinstance(timetable, str) else "",

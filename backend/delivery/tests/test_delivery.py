@@ -163,10 +163,11 @@ class DeliveryTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [
+            # Страховой сбор в цену не входит: включённый вычитается, отдельный не прибавляется.
             {"id": 16, "provider": "cdek", "provider_name": "СДЭК", "name": "Стандарт",
-             "price": 330.01, "days_min": 3, "days_max": None, "to_point": False},
+             "price": 319.9, "days_min": 3, "days_max": None, "to_point": False},
             {"id": 15, "provider": "cdek", "provider_name": "СДЭК", "name": "Срочный",
-             "price": 550.1, "days_min": 1, "days_max": 2, "to_point": False},
+             "price": 540.1, "days_min": 1, "days_max": 2, "to_point": False},
         ])
         self.assertIn("no-store", response.headers["Cache-Control"])
         self.assertIn("Cookie", response.headers["Vary"])
@@ -176,6 +177,7 @@ class DeliveryTests(TestCase):
         self.assertEqual(payload["timeout"], 10)
         self.assertTrue(0 < payload["json"].get("timeout", 0) < payload["timeout"] * 1000)
         self.assertEqual(payload["json"]["assessedCost"], 2360.25)
+        self.assertIs(payload["json"]["includeFees"], False)
         self.assertEqual(payload["json"]["to"], {"countryCode": "RU", "cityGuid": CITY_GUID})
         self.assertEqual(payload["json"]["places"], [{"weight": 600, "length": 60, "width": 10, "height": 10}])
 
@@ -277,7 +279,7 @@ class DeliveryTests(TestCase):
 
     def test_points_are_normalized_and_cached_per_city_for_an_hour(self):
         self.apiship.return_value = http_response({"rows": [
-            {"code": "KLU1", "providerKey": "cdek", "address": "Калуга, Кирова 1",
+            {"id": "11", "code": "KLU1", "providerKey": "cdek", "address": "Калуга, Кирова 1",
              "lat": "54.51", "lng": "36.26", "timetable": "Пн–Пт 9–18", "availableOperation": 2},
             {"code": "KLU2", "providerKey": "dpd", "address": "Калуга, Кирова 2",
              "availableOperation": 3, "lat": "NaN"},
@@ -285,21 +287,23 @@ class DeliveryTests(TestCase):
             {"code": "KLU4", "availableOperation": 2, "enabled": False},
         ]})
         expected = [
-            {"code": "KLU1", "provider": "cdek", "address": "Калуга, Кирова 1",
+            {"id": 11, "code": "KLU1", "provider": "cdek", "address": "Калуга, Кирова 1",
              "lat": 54.51, "lon": 36.26, "work_time": "Пн–Пт 9–18"},
-            {"code": "KLU2", "provider": "dpd", "address": "Калуга, Кирова 2",
+            {"id": None, "code": "KLU2", "provider": "dpd", "address": "Калуга, Кирова 2",
              "lat": None, "lon": None, "work_time": ""},
         ]
+        # id пункта в ApiShip нужен только серверу (цена до пункта), покупателю не отдаём.
+        shown = [{key: value for key, value in point.items() if key != "id"} for point in expected]
         url = DELIVERY_URL + "points/"
         with patch.object(cache, "set", wraps=cache.set) as cache_set:
             response = self.client.get(url, {"city_guid": CITY_GUID})
-            self.assertEqual((response.status_code, response.json()), (200, expected))
+            self.assertEqual((response.status_code, response.json()), (200, shown))
             # Второй вызов set — счётчик лимита запросов; пункты кладутся в кэш один раз.
             points_sets = [c for c in cache_set.call_args_list if c.args[0] == f"delivery:points:{CITY_GUID}"]
             self.assertEqual(len(points_sets), 1)
             self.assertEqual(points_sets[0].args[1:], (expected,))
             self.assertEqual(points_sets[0].kwargs, {"timeout": 3600})
-        self.assertEqual(self.client.get(url, {"city_guid": CITY_GUID}).json(), expected)
+        self.assertEqual(self.client.get(url, {"city_guid": CITY_GUID}).json(), shown)
         self.apiship.assert_called_once()
         self.assertEqual(self.apiship.call_args.kwargs["params"]["filter"],
                          f"cityGuid={CITY_GUID};availableOperation=[2,3]")
@@ -363,6 +367,42 @@ class DeliveryTests(TestCase):
         self.assertEqual(find_tariff(*args, tariff_id=12)["price"], Decimal("342.40"))
         self.assertEqual(find_tariff(*args, tariff_id=12)["price"], Decimal("355.75"))
         self.assertIsNone(find_tariff(*args, tariff_id=99))
+
+    def cdek_point_rows(self):
+        # СДЭК отдаёт один тариф несколькими строками — по группам пунктов, с разной ценой и сроком.
+        self.apiship.return_value = http_response({"deliveryToPoint": [{"providerKey": "cdek", "tariffs": [
+            {"tariffId": 53, "tariffName": "Посылка склад-склад", "deliveryCost": 3370, "feesIncluded": True,
+             "insuranceFee": 3000, "daysMin": 2, "daysMax": 3, "pointIds": [400, 401]},
+            {"tariffId": 53, "tariffName": "Посылка склад-склад", "deliveryCost": 345,
+             "daysMin": 1, "daysMax": 2, "pointIds": ["500"]},
+            {"tariffId": 136, "tariffName": "Посылка склад-постамат", "deliveryCost": 360, "daysMin": 2, "daysMax": 2},
+        ]}]})
+
+    def test_same_tariff_in_several_rows_is_one_tariff_from_cheapest(self):
+        from delivery.tariffs import calculate
+
+        self.cdek_point_rows()
+        self.assertEqual(calculate(CITY_GUID, True, 1, Decimal("3000")), [
+            {"id": 53, "provider": "cdek", "provider_name": "СДЭК", "name": "Посылка склад-склад",
+             "price": Decimal("345.00"), "days_min": 1, "days_max": 3, "to_point": True},
+            {"id": 136, "provider": "cdek", "provider_name": "СДЭК", "name": "Посылка склад-постамат",
+             "price": Decimal("360.00"), "days_min": 2, "days_max": 2, "to_point": True},
+        ])
+
+    def test_find_tariff_prices_the_chosen_point(self):
+        from delivery.tariffs import find_tariff
+
+        self.cdek_point_rows()
+        args = (CITY_GUID, True, 1, Decimal("3000"), 53)
+        self.assertEqual(
+            [(t["price"], t["days_min"], t["days_max"]) for t in (
+                find_tariff(*args, point_id=401), find_tariff(*args, point_id=500), find_tariff(*args),
+                # Пункта нет ни в одной строке — справочная цена «от», как на сайте.
+                find_tariff(*args, point_id=999),
+            )],
+            [(Decimal("370.00"), 2, 3), (Decimal("345.00"), 1, 2), (Decimal("345.00"), 1, 3), (Decimal("345.00"), 1, 3)],
+        )
+        self.assertEqual(find_tariff(CITY_GUID, True, 1, Decimal("3000"), 136, point_id=401)["price"], Decimal("360.00"))
 
     def test_conflicting_quotes_for_same_id_cannot_be_chosen(self):
         from delivery.tariffs import calculate, find_tariff

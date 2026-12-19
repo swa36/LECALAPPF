@@ -129,7 +129,7 @@ test('виджет получает серверную сумму, номер и
   assert.equal(await openCloudPaymentsWidget(data), 'success')
   assert.deepEqual(pay.mock.calls[0]?.arguments, ['charge', {
     publicId: 'test-id', description: 'Оплата заказа', amount: 123.45, currency: 'RUB',
-    invoiceId: 'LP-000001', accountId: receipt.email, requireEmail: true,
+    invoiceId: 'LP-000001', accountId: receipt.email, email: receipt.email, requireEmail: true,
     data: { CloudPayments: { CustomerReceipt: receipt } },
   }])
   pay.mock.mockImplementationOnce(async () => ({ status: 'fail' }))

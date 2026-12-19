@@ -44,6 +44,8 @@ export async function openCloudPaymentsWidget(data: PaymentData): Promise<Widget
       currency: data.currency,
       invoiceId: data.invoice_id,
       accountId: data.account_id,
+      // Почта из заказа: покупатель уже ввёл её при оформлении, виджет не просит её второй раз.
+      email: data.receipt.email,
       requireEmail: true,
       data: { CloudPayments: { CustomerReceipt: data.receipt } },
     })

@@ -23,6 +23,12 @@ class BitrixTests(TestCase):
             <a href="/catalog/new_films/?PAGEN_1=45">45</a>
         """, "/catalog/new_films/")
         self.assertEqual((products, last), ({"new_films/123": "Film"}, 45))
+        several, _ = parse_page("""
+            <a href="/catalog/new_films/124/"><img alt=""></a>
+            <a href="/catalog/new_films/124/">Плёнка на экран Aito M5</a>
+            <a href="/catalog/new_films/124/">Подробнее</a>
+        """, "/catalog/new_films/")
+        self.assertEqual(several, {"new_films/124": "Плёнка на экран Aito M5"})
         catalog.write_text(json.dumps({"products": products}), encoding="utf-8")
         with self.settings(LEGACY_CATALOG=catalog):
             url = "/api/v1/categories/new_films/123/"

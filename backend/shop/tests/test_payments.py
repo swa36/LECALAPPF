@@ -92,6 +92,24 @@ class PaymentTests(TestCase):
         self.assertEqual(self.client.get(self.public_url).status_code, 404)
         self.assertEqual(self.client.get(f"/api/v1/pay/{self.order.payment_token}/").status_code, 200)
 
+    @override_settings(PAYMENT_LINK_DAYS=7)
+    def test_renewed_invoice_link_is_shown_in_admin(self):
+        from datetime import timedelta
+        from django.contrib import admin
+        from shop.admin import SiteOrderAdmin
+
+        model_admin = SiteOrderAdmin(SiteOrder, admin.site)
+        order = create_order(payment_method="invoice")
+        SiteOrder.objects.filter(pk=order.pk).update(created_at=timezone.now() - timedelta(days=8))
+        order.refresh_from_db()
+        self.assertIsNone(model_admin.payment_link(order))
+        with patch.object(SiteOrderAdmin, "message_user"):
+            model_admin.renew_links(None, SiteOrder.objects.filter(pk=order.pk))
+        order.refresh_from_db()
+        self.assertEqual(order.payment_url, "")
+        self.assertEqual(order.invoice_url, f"https://shop.example.com/api/v1/pay/{order.payment_token}/invoice/")
+        self.assertIn(order.invoice_url, model_admin.payment_link(order))
+
     def test_signed_webhook_marks_paid_and_repeat_has_no_side_effects(self):
         self.client.force_login(self.owner)
         self.client.handler.enforce_csrf_checks = True

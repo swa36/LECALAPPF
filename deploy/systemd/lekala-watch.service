@@ -13,4 +13,4 @@ ExecStart=/bin/bash -ec 'test "$(curl -sS --max-time 8 --resolve lpff.ru:443:127
 ExecStart=/bin/bash -ec 'test -n "$(find /var/backups/lekala-daily -name "lekalappf-*.dump" -size +0 -mmin -1560 -print -quit)"'
 ExecStart=/bin/bash -ec 'test "$(df --output=avail -k /opt/lekala-data | tail -1)" -gt 2097152'
 ExecStart=/bin/bash -ec 'test "$(docker compose -f deploy/docker-compose.yml ps --services --status running celery celerybeat | wc -l)" = 2'
-ExecStart=/bin/bash -ec 'test "$(runuser -u postgres -- psql -XAt -d lekalappf -c "SELECT count(*) FROM shop_siteorder WHERE NOT exchange_1c AND status = \x27paid\x27 AND paid_at < now() - interval \x2715 minutes\x27")" = 0'
+ExecStart=/bin/bash -ec 'test "$(runuser -u postgres -- psql -XAt -d lekalappf -c "SELECT count(*) FROM shop_siteorder WHERE NOT exchange_1c AND (status = \x27paid\x27 AND paid_at < now() - interval \x2715 minutes\x27 OR payment_method = \x27invoice\x27 AND created_at < now() - interval \x2715 minutes\x27)")" = 0'

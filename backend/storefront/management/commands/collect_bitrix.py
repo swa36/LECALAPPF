@@ -24,8 +24,10 @@ def parse_page(content, root):
         href = anchor.get("href")
         if re.fullmatch(r"/catalog/(?:[a-z0-9_-]+/)+[0-9]+/", href):
             name = " ".join(anchor.text_content().split())
-            if name and len(name) <= 500:
-                products[href[len("/catalog/"):-1]] = name
+            key = href[len("/catalog/"):-1]
+            # У карточки бывает несколько ссылок («Подробнее», «Купить»): название — самая длинная.
+            if name and len(name) <= 500 and len(name) > len(products.get(key, "")):
+                products[key] = name
         page = re.fullmatch(re.escape(root) + r"\?PAGEN_1=(\d+)", href)
         if page:
             last = max(last, int(page[1]))

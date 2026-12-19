@@ -67,9 +67,10 @@ class SiteOrderAdmin(admin.ModelAdmin):
     def buyer(self, order):
         return order.organization or f"{order.last_name} {order.first_name}"
 
-    @admin.display(description="Ссылка на оплату")
+    @admin.display(description="Ссылка на оплату или счёт")
     def payment_link(self, order):
-        return format_html('<a href="{}">{}</a>', order.payment_url, order.payment_url) if order.payment_url else None
+        url = order.payment_url or order.invoice_url
+        return format_html('<a href="{}">{}</a>', url, url) if url else None
 
     @admin.action(description="Отменить заказ (неоплаченный)", permissions=["change"])
     def cancel_orders(self, request, queryset):

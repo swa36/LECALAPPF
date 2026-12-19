@@ -156,6 +156,13 @@ class SiteOrder(models.Model):
             return f"{settings.SITE_URL.rstrip('/')}/pay/{self.payment_token}/"
         return ""
 
+    @property
+    def invoice_url(self):
+        # Гостевая ссылка на PDF: менеджер отправляет её покупателю после перевыпуска.
+        if self.payment_method == self.PaymentMethod.INVOICE and self.payment_link_valid:
+            return f"{settings.SITE_URL.rstrip('/')}/api/v1/pay/{self.payment_token}/invoice/"
+        return ""
+
     def __str__(self):
         return self.number or "Заказ сайта"
 

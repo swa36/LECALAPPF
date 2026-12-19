@@ -1,2 +1,6 @@
-Оплата заказа {{ order.number }} получена.
-Сумма оплаты: {{ order.total }} ₽.
+{% load shop_email %}{% autoescape off %}Оплата заказа {{ order.number }} получена.
+Сумма оплаты: {{ order.total|money }} ₽.
+
+Команда LEKALA PPF
+{{ shop.phone }} · {{ shop.email }}
+{% endautoescape %}

@@ -1,7 +1,16 @@
-<p>CloudPayments прислал оплату заказа <strong>{{ order.number }}</strong>, но сайт её не принял (код {{ code }}: {{ reason }}).</p>
-<p>Деньги могли быть списаны: проверьте транзакцию в личном кабинете CloudPayments и при необходимости сделайте возврат.</p>
-<p>Транзакция: {{ transaction_id }}<br>
-Сумма в уведомлении: {{ amount }}<br>
-Сумма заказа: {{ order.total }} ₽<br>
-Статус заказа на сайте: {{ order.get_status_display }}</p>
-<p><a href="{{ admin_url }}">Открыть заказ в админке</a></p>
+{% extends "shop/email/base.html" %}{% load shop_email %}
+{% block title %}Проблема с оплатой заказа {{ order.number }}{% endblock %}
+{% block preheader %}CloudPayments прислал оплату, сайт её не принял{% endblock %}
+{% block content %}
+  {% include "shop/email/_kicker.html" with kicker="Требует внимания" %}
+  <h1 style="margin:0 0 14px;color:#1f2328;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Проблема с оплатой заказа {{ order.number }}</h1>
+  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">CloudPayments прислал оплату, но сайт её не принял (код {{ code }}: {{ reason }}).</p>
+  <div style="margin:0 0 18px;padding:14px 16px;border:1px solid #f3c27a;border-radius:9px;background:#fff6e6;color:#7a4b00;font-size:13px;line-height:1.55;">Деньги могли быть списаны: проверьте транзакцию в личном кабинете CloudPayments и при необходимости сделайте возврат.</div>
+  <table class="email-details" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 20px;font-size:13px;line-height:1.55;">
+    <tr><td width="40%" style="padding:5px 0;color:#6b7280;">Транзакция</td><td style="padding:5px 0;">{{ transaction_id }}</td></tr>
+    <tr><td style="padding:5px 0;color:#6b7280;">Сумма в уведомлении</td><td style="padding:5px 0;">{{ amount }}</td></tr>
+    <tr><td style="padding:5px 0;color:#6b7280;">Сумма заказа</td><td style="padding:5px 0;">{{ order.total|money }} ₽</td></tr>
+    <tr><td style="padding:5px 0;color:#6b7280;">Статус заказа на сайте</td><td style="padding:5px 0;">{{ order.get_status_display }}</td></tr>
+  </table>
+  {% include "shop/email/_button.html" with href=admin_url label="Открыть заказ в админке" %}
+{% endblock %}

@@ -1,0 +1,19 @@
+{% load shop_email %}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 18px;border:1px solid #e1e5ee;border-radius:10px;border-collapse:separate;overflow:hidden;">
+  {% for item in items %}
+    <tr>
+      <td style="padding:14px 16px;{% if not forloop.first %}border-top:1px solid #e1e5ee;{% endif %}">
+        <div style="color:#1f2328;font-size:14px;font-weight:700;line-height:1.4;word-break:break-word;">{{ item.name }}</div>
+        <div style="margin-top:4px;color:#6b7280;font-size:12px;line-height:1.4;">Арт. {{ item.article }} · {{ item.quantity }} шт. × {{ item.price|money }} ₽</div>
+      </td>
+      <td align="right" valign="top" style="padding:14px 16px;{% if not forloop.first %}border-top:1px solid #e1e5ee;{% endif %}color:#1f2328;font-size:14px;font-weight:800;white-space:nowrap;">{{ item.line_total|money }} ₽</td>
+    </tr>
+  {% endfor %}
+  <tr>
+    <td style="padding:12px 16px;border-top:1px solid #e1e5ee;background:#f6f7fa;color:#4b5563;font-size:13px;">Доставка</td>
+    <td align="right" style="padding:12px 16px;border-top:1px solid #e1e5ee;background:#f6f7fa;color:#4b5563;font-size:13px;">{% include "shop/email/_delivery_price.txt" %}</td>
+  </tr>
+  <tr>
+    <td style="padding:14px 16px;border-top:1px solid #e1e5ee;background:#eaf0fd;color:#1f2328;font-size:14px;font-weight:800;">К оплате</td>
+    <td align="right" style="padding:14px 16px;border-top:1px solid #e1e5ee;background:#eaf0fd;color:#1f2328;font-size:18px;font-weight:900;white-space:nowrap;">{{ order.total|money }} ₽</td>
+  </tr>
+</table>

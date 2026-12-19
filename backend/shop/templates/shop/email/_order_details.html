@@ -1,0 +1,6 @@
+<table class="email-details" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 20px;font-size:13px;line-height:1.55;">
+  <tr><td width="34%" valign="top" style="padding:5px 0;color:#6b7280;">Получение</td><td valign="top" style="padding:5px 0;color:#1f2328;">{{ order.get_delivery_method_display }}{% if order.delivery_method != "pickup" and order.provider_name %}, {{ order.provider_name }}{% endif %}{% if order.city and order.delivery_method != "pickup" %}<br>{{ order.city }}{% endif %}<br>{{ order.point_address|default:order.address }}</td></tr>
+  <tr><td valign="top" style="padding:5px 0;color:#6b7280;">Оплата</td><td valign="top" style="padding:5px 0;color:#1f2328;">{{ order.get_payment_method_display }}</td></tr>
+  <tr><td valign="top" style="padding:5px 0;color:#6b7280;">Получатель</td><td valign="top" style="padding:5px 0;color:#1f2328;">{{ order.last_name }} {{ order.first_name }}{% if order.organization %}, {{ order.organization }}{% if order.inn %} (ИНН {{ order.inn }}){% endif %}{% endif %}<br>{{ order.phone }} · {{ order.email }}</td></tr>
+  {% if order.comment %}<tr><td valign="top" style="padding:5px 0;color:#6b7280;">Комментарий</td><td valign="top" style="padding:5px 0;color:#1f2328;">{{ order.comment|linebreaksbr }}</td></tr>{% endif %}
+</table>

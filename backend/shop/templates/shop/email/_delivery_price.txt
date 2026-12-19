@@ -1,0 +1,1 @@
+{% load shop_email %}{% if order.delivery_method == "pickup" %}Самовывоз{% elif order.delivery_price is None %}{{ order.provider_name }}, стоимость уточнит менеджер{% else %}{{ order.provider_name }}, ≈ {{ order.delivery_price|money }} ₽, оплачивается при получении{% endif %}

@@ -1,2 +1,8 @@
-<p>Оплата заказа <strong>{{ order.number }}</strong> получена.</p>
-<p>Сумма оплаты: {{ order.total }} ₽.</p>
+{% extends "shop/email/base.html" %}{% load shop_email %}
+{% block title %}Заказ {{ order.number }} оплачен{% endblock %}
+{% block preheader %}Оплата заказа {{ order.number }} получена{% endblock %}
+{% block content %}
+  {% include "shop/email/_kicker.html" with kicker="Оплата получена" %}
+  <h1 style="margin:0 0 14px;color:#1f2328;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Заказ {{ order.number }} оплачен</h1>
+  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">Оплата <strong style="color:#1f2328;">{{ order.total|money }} ₽</strong> получена. Мы соберём заказ и сообщим, когда он будет передан в доставку.</p>
+{% endblock %}

@@ -1,8 +1,16 @@
-<p>Новая заявка с сайта: <strong>{{ inquiry.get_kind_display }}</strong>.</p>
-<p>Имя: {{ inquiry.name }}<br>
-{% if inquiry.phone %}Телефон: {{ inquiry.phone }}<br>{% endif %}
-{% if inquiry.email %}Электронная почта: {{ inquiry.email }}<br>{% endif %}
-{% if inquiry.company %}Компания: {{ inquiry.company }}<br>{% endif %}
-{% if inquiry.city %}Город: {{ inquiry.city }}{% endif %}</p>
-<p>{{ inquiry.message|linebreaksbr }}</p>
-<p><a href="{{ admin_url }}">Открыть заявку в админке</a></p>
+{% extends "shop/email/base.html" %}
+{% block title %}Заявка с сайта{% endblock %}
+{% block preheader %}{{ inquiry.get_kind_display }} — {{ inquiry.name }}{% endblock %}
+{% block content %}
+  {% include "shop/email/_kicker.html" with kicker="Заявка с сайта" %}
+  <h1 style="margin:0 0 14px;color:#1f2328;font-size:26px;line-height:1.25;letter-spacing:-.5px;">{{ inquiry.get_kind_display }}</h1>
+  <table class="email-details" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 16px;font-size:13px;line-height:1.55;">
+    <tr><td width="30%" style="padding:5px 0;color:#6b7280;">Имя</td><td style="padding:5px 0;">{{ inquiry.name }}</td></tr>
+    {% if inquiry.phone %}<tr><td style="padding:5px 0;color:#6b7280;">Телефон</td><td style="padding:5px 0;"><a href="tel:{{ inquiry.phone }}" style="color:#2747a8;">{{ inquiry.phone }}</a></td></tr>{% endif %}
+    {% if inquiry.email %}<tr><td style="padding:5px 0;color:#6b7280;">Почта</td><td style="padding:5px 0;"><a href="mailto:{{ inquiry.email }}" style="color:#2747a8;">{{ inquiry.email }}</a></td></tr>{% endif %}
+    {% if inquiry.company %}<tr><td style="padding:5px 0;color:#6b7280;">Компания</td><td style="padding:5px 0;">{{ inquiry.company }}</td></tr>{% endif %}
+    {% if inquiry.city %}<tr><td style="padding:5px 0;color:#6b7280;">Город</td><td style="padding:5px 0;">{{ inquiry.city }}</td></tr>{% endif %}
+  </table>
+  <div style="margin:0 0 20px;padding:14px 16px;border-radius:9px;background:#f6f7fa;color:#1f2328;font-size:14px;line-height:1.6;">{{ inquiry.message|linebreaksbr }}</div>
+  {% include "shop/email/_button.html" with href=admin_url label="Открыть заявку в админке" %}
+{% endblock %}

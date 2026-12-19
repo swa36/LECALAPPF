@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light only">
+  <title>{% block title %}LEKALA PPF{% endblock %}</title>
+  <style>
+    @media only screen and (max-width: 420px) {
+      .email-outer { padding: 12px 6px !important; }
+      .email-header, .email-test, .email-content, .email-footer { padding-left: 20px !important; padding-right: 20px !important; }
+      .email-details td { display: block !important; width: auto !important; }
+      .email-details td + td { padding-top: 0 !important; }
+    }
+  </style>
+</head>
+<body style="margin:0;padding:0;background:#f1f3f8;color:#1f2328;font-family:Arial,Helvetica,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">{% block preheader %}Уведомление от LEKALA PPF{% endblock %}</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;background:#f1f3f8;">
+    <tr>
+      <td class="email-outer" align="center" style="padding:28px 12px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e1e5ee;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(20,32,70,.08);">
+          <tr>
+            <td class="email-header" style="padding:22px 30px;background:#ffffff;border-bottom:4px solid #365edc;">
+              <a href="{{ site_url }}" style="text-decoration:none;">
+                <span style="color:#1f2328;font-size:26px;font-weight:900;letter-spacing:-.5px;">LEKALA</span><span style="color:#365edc;font-size:26px;font-weight:900;letter-spacing:-.5px;">&nbsp;PPF</span>
+              </a>
+              <div style="margin-top:3px;color:#6b7280;font-size:12px;letter-spacing:.3px;text-transform:uppercase;">Лекала плёнки для авто</div>
+            </td>
+          </tr>
+          {% if is_test %}
+            <tr><td class="email-test" style="padding:12px 30px;border-bottom:1px solid #c9d6f7;background:#eaf0fd;color:#2747a8;font-size:12px;font-weight:800;line-height:1.5;">Тестовое письмо — заказ выдуманный, никаких действий не требуется</td></tr>
+          {% endif %}
+          <tr><td class="email-content" style="padding:30px 30px 28px;">{% block content %}{% endblock %}</td></tr>
+          <tr>
+            <td class="email-footer" style="padding:18px 30px;background:#f6f7fa;color:#6b7280;font-size:12px;line-height:1.7;">
+              <strong style="color:#374151;">Команда LEKALA PPF</strong><br>
+              <a href="{{ shop.phone_href }}" style="color:#2747a8;text-decoration:underline;">{{ shop.phone }}</a>&nbsp;·&nbsp;<a href="mailto:{{ shop.email }}" style="color:#2747a8;text-decoration:underline;">{{ shop.email }}</a>&nbsp;·&nbsp;{{ shop.hours }}<br>
+              <a href="{{ site_url }}" style="color:#2747a8;text-decoration:underline;">{{ shop.site }}</a>&nbsp;·&nbsp;<a href="{{ shop.telegram }}" style="color:#2747a8;text-decoration:underline;">Telegram</a>&nbsp;·&nbsp;<a href="{{ shop.whatsapp }}" style="color:#2747a8;text-decoration:underline;">WhatsApp</a>&nbsp;·&nbsp;<a href="{{ shop.vk }}" style="color:#2747a8;text-decoration:underline;">ВКонтакте</a><br>
+              {{ shop.address }}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

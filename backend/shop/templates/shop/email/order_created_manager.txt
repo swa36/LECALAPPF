@@ -1,8 +1,20 @@
-Поступил заказ {{ order.number }} на сумму {{ order.total }} ₽.
-Оплата: {{ order.get_payment_method_display }}.
-Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}.
-Покупатель: {{ order.last_name }} {{ order.first_name }}{% if order.organization %}, {{ order.organization }}{% endif %}
-Телефон: {{ order.phone }}
-Электронная почта: {{ order.email }}
+{% load shop_email %}{% autoescape off %}{% if is_test %}[ТЕСТОВОЕ ПИСЬМО — заказ выдуманный]
 
+{% endif %}Новый заказ {{ order.number }} на {{ order.total|money }} ₽.
+
+Покупатель: {{ order.last_name }} {{ order.first_name }}{% if order.organization %}, {{ order.organization }}{% if order.inn %} (ИНН {{ order.inn }}){% endif %}{% endif %}
+Телефон: {{ order.phone }}
+Почта: {{ order.email }}
+
+Состав заказа:
+{% for item in items %}- {{ item.name }} (арт. {{ item.article }}): {{ item.quantity }} шт. × {{ item.price|money }} ₽ = {{ item.line_total|money }} ₽
+{% endfor %}
+Доставка: {% include "shop/email/_delivery_price.txt" %}
+К оплате: {{ order.total|money }} ₽
+
+Получение: {{ order.get_delivery_method_display }}{% if order.delivery_method != "pickup" and order.provider_name %}, {{ order.provider_name }}{% endif %}, {{ order.point_address|default:order.address }}
+Оплата: {{ order.get_payment_method_display }}
+{% if order.comment %}Комментарий: {{ order.comment }}
+{% endif %}
 Открыть заказ в админке: {{ admin_url }}
+{% endautoescape %}

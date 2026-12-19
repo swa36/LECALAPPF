@@ -1,8 +1,10 @@
-<!doctype html>
-<html lang="ru">
-<body>
-  <p>Здравствуйте{% if first_name %}, {{ first_name }}{% endif %}!</p>
-  <p>Вы зарегистрировались на сайте LEKALA PPF. В личном кабинете можно обновить контактные данные и посмотреть заказы.</p>
-  <p><a href="{{ site_url }}/account/">Открыть личный кабинет</a></p>
-</body>
-</html>
+{% extends "shop/email/base.html" %}
+{% block title %}Добро пожаловать в LEKALA PPF{% endblock %}
+{% block preheader %}Регистрация на сайте LEKALA PPF{% endblock %}
+{% block content %}
+  {% include "shop/email/_kicker.html" with kicker="Регистрация" %}
+  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">Здравствуйте{% if first_name %}, {{ first_name }}{% endif %}!</p>
+  <h1 style="margin:0 0 14px;color:#1f2328;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Добро пожаловать в LEKALA PPF</h1>
+  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">Вы зарегистрировались на сайте. В личном кабинете можно обновить контактные данные и посмотреть заказы.</p>
+  {% include "shop/email/_button.html" with href=account_url label="Открыть личный кабинет" %}
+{% endblock %}

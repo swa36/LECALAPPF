@@ -1,4 +1,5 @@
 from decimal import Decimal
+from io import StringIO
 from unittest.mock import patch
 
 from django.core import mail
@@ -50,3 +51,57 @@ class DeliveryWordingTests(TestCase):
                 invoice.build_invoice_pdf(order, requisites)
                 text = "\n".join(call.args[0] for call in paragraph.call_args_list)
                 self.assertEqual("Доставка оплачивается при получении" in text, expected)
+
+
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend", SHOP_MANAGER_EMAILS=["manager@example.com"],
+    SITE_URL="https://shop.example.com",
+)
+class OrderEmailTests(TestCase):
+    def create_requisites(self):
+        from shop.models import InvoiceSettings
+
+        InvoiceSettings.objects.create(
+            company_name="ИП Прокопов Денис Сергеевич", inn="402916149469", address="Калуга", bank_name="Банк",
+            bik="044525225", account="40702810000000000001", corr_account="30101810400000000225",
+        )
+
+    def test_invoice_order_letter_carries_the_invoice_and_manager_letter_does_not(self):
+        self.create_requisites()
+        order = create_order(payment_method="invoice", organization="ООО Ромашка", inn="7707083893")
+        send_order_created_emails(order)
+        buyer, manager = mail.outbox
+        self.assertEqual(buyer.to, ["buyer@example.com"])
+        [(filename, content, mimetype)] = buyer.attachments
+        self.assertEqual((filename, mimetype), (f"schet_{order.number}.pdf", "application/pdf"))
+        self.assertTrue(content.startswith(b"%PDF"))
+        self.assertIn("во вложении", buyer.body)
+        self.assertEqual(manager.attachments, [])
+        self.assertIn("/admin/shop/siteorder/", manager.alternatives[0][0])
+
+    def test_card_order_letter_has_pay_button_and_shop_contacts(self):
+        order = create_order()
+        send_order_created_emails(order)
+        html = mail.outbox[0].alternatives[0][0]
+        self.assertIn(f"https://shop.example.com/pay/{order.payment_token}/", html)
+        self.assertIn("Оплатить заказ", html)
+        self.assertIn("+7 (900) 572-92-29", html)
+        self.assertEqual(mail.outbox[0].attachments, [])
+
+    def test_invoice_without_requisites_still_sends_letter(self):
+        send_order_created_emails(create_order(payment_method="invoice", organization="ООО", inn="7707083893"))
+        self.assertEqual(mail.outbox[0].attachments, [])
+        self.assertIn("пришлём отдельным письмом", mail.outbox[0].body)
+
+    def test_test_emails_command_sends_marked_letters_to_one_address(self):
+        from django.core.management import call_command
+
+        self.create_requisites()
+        call_command("send_test_emails", "tester@example.com", stdout=StringIO())
+        self.assertEqual({tuple(message.to) for message in mail.outbox}, {("tester@example.com",)})
+        self.assertTrue(all(message.subject.startswith("[Тест]") for message in mail.outbox))
+        self.assertTrue(all("Тестовое письмо" in message.alternatives[0][0] for message in mail.outbox))
+        self.assertEqual(sum(bool(message.attachments) for message in mail.outbox), 1)
+        from shop.models import SiteOrder
+
+        self.assertFalse(SiteOrder.objects.exists())

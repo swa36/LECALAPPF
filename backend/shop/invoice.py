@@ -405,13 +405,14 @@ def _footer(number, issued):
     return draw
 
 
-def build_invoice_pdf(order, requisites):
+def build_invoice_pdf(order, requisites, items=None):
+    """items — позиции заказа, если они уже загружены (или заказ ещё не сохранён, как в тестовом письме)."""
     if (
         order.payment_method != SiteOrder.PaymentMethod.INVOICE or order.status == SiteOrder.Status.CANCELED
         or order.goods_total <= 0 or not order.inn or not order.organization
     ):
         raise InvoiceUnavailable
-    items = list(order.items.all())
+    items = list(order.items.all() if items is None else items)
     total = order.goods_total
     if sum((item.line_total for item in items), Decimal("0.00")) != total:
         raise InvoiceUnavailable

@@ -1,11 +1,18 @@
-<p>Здравствуйте, {{ order.first_name }}!</p>
-<p>Мы приняли ваш заказ <strong>{{ order.number }}</strong>.</p>
-<ul>
-  {% for item in items %}<li>{{ item.name }} × {{ item.quantity }} — {{ item.line_total }} ₽</li>{% endfor %}
-</ul>
-<p>Товары: {{ order.goods_total }} ₽<br>
-{% if order.delivery_method == "pickup" %}Доставка: самовывоз{% elif order.delivery_price is None %}Доставка: {{ order.provider_name }}, стоимость уточнит менеджер.{% else %}Доставка: {{ order.provider_name }}, ≈ {{ order.delivery_price }} ₽, оплачивается при получении{% endif %}<br>
-К оплате: <strong>{{ order.total }} ₽</strong></p>
-<p>Получение: {{ order.get_delivery_method_display }}, {{ order.point_address|default:order.address }}<br>
-Оплата: {{ order.get_payment_method_display }}</p>
-{% if order.payment_url %}<p><a href="{{ order.payment_url }}">Оплатить заказ</a></p>{% endif %}
+{% extends "shop/email/base.html" %}{% load shop_email %}
+{% block title %}Заказ {{ order.number }} оформлен{% endblock %}
+{% block preheader %}Заказ {{ order.number }} на {{ order.total|money }} ₽ принят в работу{% endblock %}
+{% block content %}
+  {% include "shop/email/_kicker.html" with kicker="Заказ принят" %}
+  <p style="margin:0 0 10px;color:#4b5563;font-size:15px;line-height:1.6;">Здравствуйте{% if order.first_name %}, {{ order.first_name }}{% endif %}!</p>
+  <h1 style="margin:0 0 14px;color:#1f2328;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Заказ {{ order.number }} оформлен</h1>
+  <p style="margin:0 0 22px;color:#4b5563;font-size:15px;line-height:1.6;">Спасибо за заказ! Мы передали его в работу. Если понадобится что-то уточнить, менеджер свяжется с вами по телефону или почте.</p>
+  {% include "shop/email/_order_items.html" %}
+  {% include "shop/email/_order_details.html" %}
+  {% if order.payment_method == "card" and order.status == "new" and order.payment_url %}
+    <div style="margin:0 0 18px;padding:14px 16px;border:1px solid #c9d6f7;border-radius:9px;background:#eaf0fd;color:#2747a8;font-size:13px;line-height:1.55;">Заказ ещё не оплачен. Оплатить картой можно по кнопке ниже — ссылка действует, пока заказ ожидает оплаты.</div>
+    {% include "shop/email/_button.html" with href=order.payment_url label="Оплатить заказ" %}
+  {% elif order.payment_method == "invoice" %}
+    <div style="margin:0 0 18px;padding:14px 16px;border:1px solid #c9d6f7;border-radius:9px;background:#eaf0fd;color:#2747a8;font-size:13px;line-height:1.55;">{% if invoice_attached %}Счёт на оплату — во вложении к письму. Его можно оплатить по реквизитам или по QR-коду в приложении банка.{% else %}Счёт на оплату пришлём отдельным письмом.{% endif %} Заказ отправим после поступления оплаты.</div>
+  {% endif %}
+  {% if order.user_id %}<p style="margin:12px 0 0;font-size:13px;"><a href="{{ site_url }}/account/orders/{{ order.number }}/" style="color:#2747a8;">Заказ в личном кабинете</a></p>{% endif %}
+{% endblock %}

@@ -1,6 +1,7 @@
 import os
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.core.files.storage import default_storage
 from django.core.validators import FileExtensionValidator
@@ -84,6 +85,28 @@ class CategoryDocumentInline(admin.TabularInline):
 
 
 MAX_CATEGORY_VIDEO_SIZE = 200 * 1024 * 1024  # как client_max_body_size в nginx
+CATEGORY_VIDEO_EXTENSIONS = ('.mov', '.mp4', '.m4v')
+
+
+def category_video_choices(current=None):
+    """Видео из MEDIA_ROOT/video в виде 'media/video/<имя>' — так хранится Category.file.
+
+    Сам FilePathField(path='media/video') ищет файлы от текущей папки процесса, а не от
+    MEDIA_ROOT: запущенный не из backend/ процесс показал бы пустой или чужой список.
+    Текущее значение остаётся в списке, даже если файла уже нет, — форма не потеряет его.
+    """
+    folder = os.path.join(settings.MEDIA_ROOT, 'video')
+    try:
+        names = sorted(
+            entry.name for entry in os.scandir(folder)
+            if entry.is_file() and entry.name.lower().endswith(CATEGORY_VIDEO_EXTENSIONS)
+        )
+    except FileNotFoundError:
+        names = []
+    values = ['media/video/' + name for name in names]
+    if current and current not in values:
+        values.insert(0, current)
+    return [('', '---------')] + [(value, value.removeprefix('media/video/')) for value in values]
 
 
 class CategoryAdminForm(forms.ModelForm):
@@ -95,9 +118,18 @@ class CategoryAdminForm(forms.ModelForm):
                   'для сайта автоматически готовится .mp4 — обычно за 1–2 минуты.',
     )
 
+    file = forms.ChoiceField(label='Видео инструкции', required=False)
+
     class Meta:
         model = Category
         fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['file'].choices = category_video_choices(self.instance.file)
+
+    def clean_file(self):
+        return self.cleaned_data.get('file') or None
 
     def clean_upload_video(self):
         video = self.cleaned_data.get('upload_video')

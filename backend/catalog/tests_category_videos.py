@@ -222,3 +222,51 @@ class CategoryAdminVideoUploadTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("upload_video", response.context["adminform"].form.errors)
         self.delay.assert_not_called()
+
+
+class CategoryAdminVideoChoiceTests(CategoryAdminVideoUploadTests.__base__):
+    """Список видео строится от MEDIA_ROOT, а не от папки, из которой запущен процесс."""
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.media = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(override_settings(MEDIA_ROOT=str(self.media)))
+        self.enterContext(mock.patch("catalog.tasks.prepare_category_videos.delay"))
+        (self.media / "video").mkdir()
+        (self.media / "video" / "salon.mov").write_bytes(b"mov")
+        (self.media / "video" / "salon.mp4").write_bytes(b"mp4")
+        (self.media / "video" / "notes.txt").write_bytes(b"txt")
+        elsewhere = self.enterContext(TemporaryDirectory())
+        cwd = os.getcwd()
+        os.chdir(elsewhere)
+        self.addCleanup(os.chdir, cwd)
+        self.client.force_login(get_user_model().objects.create_superuser("admin", "a@example.com", "pass"))
+        self.category = Category.objects.create(uuid_1C=uuid4(), name="Лекала салона", file="media/video/old.mov")
+
+    def form(self):
+        response = self.client.get(f"/admin/catalog/category/{self.category.pk}/change/")
+        self.assertEqual(response.status_code, 200)
+        return response.context["adminform"].form
+
+    def test_choices_come_from_media_root(self):
+        values = [value for value, _ in self.form().fields["file"].choices]
+        self.assertEqual(values, ["", "media/video/old.mov", "media/video/salon.mov", "media/video/salon.mp4"])
+
+    def test_picked_video_is_saved_in_stored_format(self):
+        data = {
+            "uuid_1C": str(self.category.uuid_1C), "name": self.category.name, "show_on_site": "on",
+            "video_instruction_url": "", "file": "media/video/salon.mov",
+            "documents-TOTAL_FORMS": "0", "documents-INITIAL_FORMS": "0",
+            "documents-MIN_NUM_FORMS": "0", "documents-MAX_NUM_FORMS": "1000",
+        }
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(f"/admin/catalog/category/{self.category.pk}/change/", data)
+        self.assertEqual(response.status_code, 302)
+        self.category.refresh_from_db()
+        self.assertEqual(self.category.file, "media/video/salon.mov")
+
+        data["file"] = ""
+        self.client.post(f"/admin/catalog/category/{self.category.pk}/change/", data)
+        self.category.refresh_from_db()
+        self.assertIsNone(self.category.file)

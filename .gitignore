@@ -211,3 +211,9 @@ deploy/frontend.env
 /.previous-successful-commit
 # Результат collectstatic — на сервере в /opt/lekala-data/static
 /backend/static/
+# Локальные настройки AI-ассистентов (Claude Code, Codex, навыки агентов)
+/.claude/
+/.codex/
+/.agents/
+# Дубли файла модуля, которые PyCharm создаёт при повторном открытии проекта
+/.idea/lekalappfshop@*.iml

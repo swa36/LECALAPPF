@@ -94,3 +94,14 @@ class InvoiceTests(TestCase):
             response = self.client.get(self.public_url)
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.json(), {"detail": "Заказ не найден."})
+
+
+class InvoiceSignerTests(TestCase):
+    def test_signer_line_is_built_from_company_name(self):
+        from shop.invoice import _signer
+
+        self.assertEqual(_signer("ИП Прокопов Денис Сергеевич"), ("Индивидуальный предприниматель", "Прокопов Д. С."))
+        self.assertEqual(
+            _signer("Индивидуальный предприниматель Иванов Иван"), ("Индивидуальный предприниматель", "Иванов И."),
+        )
+        self.assertEqual(_signer("ООО Лекала"), ("Руководитель", ""))

@@ -767,3 +767,144 @@ class CatalogImagesRefetchTest(TestCase):
         with patch.object(self.data, "get_img") as get_img:
             self.data.set_catalog_data_stock([item])
         get_img.assert_not_called()
+
+
+def _jpeg(size, quality=100, mode="RGB", fmt="JPEG"):
+    import io
+    import random
+
+    from PIL import Image
+
+    rnd = random.Random(1)
+    image = Image.new(mode, size)
+    image.putdata([tuple(rnd.randrange(256) for _ in mode) for _ in range(size[0] * size[1])])
+    out = io.BytesIO()
+    image.save(out, fmt, **({"quality": quality} if fmt == "JPEG" else {}))
+    return out.getvalue()
+
+
+class CompressJpegTest(TestCase):
+    def test_large_photo_is_resized_to_max_side(self):
+        import io
+
+        from PIL import Image
+
+        from catalog.image_compress import MAX_SIDE, compress_jpeg
+
+        data = compress_jpeg(_jpeg((MAX_SIDE + 500, 300)))
+        image = Image.open(io.BytesIO(data))
+        self.assertEqual(image.format, "JPEG")
+        self.assertEqual(max(image.size), MAX_SIDE)
+
+    def test_heavy_jpeg_gets_smaller(self):
+        from catalog.image_compress import compress_jpeg
+
+        raw = _jpeg((300, 400), quality=100)
+        self.assertLess(len(compress_jpeg(raw)), len(raw))
+
+    def test_already_light_jpeg_is_kept_as_is(self):
+        from catalog.image_compress import compress_jpeg
+
+        raw = _jpeg((300, 400), quality=40)
+        self.assertEqual(compress_jpeg(raw), raw)
+
+    def test_png_with_alpha_becomes_jpeg(self):
+        import io
+
+        from PIL import Image
+
+        from catalog.image_compress import compress_jpeg
+
+        data = compress_jpeg(_jpeg((50, 50), mode="RGBA", fmt="PNG"))
+        self.assertEqual(Image.open(io.BytesIO(data)).format, "JPEG")
+
+
+class GetImgCompressionTest(TestCase):
+    """Фото из 1С хранятся пережатыми; сравнение — по отпечатку оригинала."""
+
+    setUp = ExChange1CImagesTest.setUp
+    _payload = ExChange1CImagesTest._payload
+    _add_wb = ExChange1CImagesTest._add_wb
+
+    def _raw_payload(self, raw):
+        return self._payload(base64.b64encode(raw).decode())
+
+    def test_saved_file_is_compressed_and_remembers_source_hash(self):
+        import hashlib
+
+        raw = _jpeg((300, 400), quality=100)
+        with patch.object(self.client, "_make_request", return_value=self._raw_payload(raw)):
+            self.client.get_img(self.product.uuid_1C)
+        img = self.product.images.get()
+        with img.image.open("rb") as file:
+            stored = file.read()
+        self.assertLess(len(stored), len(raw))
+        self.assertEqual(img.source_hash, hashlib.sha256(raw).hexdigest())
+
+    def test_same_originals_from_1c_are_not_reloaded(self):
+        raw = _jpeg((300, 400), quality=100)
+        self._add_wb()
+        with patch.object(self.client, "_make_request", return_value=self._raw_payload(raw)), \
+             patch("wildberries.tasks.sent_img_video.delay"):
+            self.client.get_img(self.product.uuid_1C)
+        before = list(self.product.images.values_list("id", flat=True))
+        with patch.object(self.client, "_make_request", return_value=self._raw_payload(raw)), \
+             patch("wildberries.tasks.sent_img_video.delay") as wb_delay:
+            self.client.get_img(self.product.uuid_1C)
+        wb_delay.assert_not_called()
+        self.assertEqual(list(self.product.images.values_list("id", flat=True)), before)
+
+    def test_old_row_without_hash_compares_by_file(self):
+        from django.core.files.base import ContentFile
+
+        from catalog.models import Images
+
+        raw = _jpeg((300, 400), quality=100)
+        img = Images.objects.create(product=self.product, filename="main_1.jpg", main=True)
+        img.image.save("main_1.jpg", ContentFile(raw), save=True)
+        with patch.object(self.client, "_make_request", return_value=self._raw_payload(raw)):
+            self.client.get_img(self.product.uuid_1C)
+        self.assertEqual(list(self.product.images.values_list("id", flat=True)), [img.id])
+
+    def test_compress_command_shrinks_files_once_and_keeps_1c_match(self):
+        import hashlib
+
+        from django.core.files.base import ContentFile
+        from django.core.management import call_command
+
+        from catalog.models import Images
+
+        raw = _jpeg((300, 400), quality=100)
+        img = Images.objects.create(product=self.product, filename="main_1.jpg", main=True)
+        img.image.save("main_1.jpg", ContentFile(raw), save=True)
+
+        call_command("compress_product_images")
+        img.refresh_from_db()
+        with img.image.open("rb") as file:
+            compressed = file.read()
+        self.assertLess(len(compressed), len(raw))
+        self.assertEqual(img.source_hash, hashlib.sha256(raw).hexdigest())
+
+        call_command("compress_product_images")
+        with img.image.open("rb") as file:
+            self.assertEqual(file.read(), compressed)
+
+        with patch.object(self.client, "_make_request", return_value=self._raw_payload(raw)):
+            self.client.get_img(self.product.uuid_1C)
+        self.assertEqual(list(self.product.images.values_list("id", flat=True)), [img.id])
+
+    def test_compress_command_dry_run_changes_nothing(self):
+        from django.core.files.base import ContentFile
+        from django.core.management import call_command
+
+        from catalog.models import Images
+
+        raw = _jpeg((300, 400), quality=100)
+        img = Images.objects.create(product=self.product, filename="main_1.jpg", main=True)
+        img.image.save("main_1.jpg", ContentFile(raw), save=True)
+
+        call_command("compress_product_images", "--dry-run")
+        img.refresh_from_db()
+        with img.image.open("rb") as file:
+            self.assertEqual(file.read(), raw)
+        self.assertEqual(img.source_hash, "")

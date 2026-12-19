@@ -234,6 +234,10 @@ class Images(models.Model):
         verbose_name='Имя файла (без пути)',
         default=''
     )
+    # Файл хранится пережатым (catalog/image_compress.py): сменились ли фото
+    # в 1С, видно по отпечатку оригинала. Пусто — у старых строк, сравнение по файлу.
+    source_hash = models.CharField(max_length=64, blank=True, default='',
+                                   verbose_name='SHA-256 оригинала из 1С')
 
     class Meta:
         # чтобы у одного продукта не было дубликатов по имени файла

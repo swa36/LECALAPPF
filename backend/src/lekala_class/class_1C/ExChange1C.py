@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import requests
+from catalog.image_compress import compress_jpeg, source_hash
 from catalog.models import Images, Product
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -141,7 +142,7 @@ class ExChange1C:
         # Картинки перекачиваются при любой смене data_version товара (правка
         # описания, реквизитов). Если сами файлы не поменялись — не трогаем ни
         # сайт, ни WB: иначе каждая правка карточки в 1С перезаливала бы фото.
-        new_signature = [(image["main"], image["bytes"]) for image in pending_images]
+        new_signature = [(image["main"], source_hash(image["bytes"])) for image in pending_images]
         if self._current_signature(product) == new_signature:
             print(f"Изображения товара {product.name} не изменились")
             return
@@ -155,12 +156,18 @@ class ExChange1C:
                 print(f"Ошибка при удалении папки изображений: {exc}")
 
         for image in pending_images:
+            try:
+                data = compress_jpeg(image["bytes"])
+            except Exception as exc:
+                print(f"{product.name}: фото {image['filename']} не пережато ({exc}), сохранён оригинал")
+                data = image["bytes"]
             img_obj = Images.objects.create(
                 product=product,
                 filename=image["filename"],
                 main=image["main"],
+                source_hash=source_hash(image["bytes"]),
             )
-            img_obj.image.save(image["filename"], ContentFile(image["bytes"]), save=True)
+            img_obj.image.save(image["filename"], ContentFile(data), save=True)
 
         # if hasattr(product, "ozon"):
         #     from ozon.tasks import update_img_ozon as sent_img_ozon
@@ -173,15 +180,20 @@ class ExChange1C:
 
     @staticmethod
     def _current_signature(product):
-        """Картинки товара на сайте как [(main, bytes)] в порядке выгрузки из 1С.
+        """Картинки товара на сайте как [(main, sha256 оригинала)] в порядке выгрузки из 1С.
 
-        None, если какой-то файл не читается — тогда считаем, что фото менялись.
+        Файлы хранятся пережатыми, поэтому берётся сохранённый отпечаток
+        оригинала; у старых строк без него — отпечаток самого файла (это ещё
+        оригинал из 1С). None, если файл не читается — тогда фото менялись.
         """
         signature = []
         for img in product.images.order_by("id"):
+            if img.source_hash:
+                signature.append((img.main, img.source_hash))
+                continue
             try:
                 with img.image.open("rb") as file:
-                    signature.append((img.main, file.read()))
+                    signature.append((img.main, source_hash(file.read())))
             except (OSError, ValueError):
                 return None
         return signature

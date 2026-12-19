@@ -31,17 +31,48 @@ class AliExpress(BaseMarketPlace):
             return body
         return self._request("POST", endpoint, data=body, params=params)
 
+    MISSING_SKU_PREFIX = 'not found sku with code:'
+
     def update_stock(self, params=None, data=None, save_to_file=False):
         endpoint = 'api/v1/product/update-sku-stock'
         body = {"products": data}
         if save_to_file:
             self._save_payload_to_file(body)
             return body
-        response = self._request("POST", endpoint, data=body, params=params)
-        if not self._is_stock_update_success_response(response):
-            print(f'AliExpress отклонил обновление остатков: {response!r}')
-            return False
-        return True
+        products = list(data or [])
+        while True:
+            response = self._request(
+                "POST", endpoint, data={"products": products}, params=params
+            )
+            if self._is_stock_update_success_response(response):
+                return True
+            # Ali отклоняет всю пачку из-за одного артикула, карточки которого
+            # у него больше нет. Убираем этот артикул и шлём пачку заново.
+            missing = self._missing_sku_code(response)
+            remaining = [
+                item for item in products
+                if missing is None
+                or all(sku.get('sku_code') != missing for sku in item.get('skus', []))
+            ]
+            if missing is None or len(remaining) == len(products):
+                print(f'AliExpress отклонил обновление остатков: {response!r}')
+                return False
+            print(f'AliExpress: карточки с артикулом {missing} нет, пропущен')
+            products = remaining
+            if not products:
+                return True
+
+    @classmethod
+    def _missing_sku_code(cls, response):
+        if not isinstance(response, dict):
+            return None
+        error = response.get('error')
+        if not isinstance(error, dict):
+            return None
+        message = str(error.get('message') or '')
+        if not message.startswith(cls.MISSING_SKU_PREFIX):
+            return None
+        return message[len(cls.MISSING_SKU_PREFIX):].strip() or None
 
     def get_data_order(self, params=None, save_to_file=False):
         endpoint = 'seller-api/v1/order/get-order-list'
@@ -73,14 +104,16 @@ class AliExpress(BaseMarketPlace):
             body = {'limit': 50, 'filter': {}}
             if last_product_id:
                 body['last_product_id'] = last_product_id
-            page = (
-                self._request(
-                    'POST',
-                    'api/v1/scroll-short-product-by-filter',
-                    data=body,
+            response = self._request(
+                'POST', 'api/v1/scroll-short-product-by-filter', data=body
+            )
+            # Неполный список карточек опасен: по нему reconcile_ali удаляет
+            # связки, поэтому сбой страницы — это ошибка, а не конец списка.
+            if not isinstance(response, dict) or not isinstance(response.get('data'), list):
+                raise RuntimeError(
+                    f'AliExpress: не удалось прочитать список карточек: {response!r}'
                 )
-                or {}
-            ).get('data', [])
+            page = response['data']
             result.extend(page)
             if len(page) < 50:
                 return result

@@ -111,6 +111,61 @@ class AliExpressReconciliationTests(TestCase):
                 self.assertFalse(client.update_stock(data=[]))
 
     @patch.object(AliExpress, '_request')
+    def test_update_stock_retries_without_sku_missing_on_ali(self, request):
+        good = {'product_id': '1', 'skus': [{'sku_code': 'AA-1', 'inventory': '5'}]}
+        gone = {'product_id': '2', 'skus': [{'sku_code': 'AA-2', 'inventory': '0'}]}
+        request.side_effect = [
+            {'data': None, 'error': {
+                'code': '5', 'message': 'not found sku with code: AA-2',
+            }},
+            {'group_id': '1', 'results': [{'ok': True}]},
+        ]
+        output = StringIO()
+
+        with redirect_stdout(output):
+            self.assertTrue(AliExpress().update_stock(data=[good, gone]))
+
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(
+            request.call_args_list[1].kwargs['data'], {'products': [good]}
+        )
+        self.assertIn('AA-2', output.getvalue())
+
+    @patch.object(AliExpress, '_request')
+    def test_update_stock_gives_up_when_missing_sku_is_not_in_batch(self, request):
+        item = {'product_id': '1', 'skus': [{'sku_code': 'AA-1', 'inventory': '5'}]}
+        request.return_value = {'data': None, 'error': {
+            'code': '5', 'message': 'not found sku with code: AA-9',
+        }}
+
+        with redirect_stdout(StringIO()):
+            self.assertFalse(AliExpress().update_stock(data=[item]))
+
+        self.assertEqual(request.call_count, 1)
+
+    @patch.object(AliExpress, '_request')
+    def test_update_stock_skips_request_when_every_sku_is_missing(self, request):
+        item = {'product_id': '1', 'skus': [{'sku_code': 'AA-1', 'inventory': '5'}]}
+        request.return_value = {'data': None, 'error': {
+            'code': '5', 'message': 'not found sku with code: AA-1',
+        }}
+
+        with redirect_stdout(StringIO()):
+            self.assertTrue(AliExpress().update_stock(data=[item]))
+
+        self.assertEqual(request.call_count, 1)
+
+    @patch.object(AliExpress, '_request')
+    def test_get_all_products_fails_loudly_on_broken_page(self, request):
+        request.side_effect = [
+            {'data': [{'id': str(index)} for index in range(50)]},
+            None,
+        ]
+
+        with self.assertRaises(RuntimeError):
+            AliExpress().get_all_products()
+
+    @patch.object(AliExpress, '_request')
     def test_reads_all_ali_pages(self, request):
         request.side_effect = [{'data': [{'id': '1'}]}]
 
@@ -224,6 +279,59 @@ class ReconcileAliCommandTests(TestCase):
         call_command('reconcile_ali', stdout=StringIO())
 
         ali_cls.return_value.delete_products.assert_not_called()
+
+    def _second_product(self):
+        return Product.objects.create(
+            uuid_1C='44444444-4444-4444-4444-444444444444',
+            main_img_uuid='55555555-5555-5555-5555-555555555555',
+            article_1C='ARTICLE2',
+            code_1C='CODE2',
+            data_version='v1',
+            name='Product 2',
+            description='Description',
+            stock=0,
+            category=self.product.category,
+        )
+
+    @patch('aliexpress.management.commands.reconcile_ali.AliExpress')
+    def test_execute_drops_links_to_cards_gone_from_ali(self, ali_cls):
+        gone = self._second_product()
+        AliData.objects.create(product=self.product, id_ali=1)
+        AliData.objects.create(product=gone, id_ali=999)
+        ali_cls.return_value.get_all_products.return_value = [
+            {'id': '1', 'sku': [{'code': self.product.code_1C}]}
+        ]
+        ali_cls.return_value.update_stock.return_value = True
+        output = StringIO()
+
+        call_command('reconcile_ali', '--execute', stdout=output)
+
+        self.assertTrue(AliData.objects.filter(product=self.product, id_ali=1).exists())
+        self.assertFalse(AliData.objects.filter(product=gone).exists())
+        self.assertIn('Deleted stale local AliData links: 1', output.getvalue())
+
+    @patch('aliexpress.management.commands.reconcile_ali.AliExpress')
+    def test_execute_relinks_product_whose_card_has_new_id(self, ali_cls):
+        AliData.objects.create(product=self.product, id_ali=999)
+        ali_cls.return_value.get_all_products.return_value = [
+            {'id': '1', 'sku': [{'code': self.product.code_1C}]}
+        ]
+        ali_cls.return_value.update_stock.return_value = True
+
+        call_command('reconcile_ali', '--execute', stdout=StringIO())
+
+        self.assertEqual(AliData.objects.get(product=self.product).id_ali, 1)
+
+    @patch('aliexpress.management.commands.reconcile_ali.AliExpress')
+    def test_dry_run_reports_stale_links_and_keeps_them(self, ali_cls):
+        AliData.objects.create(product=self.product, id_ali=999)
+        ali_cls.return_value.get_all_products.return_value = []
+        output = StringIO()
+
+        call_command('reconcile_ali', stdout=output)
+
+        self.assertIn('stale local links: 1', output.getvalue())
+        self.assertTrue(AliData.objects.filter(product=self.product).exists())
 
     @patch('aliexpress.management.commands.reconcile_ali.AliExpress')
     def test_dry_run_reports_that_no_changes_were_made(self, ali_cls):

@@ -39,7 +39,7 @@ class Command(BaseCommand):
         plan = {
             'missing_sku_ids': [], 'missing_local_ids': [], 'duplicate_ids': [],
             'archived_ids': [], 'delete_ids': [], 'surviving_links': [],
-            'stock_updates': [], 'offline_ids': [],
+            'stock_updates': [], 'offline_ids': [], 'stale_link_ids': [],
         }
         for card in cards:
             card_id = str(card.get('id', ''))
@@ -72,6 +72,16 @@ class Command(BaseCommand):
                     plan['duplicate_ids'].append(card_id)
         plan['delete_ids'].extend(plan['duplicate_ids'])
         plan['delete_ids'].extend(plan['archived_ids'])
+        # Связки на карточки, которых на Ali уже нет: из-за любой из них Ali
+        # отклоняет всю пачку остатков. Товары, чьи карточки живы под другим
+        # ID, сюда не попадают — их перепривяжет шаг связок.
+        remote_ids = {int(card['id']) for card in cards if card.get('id')}
+        surviving_product_ids = {product.id for product, _ in plan['surviving_links']}
+        plan['stale_link_ids'] = list(
+            AliData.objects.exclude(product_id__in=surviving_product_ids)
+            .exclude(id_ali__in=remote_ids)
+            .values_list('id', flat=True)
+        )
         return plan
 
     @staticmethod
@@ -104,6 +114,7 @@ class Command(BaseCommand):
         self.stdout.write(f"duplicates: {len(plan['duplicate_ids'])}")
         self.stdout.write(f"archived products: {len(plan['archived_ids'])}")
         self.stdout.write(f"planned deletions: {len(plan['delete_ids'])}")
+        self.stdout.write(f"stale local links: {len(plan['stale_link_ids'])}")
         self.stdout.write(f"stock updates: {len(plan['stock_updates'])}")
         self.stdout.write(f"online restores: {len(plan['offline_ids'])}")
         if not execute:
@@ -131,6 +142,9 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(
                     f'Delete batch {number}/{len(delete_batches)} failed'
                 ))
+
+        stale_links = AliData.objects.filter(id__in=plan['stale_link_ids']).delete()[0]
+        self.stdout.write(f'Deleted stale local AliData links: {stale_links}')
 
         link_batches = list(self._batches(plan['surviving_links'], self.LINK_BATCH_SIZE))
         for number, batch in enumerate(link_batches, start=1):

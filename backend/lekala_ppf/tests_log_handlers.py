@@ -13,7 +13,7 @@ from pathlib import Path
 
 from django.test import TestCase
 
-from lekala_ppf.log_handlers import DatedRotatingFileHandler
+from lekala_ppf.log_handlers import DatedRotatingFileHandler, StorefrontFormatter
 
 
 def _make_record(msg):
@@ -21,6 +21,11 @@ def _make_record(msg):
 
 
 class MultiprocessRotationTest(TestCase):
+    def test_strip_payment_and_recovery_urls(self):
+        record = _make_record('/api/v1/pay/private/payment-data/ /pay/private/ /confirm/?uid=user&token=secret')
+        self.assertEqual(StorefrontFormatter().format(record),
+                         '/api/v1/pay/hidden/payment-data/ /pay/hidden/ /confirm/?uid=hidden&token=hidden')
+
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.path = str(Path(self.dir.name) / 'celery_worker.log')

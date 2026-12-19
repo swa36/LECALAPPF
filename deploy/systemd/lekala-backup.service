@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily LEKALA PostgreSQL backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+UMask=0077
+Nice=10
+ExecStartPre=/usr/bin/install -d -m 0700 /var/backups/lekala-daily
+WorkingDirectory=/var/backups
+ExecStart=/bin/bash -ec 'file=lekala-daily/lekalappf-$(date +%%F-%%H%%M%%S).dump; runuser -u postgres -- pg_dump -Fc lekalappf > "$file.part"; pg_restore --list "$file.part" >/dev/null; mv "$file.part" "$file"'
+ExecStartPost=/usr/bin/find /var/backups/lekala-daily -maxdepth 1 -type f -name lekalappf-*.dump -mtime +13 -delete

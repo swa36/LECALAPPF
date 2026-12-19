@@ -31,10 +31,22 @@ from storefront.documents import category_documents
 from storefront.og_image import og_image_url
 from storefront.video import product_videos
 from storefront.visibility import is_visible, visible_links, visible_products
-from vehicles.models import CarModel, Generation, Make
+from vehicles.models import Applicability, CarModel, Generation, Make
 
 
 ORDERINGS = ("name", "price", "-price", "new")
+
+
+def _single_fitment_paths(products):
+    # Один запрос на страницу, без загрузки фотографий и описаний связок.
+    paths = {}
+    rows = Applicability.objects.filter(product__in=products).values_list(
+        "product_id", "generation__car_model__make__slug", "generation__car_model__slug",
+        "generation__slug", "product__slug",
+    )
+    for pk, make, model, generation, slug in rows:
+        paths[pk] = None if pk in paths else f"/cars/{make}/{model}/{generation}/{slug}/"
+    return paths
 
 
 class ZoneFacetSerializer(serializers.Serializer):
@@ -165,6 +177,8 @@ def product_list(request):
     items = paginator.paginate_queryset(qs, request)
     products = [item.product for item in items] if card_serializer is LinkCardSerializer else items
     context = {"price_field": field, "card_media": card_media(products)}
+    if not car_filter:
+        context["single_fitment_paths"] = _single_fitment_paths(products)
     cards = card_serializer(items, many=True, context=context).data
     facets = ProductFacetsSerializer({"zones": zones}).data
     return paginator.get_paginated_response(cards, facets=facets)
@@ -239,6 +253,15 @@ def _detail_response(request, product, links, link=None):
         images = list(link_images)
         serializer = LinkDetailSerializer
 
+    description = product.description.strip() or name
+    if link and any(other.pk != link.pk and other.site_name == name for other in links):
+        # Один комплект может подходить сразу нескольким рестайлингам.
+        variant = generation_title(generation)
+        if any(other.generation.car_model_id != generation.car_model_id and other.site_name == name for other in links):
+            variant = vehicle_title(generation)
+        name = f"{name} — {variant}"
+        description = f"{vehicle_title(generation)}. {description}"
+
     product_images = list(product.images.exclude(image="").order_by("-main", "pk"))
     images.extend(product_images)
     # Превью: главное фото связки → остальные её фото → главное фото товара → остальные. Битое фото пропускаем.
@@ -266,7 +289,7 @@ def _detail_response(request, product, links, link=None):
         "vehicle": vehicle,
         "seo": {
             "title": name,
-            "description": truncate_words(product.description, 160) or name,
+            "description": truncate_words(description, 160),
             "canonical": path,
             "noindex": link is None and bool(links),
             "image": next(filter(None, (og_image_url(image.image) for image in og_sources)), None),

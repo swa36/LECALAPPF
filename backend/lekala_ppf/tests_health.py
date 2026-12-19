@@ -5,7 +5,13 @@ from django.test import TestCase
 
 
 class HealthReadyTests(TestCase):
-    def test_ready_answers_ok_when_database_is_reachable(self):
+    @patch('lekala_ppf.health.cache')
+    def test_ready_checks_cache(self, cache):
+        cache.get.side_effect = ConnectionError("down")
+        self.assertEqual(self.client.get('/api/v1/health/ready/').status_code, 503)
+
+    @patch('lekala_ppf.health.cache')
+    def test_ready_answers_ok_when_database_is_reachable(self, cache):
         response = self.client.get('/api/v1/health/ready/')
 
         self.assertEqual(response.status_code, 200)

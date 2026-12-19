@@ -1,7 +1,10 @@
+from uuid import uuid4
+
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from django.utils.html import format_html
+from django.utils import timezone
 
 from shop.models import Customer, Inquiry, InvoiceSettings, SiteOrder, SiteOrderItem
 from shop.tasks import send_site_order_to_1c
@@ -38,14 +41,21 @@ class SiteOrderAdmin(admin.ModelAdmin):
     search_fields = ("number", "last_name", "email", "phone", "inn", "organization")
     fields = readonly_fields = (
         "number", "created_at", "status", "payment_method", "paid_at", "payment_transaction_id", "payment_link",
-        "exchange_1c",
+        "exchange_1c", "payment_link_issued_at",
         "user", "last_name", "first_name", "email", "phone", "inn", "organization",
         "goods_total", "delivery_price", "total", "delivery_method", "city", "city_guid", "address",
         "point_code", "point_address", "tariff_id", "tariff_name", "provider", "comment",
         "personal_data_consent_at", "receipt_consent_at",
     )
     inlines = (SiteOrderItemInline,)
-    actions = ("send_to_1c", "cancel_orders")
+    actions = ("send_to_1c", "cancel_orders", "renew_links")
+
+    @admin.action(description="Отозвать старые ссылки и выпустить новые", permissions=["change"])
+    def renew_links(self, request, queryset):
+        count = 0
+        for pk in queryset.values_list("pk", flat=True):
+            count += queryset.filter(pk=pk).update(payment_token=uuid4(), payment_link_issued_at=timezone.now())
+        self.message_user(request, f"Перевыпущено ссылок: {count}. Старые ссылки недействительны.")
 
     def has_add_permission(self, request):
         return False

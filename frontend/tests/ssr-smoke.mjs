@@ -79,7 +79,7 @@ const expectJsonLd = (...types) => html => {
   const actual = jsonLdTypes(html)
   for (const type of types) assert.ok(actual.includes(type), `Нет JSON-LD ${type}, найдено: ${actual.join(', ') || 'ничего'}`)
 }
-// /media/ в продакшене отдаёт nginx, а не Nuxt, поэтому картинку берём напрямую из Django
+// В продакшене /media/ отдаёт nginx, в разработке — Django.
 async function checkOgImage(name, pageHtmlUrl, pathPattern) {
   const row = { Проверка: name, Адрес: pageHtmlUrl, Результат: 'OK' }
   try {
@@ -92,7 +92,7 @@ async function checkOgImage(name, pageHtmlUrl, pathPattern) {
     assert.equal(metaContent(html, 'property', 'og:image:width'), '1200', 'og:image:width')
     assert.equal(metaContent(html, 'property', 'og:image:height'), '630', 'og:image:height')
     assert.equal(metaContent(html, 'property', 'og:image:type'), 'image/jpeg', 'og:image:type')
-    const media = await fetch(`${apiBaseUrl}${imageUrl.pathname}`, { signal: AbortSignal.timeout(30_000) })
+    const media = await fetch(`${process.env.SMOKE_MEDIA_ORIGIN || apiBaseUrl}${imageUrl.pathname}`, { signal: AbortSignal.timeout(30_000) })
     row.HTTP = media.status
     assert.equal(media.status, 200, `Django ${imageUrl.pathname}: HTTP ${media.status}`)
     assert.equal(media.headers.get('content-type'), 'image/jpeg', `Content-Type: ${media.headers.get('content-type')}`)
@@ -127,7 +127,7 @@ await check('Главная: Метрика', '/', values.metrika
       assertBody: html => assert.equal(metaContent(html, 'name', 'yandex-verification'), undefined, 'yandex-verification без переменной'),
     })
 await check('Главная: новинки', '/', {
-  marker: /<section\b[^>]*>\s*<h2\b[^>]*>\s*Новинки\s*<\/h2>(?:(?!<\/section>)[\s\S])*?<a\b[^>]*\shref="\/product\/[^/"?#]+\/"/i,
+  marker: /<section\b[^>]*>\s*<h2\b[^>]*>\s*Новинки\s*<\/h2>(?:(?!<\/section>)[\s\S])*?<a\b[^>]*\shref="\/(?:product|cars(?:\/[^/"?#]+){3})\/[^/"?#]+\/"/i,
 })
 await check('Главная: canonical без меток', '/?utm_source=test', { marker: canonicalOf('/') })
 await check('Марки: canonical без меток', '/cars/?from=test', { marker: canonicalOf('/cars/') })

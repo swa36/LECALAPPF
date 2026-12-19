@@ -1,8 +1,10 @@
+from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.utils import timezone
 
 
 PRICE_TYPES = ("retail_price", "wholesale_price", "wholesale_price_2", "wholesale_price_3")
@@ -120,6 +122,7 @@ class SiteOrder(models.Model):
         "Транзакция CloudPayments", max_length=64, unique=True, null=True, editable=False,
     )
     payment_token = models.UUIDField("Токен оплаты", default=uuid4, unique=True, editable=False)
+    payment_link_issued_at = models.DateTimeField("Ссылка перевыпущена", null=True, editable=False)
     receipt_consent_at = models.DateTimeField("Дата согласия на чек", null=True, blank=True)
     personal_data_consent_at = models.DateTimeField("Дата согласия на обработку персональных данных")
     comment = models.TextField("Комментарий покупателя", blank=True)
@@ -143,8 +146,13 @@ class SiteOrder(models.Model):
         return self.payment_method == self.PaymentMethod.INVOICE or self.status == self.Status.PAID
 
     @property
+    def payment_link_valid(self):
+        issued = self.payment_link_issued_at or self.created_at
+        return bool(issued and timezone.now() < issued + timedelta(days=settings.PAYMENT_LINK_DAYS))
+
+    @property
     def payment_url(self):
-        if self.payment_method == self.PaymentMethod.CARD:
+        if self.payment_method == self.PaymentMethod.CARD and self.payment_link_valid:
             return f"{settings.SITE_URL.rstrip('/')}/pay/{self.payment_token}/"
         return ""
 

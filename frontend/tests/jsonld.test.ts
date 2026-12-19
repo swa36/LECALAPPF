@@ -14,7 +14,7 @@ const product: components['schemas']['ProductDetail'] = {
   article: 'PPF-42',
   price: 2490,
   description: 'Комплект для двух фар',
-  production_time: '1–2 рабочих дня',
+  production_time: 'В наличии',
   images: [{ url: '/media/a.webp', alt: 'Лекала для фар' }],
   category: null,
   breadcrumbs: [],
@@ -53,6 +53,11 @@ test('Передаёт цену и наличие товара в JSON-LD', () =
       seller: { '@type': 'Organization', name: 'LEKALA PPF' },
     },
   })
+})
+
+test('Не обещает наличие, если вместо него настроен срок изготовления', () => {
+  const data = productJsonLd({ ...product, production_time: '1–2 рабочих дня' }, siteUrl)
+  assert.equal(Object.hasOwn(data.offers!, 'availability'), false)
 })
 
 test('Пропускает offers для товара без цены', () => {

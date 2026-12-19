@@ -44,6 +44,7 @@ class CategoryDetailSerializer(CategorySummarySerializer):
 
 class CategoryNotFoundSerializer(serializers.Serializer):
     detail = serializers.CharField()
+    product_path = serializers.CharField(required=False)
 
 
 def generation_title(gen: Generation) -> str:
@@ -195,7 +196,7 @@ class ProductCardSerializer(serializers.Serializer):
     cart_item = serializers.SerializerMethodField()
 
     def get_path(self, product) -> str:
-        return product_path(product)
+        return self.context.get("single_fitment_paths", {}).get(product.pk) or product_path(product)
 
     @extend_schema_field(ProductVideoSerializer(many=True))
     def get_videos(self, product):

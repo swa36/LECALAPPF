@@ -18,7 +18,7 @@ from delivery.models import CDEK_PROVIDER, DeliverySettings, allowed_providers
 from delivery.tariffs import find_tariff
 from delivery.views import CITY_GUID_PATTERN, POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAILABLE, _get_points
 
-from .accounts import AccountEmailSerializer, AccountErrorSerializer, AccountView, LOGIN_REQUIRED, ProfileSerializer
+from .accounts import AccountEmailSerializer, AccountErrorSerializer, AccountRateThrottle, AccountView, LOGIN_REQUIRED, ProfileSerializer
 from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart
 from .emails import send_order_created_emails
 from .models import Customer, SiteOrder, SiteOrderItem
@@ -234,6 +234,11 @@ class SiteOrderView(AccountView):
 
 
 class SiteOrdersView(SiteOrderView):
+    throttle_scope = "create_order"
+
+    def get_throttles(self):
+        return [AccountRateThrottle()] if self.request.method == "POST" else []
+
     @extend_schema(responses={200: SiteOrderSummarySerializer(many=True), 401: LOGIN_REQUIRED})
     def get(self, request):
         return Response(SiteOrderSummarySerializer(self.own_orders(request), many=True).data)

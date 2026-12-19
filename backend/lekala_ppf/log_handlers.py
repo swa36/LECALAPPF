@@ -28,10 +28,20 @@ TimedRotatingFileHandler в этом сценарии: процесс, сдел�
 """
 import logging
 import os
+import re
 import shutil
 import time
 from datetime import datetime
 from logging.handlers import TimedRotatingFileHandler
+
+
+class StorefrontFormatter(logging.Formatter):
+    """Маскируем URL в целой строке, включая текст исключений."""
+
+    def format(self, record):
+        message = super().format(record)
+        message = re.sub(r"(?i)(/pay/)[^/?\s\"']+", r"\1hidden", message)
+        return re.sub(r"(?i)([?&](?:token|uid)=)[^&\s\"']+", r"\1hidden", message)
 
 
 class DatedRotatingFileHandler(TimedRotatingFileHandler):

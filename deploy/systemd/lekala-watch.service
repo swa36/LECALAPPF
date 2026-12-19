@@ -1,0 +1,16 @@
+[Unit]
+Description=LEKALA storefront, workers, payments and backup checks
+After=docker.service nginx.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lekala
+TimeoutStartSec=60
+ExecStart=/usr/bin/curl -fsS --max-time 8 -o /dev/null http://127.0.0.1:8000/api/v1/health/ready/
+ExecStart=/usr/bin/curl -fsS --max-time 12 -o /dev/null http://127.0.0.1:3000/
+ExecStart=/usr/bin/curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:8081/health
+ExecStart=/bin/bash -ec 'test "$(curl -sS --max-time 8 --resolve lpff.ru:443:127.0.0.1 -o /dev/null -w %%{http_code} https://lpff.ru/)" = 401'
+ExecStart=/bin/bash -ec 'test -n "$(find /var/backups/lekala-daily -name "lekalappf-*.dump" -size +0 -mmin -1560 -print -quit)"'
+ExecStart=/bin/bash -ec 'test "$(df --output=avail -k /opt/lekala-data | tail -1)" -gt 2097152'
+ExecStart=/bin/bash -ec 'test "$(docker compose -f deploy/docker-compose.yml ps --services --status running celery celerybeat | wc -l)" = 2'
+ExecStart=/bin/bash -ec 'test "$(runuser -u postgres -- psql -XAt -d lekalappf -c "SELECT count(*) FROM shop_siteorder WHERE NOT exchange_1c AND status = \x27paid\x27 AND paid_at < now() - interval \x2715 minutes\x27")" = 0'

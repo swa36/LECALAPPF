@@ -144,7 +144,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
       />
 
       <section v-if="detail.vehicles.length" ref="fitsBox" class="product-fits">
-        <h2 :id="`${fitsId}-title`">Этот комплект подходит также к:</h2>
+        <h2 :id="`${fitsId}-title`">Совместимые автомобили</h2>
         <button
           v-if="fitsDropdown"
           type="button"
@@ -167,7 +167,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
             <span v-if="vehicle.path === currentGeneration" class="vehicle-row vehicle-current" aria-current="true">
               {{ vehicle.title }} <small>вы здесь</small>
             </span>
-            <NuxtLink v-else :to="vehicle.path" class="vehicle-row">
+            <NuxtLink v-else :to="`${vehicle.path}${detail.slug}/`" class="vehicle-row">
               {{ vehicle.title }} <v-icon icon="mdi-arrow-right" size="16" aria-hidden="true" />
             </NuxtLink>
           </li>

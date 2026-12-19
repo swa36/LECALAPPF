@@ -133,7 +133,7 @@ def _sitemap_cars_and_links(visible_fitments):
             product = SimpleNamespace(slug=product_slug)
             links.append({
                 "path": link_path(SimpleNamespace(generation=generation, product=product)),
-                "lastmod": _lastmod(link_updated),
+                "lastmod": _lastmod(moment),
             })
     return [{"path": path, "lastmod": _lastmod(moment)} for path, moment in cars.items()], links, linked_slugs
 

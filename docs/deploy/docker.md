@@ -13,6 +13,7 @@
 | `/opt/lekala-data/legacy` | архив: старые файлы `src/WBData`, `src/OzonData`, логи до Docker |
 | `/var/cache/lekala-thumbs` | кеш nginx уменьшенных WebP фото (до 2 ГБ, можно удалить — соберётся заново) |
 | `/var/backups/lekala` | дампы базы (`deploy.sh` снимает перед каждой выкладкой, хранит 10) |
+| `/var/backups/lekala-daily` | ежедневный дамп в 03:15, хранение 14 дней, доступ только у root |
 | `/etc/lekala/backend.env` | секреты Django (в контейнере — `lekala_ppf/.env`, только чтение) |
 | `/etc/lekala/frontend.env` | переменные Nuxt (`NUXT_PUBLIC_SITE_URL` и др.) |
 
@@ -31,6 +32,30 @@
   gunicorn, Nuxt и nginx — logrotate (`deploy/logrotate/lekala.conf`).
 
 Короткая запись ниже: `dc` = `docker compose -f /opt/lekala/deploy/docker-compose.yml`.
+
+## Контроль закрытой витрины
+
+Юниты из `deploy/systemd` устанавливаются в `/etc/systemd/system` отдельно от deploy.sh.
+После изменения файлов проверьте `systemd-analyze verify`, выполните `systemctl daemon-reload`,
+затем `systemctl enable --now lekala-backup.timer lekala-watch.timer`.
+Проверка каждые пять минут ожидает 401 на lpff.ru, работающие сервисы, минимум 2 ГиБ свободного
+места, свежий ежедневный дамп и отсутствие оплат, ожидающих 1С более 15 минут.
+Ошибки видны в `systemctl --failed` и `journalctl -u lekala-watch -u lekala-backup`.
+Для внешнего оповещения подключите наблюдение за этими юнитами с другого хоста.
+Дампы на хосте недоступны из контейнеров. Для восстановления после потери диска нужны
+копии БД и media вне этого сервера.
+
+До смены DNS команда `dc run --rm --no-deps backend python manage.py collect_bitrix`
+обходит публичные страницы с паузой 20 секунд и сохраняет прогресс в
+`/opt/lekala-data/json/bitrix-catalog.json`. Повторный запуск продолжает сбор.
+Перенесите этот файл при переезде. Редиректы товаров требуют единственного совпадения
+названия в видимом ассортименте. Несколько поколений одного товара ведут на выбор машины.
+Неоднозначные названия разных товаров требуют ручной сверки. Проверьте долю 404 перед сменой DNS.
+
+Гостевые ссылки на заказ и счёт действуют `PAYMENT_LINK_DAYS` дней (по умолчанию 7).
+В админке в списке заказов доступно действие перевыпуска. Оно сразу отзывает старую ссылку.
+HSTS и перенаправление HTTP на HTTPS выполняет nginx. Внутренние проверки и Nuxt используют
+HTTP на loopback, поэтому W004 и W008 из `check --deploy` сверяются по внешнему HTTPS-ответу.
 
 ## Выкладка
 
@@ -87,7 +112,7 @@ celery при перезапуске дорабатывает текущие з�
     /opt/lekala-data/{media,static,feeds,json}, logs/{backend,celery}   10001:10001
     /opt/lekala-data/logs/nuxt                                          1000:1000
     /opt/lekala-data/logs/nginx                                         www-data
-    /var/backups/lekala                                                 10001:10001, 0750
+    /var/backups/lekala                                                 root:root, 0750
     /etc/lekala                                                         root, 0750; файлы 0640, группа 10001
 
 Каталоги media — 0755, файлы — 0644: nginx (www-data) отдаёт их напрямую. Если файл в media появился

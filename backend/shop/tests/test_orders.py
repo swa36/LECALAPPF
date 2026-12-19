@@ -68,6 +68,12 @@ class SiteOrderTests(TestCase):
 
         return SiteOrder.objects.get(number=response.json()["number"])
 
+    def test_guest_order_limit_does_not_limit_reading_orders(self):
+        for _ in range(10):
+            self.assertEqual(self.post_order().status_code, 400)
+        self.assertEqual(self.post_order().status_code, 429)
+        self.assertEqual(self.client.get(ORDERS_URL).status_code, 401)
+
     def set_invoice(self):
         self.payload.update(payment_method="invoice", inn="7707083893", organization="ООО Ромашка")
         self.payload.pop("receipt_consent")

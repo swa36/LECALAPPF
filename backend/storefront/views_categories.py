@@ -7,6 +7,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from catalog.models import Category
+from storefront.legacy import legacy_target
 from storefront.paths import category_path
 from storefront.seo_text import category_seo
 from storefront.serializers import CategoryDetailSerializer, CategoryNotFoundSerializer, CategoryTreeSerializer
@@ -72,6 +73,10 @@ def category_detail(request, slug_path):
     nodes = _category_nodes()
     category = next((node for node in nodes.values() if node["slug_path"] == slug_path), None)
     if category is None:
+        target = legacy_target(slug_path, nodes.values())
+        if target:
+            # Nuxt обрабатывает тот же ответ, что и при переносе карточки автомобиля.
+            return Response({"detail": "Адрес изменился", "product_path": target}, status=404)
         raise NotFound()
 
     breadcrumbs = [category]

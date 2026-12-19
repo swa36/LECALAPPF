@@ -110,7 +110,7 @@ class OrderPaymentView(APIView):
             order = orders.filter(number=number, user=request.user).first()
         else:
             raise Http404(ORDER_NOT_FOUND)
-        if order is None:
+        if order is None or (token is not None and not order.payment_link_valid):
             raise Http404(ORDER_NOT_FOUND)
         return order
 

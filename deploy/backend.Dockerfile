@@ -4,7 +4,7 @@
 # правка «на живую» на сервере невозможна — выкладка только через ./deploy.sh.
 # Всё, что код пишет на диск, подключает docker-compose из /opt/lekala-data
 # по прежним путям внутри /app: media/, static/, logs/, feed_for_marketplace/,
-# json/, backup/ (последнее — /var/backups/lekala). Секреты — /etc/lekala/backend.env,
+# json/. Резервные копии изолированы на хосте. Секреты — /etc/lekala/backend.env,
 # подключается как lekala_ppf/.env (только чтение).
 #
 # Сборка (контекст — папка backend):

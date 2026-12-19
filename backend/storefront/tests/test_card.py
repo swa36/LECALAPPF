@@ -117,6 +117,15 @@ class ProductDetailTests(MediaMixin, TestCase):
         self.assertIs(fitment.get("noindex"), False)
         self.assertEqual(fitment["canonical"], path)
 
+    def test_matching_names_include_generation_in_title_h1_and_description(self):
+        film = product("Плёнка")
+        link(film)
+        link(film, generation="II")
+        first, second = [self.detail(f"/api/v1/cars/aito/m5/{slug}/{film.slug}/") for slug in ("i", "ii")]
+        self.assertNotEqual(first["name"], second["name"])
+        for field in ("title", "description"):
+            self.assertNotEqual(first["seo"][field], second["seo"][field])
+
     def test_cart_item_preserves_the_selected_link(self):
         film = product("Плёнка")
         first = link(film)

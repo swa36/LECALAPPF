@@ -1637,6 +1637,8 @@ components:
       properties:
         detail:
           type: string
+        product_path:
+          type: string
       required:
       - detail
     CategorySummary:

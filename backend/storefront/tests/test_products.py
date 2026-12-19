@@ -43,7 +43,8 @@ class ProductListTests(MediaMixin, TestCase):
             "count": 2, "page": 1, "pages": 1, "facets": {"zones": []},
             "results": [
                 {
-                    "kind": "product", "path": f"/product/{item.slug}/", "name": item.name,
+                    "kind": "product", "name": item.name,
+                    "path": f"/cars/aito/m5/i/{item.slug}/" if item == leaf_product else f"/product/{item.slug}/",
                     "article": item.article_1C, "price": 1000, "image": None, "images": [],
                     "videos": [], "documents": [], "vehicle": None,
                     "cart_item": {"product": item.slug, "applicability": None},
@@ -52,6 +53,9 @@ class ProductListTests(MediaMixin, TestCase):
             ],
         })
         self.assertEqual(self.listing(category=hidden_child.slug_path)["count"], 0)
+        link(leaf_product, generation="II")
+        self.assertEqual(self.listing(category=grandchild.slug_path)["results"][0]["path"],
+                         f"/product/{leaf_product.slug}/")
 
     def test_car_filter_returns_link_cards(self):
         root = category("Каталог")

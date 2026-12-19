@@ -300,7 +300,7 @@ class HomeAndSitemapTests(TestCase):
         })
         links = {item["path"]: item["lastmod"] for item in data["links"]}
         self.assertEqual(links[f"/cars/aito/m5/i/{first.product.slug}/"], "2026-03-05")
-        self.assertEqual(links[f"/cars/aito/m5/ii/{other_generation.product.slug}/"], "2025-05-01")
+        self.assertEqual(links[f"/cars/aito/m5/ii/{other_generation.product.slug}/"], "2026-04-01")
         self.assertNotIn(f"/cars/aito/m5/i/{hidden.product.slug}/", links)
         self.assertEqual(data["pages"], [{"path": "/info/dostavka/", "lastmod": "2026-06-07"}])
 

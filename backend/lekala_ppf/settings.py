@@ -20,6 +20,7 @@ env = environ.Env(
 environ.Env.read_env()
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+LEGACY_CATALOG = BASE_DIR / 'json' / 'bitrix-catalog.json'
 
 
 BASE_URL_1C = env('BASE_URL_1C')
@@ -38,7 +39,12 @@ SECRET_KEY = env('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG')
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[
+    'localhost', '127.0.0.1', '[::1]', 'lpff.ru', 'www.lpff.ru', 'lekalappf.ru', 'www.lekalappf.ru',
+])
+PAYMENT_LINK_DAYS = env.int('PAYMENT_LINK_DAYS', default=7)
+if PAYMENT_LINK_DAYS < 1:
+    raise ValueError('PAYMENT_LINK_DAYS должен быть положительным')
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
@@ -116,7 +122,7 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_THROTTLE_RATES': {
         'login': '10/min', 'password_reset': '10/min', 'register': '10/hour', 'inquiry': '5/hour',
-        'delivery': '60/min',
+        'delivery': '60/min', 'create_order': '10/min',
     },
     # При выкладке перед Django один доверенный nginx, который передаёт адрес клиента в X-Forwarded-For.
     'NUM_PROXIES': env.int('DRF_NUM_PROXIES', default=0 if DEBUG else 1),
@@ -260,6 +266,8 @@ CACHES = {
         "LOCATION": "redis://127.0.0.1:6379/1",  # Можно поменять на 0, 2 и т.д.
         "OPTIONS": {
             "CLIENT_CLASS": "django_redis.client.DefaultClient",
+            "SOCKET_CONNECT_TIMEOUT": 2,
+            "SOCKET_TIMEOUT": 3,
             # "PASSWORD": "your_password",  # если Redis требует пароль
         }
     }
@@ -347,6 +355,7 @@ LOGGING = {
     'disable_existing_loggers': False,
     'formatters': {
         'verbose': {
+            'class': 'lekala_ppf.log_handlers.StorefrontFormatter',
             'format': '{asctime} [{levelname}] {name}: {message}',
             'style': '{',
             'datefmt': '%Y-%m-%d %H:%M:%S',
@@ -367,6 +376,5 @@ CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 
 # DBBACKUP
 DBBACKUP_STORAGE = 'django.core.files.storage.FileSystemStorage'
-# В контейнере backup/ — это /var/backups/lekala сервера (deploy/docker-compose.yml).
-# Перед каждой выкладкой deploy.sh сам снимает pg_dump туда же.
+# Бэкапы на хосте изолированы от контейнеров. Эта папка только для локального dbbackup.
 DBBACKUP_STORAGE_OPTIONS = {'location': str(BASE_DIR / 'backup')}

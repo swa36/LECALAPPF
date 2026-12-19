@@ -760,6 +760,7 @@ export interface components {
         };
         CategoryNotFound: {
             detail: string;
+            product_path?: string;
         };
         CategorySummary: {
             name: string;

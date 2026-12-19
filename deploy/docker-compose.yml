@@ -52,7 +52,6 @@ services:
       - /opt/lekala-data/static:/app/static
       - /opt/lekala-data/feeds:/app/feed_for_marketplace
       - /opt/lekala-data/json:/app/json
-      - /var/backups/lekala:/app/backup
       - /opt/lekala-data/logs/backend:/app/logs
     # --keep-alive 75: держать соединение дольше nginx (keepalive к upstream),
     #   иначе nginx берёт уже закрытый сокет и отдаёт 502.
@@ -68,7 +67,7 @@ services:
       --log-level info
       --access-logfile logs/gunicorn_access.log
       --error-logfile logs/gunicorn_error.log
-      --access-logformat '%({x-real-ip}i)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s %(D)s "%(f)s" "%(a)s"'
+      --access-logformat '%({x-real-ip}i)s %(t)s %(m)s %(s)s %(b)s %(D)s'
     healthcheck:
       test:
         - CMD
@@ -92,7 +91,6 @@ services:
       - /opt/lekala-data/static:/app/static
       - /opt/lekala-data/feeds:/app/feed_for_marketplace
       - /opt/lekala-data/json:/app/json
-      - /var/backups/lekala:/app/backup
       - /opt/lekala-data/logs/celery:/app/logs
     command: >
       celery -A lekala_ppf.celery worker -n worker1@%h
@@ -113,7 +111,6 @@ services:
       - /opt/lekala-data/static:/app/static
       - /opt/lekala-data/feeds:/app/feed_for_marketplace
       - /opt/lekala-data/json:/app/json
-      - /var/backups/lekala:/app/backup
       - /opt/lekala-data/logs/celery:/app/logs
     command: >
       celery -A lekala_ppf beat

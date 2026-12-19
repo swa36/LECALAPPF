@@ -65,6 +65,10 @@ class VehicleSeoTests(SimpleTestCase):
 
 
 class CategoryTests(SimpleTestCase):
+    def test_long_parent_retains_product_type(self):
+        parent = "Защитное стекло экранов мультимедиа, приборных панелей, климат-контроля"
+        self.assertEqual(category_title([parent, "AUDI"]), "Защитное стекло экранов мультимедиа AUDI")
+
     def test_title_absorbs_repeats(self):
         self.assertEqual(category_title(["Готовые лекала", "Фары", "Toyota", "Toyota Camry"]),
                          "Готовые лекала Фары Toyota Camry")

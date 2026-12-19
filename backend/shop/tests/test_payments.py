@@ -72,6 +72,26 @@ class PaymentTests(TestCase):
         self.assertEqual(self.order.status, SiteOrder.Status.NEW)
         self.assertIsNone(self.order.paid_at)
 
+    @override_settings(PAYMENT_LINK_DAYS=7)
+    def test_expired_guest_access_rotation_and_owner_access(self):
+        from datetime import timedelta
+        from django.contrib import admin
+        from shop.admin import SiteOrderAdmin
+
+        orders = SiteOrder.objects.filter(pk=self.order.pk)
+        orders.update(created_at=timezone.now() - timedelta(days=8))
+        self.order.refresh_from_db()
+        self.assertFalse(self.order.payment_url)
+        for suffix in ("", "invoice/", "payment-data/"):
+            self.assertEqual(self.client.get(self.public_url + suffix).status_code, 404)
+        self.client.force_login(self.owner)
+        self.assertEqual(self.client.get(self.owner_url).status_code, 200)
+        with patch.object(SiteOrderAdmin, "message_user"):
+            SiteOrderAdmin(SiteOrder, admin.site).renew_links(None, orders)
+        self.order.refresh_from_db()
+        self.assertEqual(self.client.get(self.public_url).status_code, 404)
+        self.assertEqual(self.client.get(f"/api/v1/pay/{self.order.payment_token}/").status_code, 200)
+
     def test_signed_webhook_marks_paid_and_repeat_has_no_side_effects(self):
         self.client.force_login(self.owner)
         self.client.handler.enforce_csrf_checks = True

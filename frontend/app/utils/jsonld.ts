@@ -32,7 +32,9 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
         '@type': 'Offer',
         price: detail.price,
         priceCurrency: 'RUB',
-        availability: 'https://schema.org/InStock',
+        // Остаток из 1С относится к маркетплейсам. На сайте наличие задаёт владелец.
+        ...((!detail.production_time.trim() || /^в наличии$/iu.test(detail.production_time.trim()))
+          && { availability: 'https://schema.org/InStock' }),
         url,
         seller: { '@type': 'Organization', name: SITE.name },
       },

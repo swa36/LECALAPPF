@@ -60,10 +60,19 @@ def category_title(names: list[str], limit: int = TITLE_LIMIT) -> str:
             continue
         parts.append(name)
     # Последнее звено самое точное, по нему и ищут: длинный путь режем с головы.
-    while len(parts) > 1 and len(" ".join(parts)) > limit:
+    while len(parts) > 2 and len(" ".join(parts)) > limit:
         parts.pop(0)
+    if len(parts) == 2 and len(" ".join(parts)) > limit:
+        parent, leaf = parts
+        # Сохраняем назначение раздела, иначе и стекло, и плёнка получат title «AUDI».
+        budget = limit - len(leaf) - 1
+        if budget >= 12:
+            short = truncate_words(parent.split(",")[0], budget).rstrip(" ,.-")
+            if short and len(short) <= budget:
+                return f"{short} {leaf}"
+        parts = [leaf]
     # Одно оставшееся звено может быть длиннее лимита само по себе.
-    return truncate_words(" ".join(parts), limit)
+    return truncate_words(" ".join(parts), limit).rstrip(" ,")
 
 
 def category_seo(names: list[str], count: int) -> dict:

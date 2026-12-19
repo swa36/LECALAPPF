@@ -20,6 +20,8 @@ const crumbs = computed(() => [homeBreadcrumb, ...props.items])
 
 <style scoped>
 .breadcrumbs {
+  /* Длинные названия моделей не должны переноситься на новую строку после загрузки шрифта. */
+  font-family: system-ui, sans-serif;
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
   line-height: 1.5;

@@ -108,9 +108,7 @@ celery при перезапуске дорабатывает текущие з�
    в `/opt/lekala-data`; `backend/backup/*` — в `/var/backups/lekala`; `src/WBData`, `src/OzonData`,
    `logs/before-docker` — в `/opt/lekala-data/legacy`. Права — по разделу выше.
 5. `cd /opt/lekala && ./deploy.sh --no-pull` (дамп, migrate, collectstatic, запуск, nginx, logrotate).
-6. Старая папка переименована в `/var/www/LECALAPPF.old-20261219` (код, старый `.venv`) — удалить,
-   когда всё проверено. Отключённые юниты systemd gunicorn/celery/celerybeat удалены, копии — там же.
+6. Старая папка `/var/www/LECALAPPF.old-20261219` (код, старый `.venv`, копии прежних конфигов nginx,
+   logrotate и юнитов systemd) удалена 2026-12-19 после проверки. Юниты gunicorn/celery/celerybeat удалены.
 
-Откат переезда: `dc down`, `mv` данных обратно, вернуть `/var/www/LECALAPPF`, поставить прежний
-`/etc/nginx/sites-available/lekala` (копия — `/var/www/LECALAPPF.old-20261219/nginx-lekala.before-opt`),
-`docker compose -f /var/www/LECALAPPF/deploy/docker-compose.yml up -d` на коммите до переезда.
+Откатить сам переезд больше нельзя: копий прежних конфигов не осталось. Откат кода — `./deploy.sh --rollback`.

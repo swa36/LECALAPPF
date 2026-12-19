@@ -1089,6 +1089,7 @@ export interface components {
              * @enum {string}
              */
             kind: "product";
+            fitments?: components["schemas"]["VehicleSummary"][];
             readonly path: string;
             name: string;
             article: string;

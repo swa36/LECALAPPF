@@ -54,8 +54,12 @@ class ProductListTests(MediaMixin, TestCase):
         })
         self.assertEqual(self.listing(category=hidden_child.slug_path)["count"], 0)
         link(leaf_product, generation="II")
-        self.assertEqual(self.listing(category=grandchild.slug_path)["results"][0]["path"],
-                         f"/product/{leaf_product.slug}/")
+        card = self.listing(category=grandchild.slug_path)["results"][0]
+        self.assertEqual(card["path"], f"/product/{leaf_product.slug}/")
+        self.assertEqual(card["fitments"], [
+            {"title": "AITO M5 I 2023-", "path": f"/cars/aito/m5/i/{leaf_product.slug}/"},
+            {"title": "AITO M5 II 2023-", "path": f"/cars/aito/m5/ii/{leaf_product.slug}/"},
+        ])
 
     def test_car_filter_returns_link_cards(self):
         root = category("Каталог")

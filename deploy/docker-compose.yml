@@ -134,7 +134,13 @@ services:
       - /opt/lekala-data/logs/nuxt:/app/logs
     # Вывод — в файл, а не только в docker logs: при пересоздании контейнера
     # docker logs пропадают, а история нужна. Ротирует logrotate (copytruncate).
-    command: sh -c "exec node .output/server/index.mjs >> /app/logs/nuxt.log 2>&1"
+    # Nitro записывает URL даже при штатной 404. Фильтр стоит до файла.
+    # exec оставляет Node основным процессом и сохраняет обработку SIGTERM.
+    command:
+      - bash
+      - -ec
+      - |
+        exec node .output/server/index.mjs > >(sed -uE 's#(/pay/)[^/?[:space:]]+#\1hidden#gI; s#([?&](token|uid)=)[^&[:space:]]+#\1hidden#gI' >> /app/logs/nuxt.log) 2>&1
     healthcheck:
       test:
         - CMD

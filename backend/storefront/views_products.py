@@ -37,16 +37,25 @@ from vehicles.models import Applicability, CarModel, Generation, Make
 ORDERINGS = ("name", "price", "-price", "new")
 
 
-def _single_fitment_paths(products):
+def _prepare_fitments(products):
     # Один запрос на страницу, без загрузки фотографий и описаний связок.
-    paths = {}
+    choices = {}
     rows = Applicability.objects.filter(product__in=products).values_list(
         "product_id", "generation__car_model__make__slug", "generation__car_model__slug",
-        "generation__slug", "product__slug",
-    )
-    for pk, make, model, generation, slug in rows:
-        paths[pk] = None if pk in paths else f"/cars/{make}/{model}/{generation}/{slug}/"
-    return paths
+        "generation__slug", "product__slug", "generation__car_model__make__name",
+        "generation__car_model__name", "generation__name", "generation__years",
+    ).order_by("generation__car_model__make__name", "generation__car_model__name", "-generation__year_from", "pk")
+    for pk, make, model, generation, slug, brand, car, variant, years in rows:
+        choices.setdefault(pk, []).append({
+            "path": f"/cars/{make}/{model}/{generation}/{slug}/",
+            "title": " ".join(filter(None, (brand, car, variant, years))),
+        })
+    for product in products:
+        options = choices.get(product.pk, [])
+        if len(options) == 1:
+            product.single_fitment_path = options[0]["path"]
+        elif options:
+            product.fitments = options
 
 
 class ZoneFacetSerializer(serializers.Serializer):
@@ -178,7 +187,7 @@ def product_list(request):
     products = [item.product for item in items] if card_serializer is LinkCardSerializer else items
     context = {"price_field": field, "card_media": card_media(products)}
     if not car_filter:
-        context["single_fitment_paths"] = _single_fitment_paths(products)
+        _prepare_fitments(products)
     cards = card_serializer(items, many=True, context=context).data
     facets = ProductFacetsSerializer({"zones": zones}).data
     return paginator.get_paginated_response(cards, facets=facets)

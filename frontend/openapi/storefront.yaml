@@ -2541,6 +2541,10 @@ components:
           - $ref: '#/components/schemas/ProductCardKindEnum'
           readOnly: true
           default: product
+        fitments:
+          type: array
+          items:
+            $ref: '#/components/schemas/VehicleSummary'
         path:
           type: string
           readOnly: true

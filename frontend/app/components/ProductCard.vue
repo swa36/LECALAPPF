@@ -110,6 +110,12 @@ function openLightbox() {
       <div v-if="card.kind === 'link'" class="product-meta">{{ card.vehicle.title }}</div>
       <div class="product-price">{{ formatPrice(card.price) }}</div>
     </NuxtLink>
+    <details v-if="card.kind === 'product' && card.fitments?.length" class="product-fitments">
+      <summary>Выбрать поколение</summary>
+      <NuxtLink v-for="fit in card.fitments" :key="fit.path" :to="fit.path" no-prefetch>
+        {{ fit.title }}
+      </NuxtLink>
+    </details>
     <AddToCartButton v-if="(card.price ?? 0) > 0" :item="card.cart_item" />
     <!-- Как на странице товара: без цены — «Узнать цену», форма запроса там. -->
     <v-btn
@@ -152,6 +158,21 @@ function openLightbox() {
 .product-card:hover,
 .product-card:focus-within {
   border-color: rgb(var(--v-theme-primary));
+}
+
+.product-fitments {
+  font-size: 0.875rem;
+  color: rgb(var(--v-theme-primary-darken));
+}
+
+.product-fitments summary {
+  cursor: pointer;
+}
+
+.product-fitments a {
+  display: block;
+  padding-block: 6px;
+  color: inherit;
 }
 
 .product-photo-wrap {

@@ -184,7 +184,8 @@ collect_static() {
 restart_backend() {
     # celery дорабатывает текущие задачи до 10 минут (stop_grace_period).
     printf '%b=== Перезапуск backend, celery, celerybeat ===%b\n' "$GREEN" "$NC"
-    compose up --detach --no-deps --no-build backend celery celerybeat
+    compose up --detach --no-deps --no-build backend celerybeat
+    compose up --detach --no-deps --no-build celery
 }
 
 restart_frontend() {
@@ -194,7 +195,10 @@ restart_frontend() {
 
 start_all() {
     printf '%b=== Запуск всех контейнеров ===%b\n' "$GREEN" "$NC"
-    compose up --detach --no-build --remove-orphans
+    # Остановка Celery ждёт текущего обмена до 10 минут. Запускаем веб-сервисы
+    # отдельной командой, иначе Compose держит их в состоянии Created всё это время.
+    compose up --detach --no-build backend frontend imgproxy celerybeat
+    compose up --detach --no-build --remove-orphans celery
 }
 
 # Конфигурации nginx и logrotate живут в репозитории, применяются на сервере.

@@ -184,6 +184,7 @@ def _card_media(serializer, product) -> dict:
 
 class ProductCardSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["product"], default="product", read_only=True)
+    fitments = VehicleSummarySerializer(many=True, required=False)
     path = serializers.SerializerMethodField()
     name = serializers.CharField()
     article = serializers.CharField(source="article_1C")
@@ -196,7 +197,7 @@ class ProductCardSerializer(serializers.Serializer):
     cart_item = serializers.SerializerMethodField()
 
     def get_path(self, product) -> str:
-        return self.context.get("single_fitment_paths", {}).get(product.pk) or product_path(product)
+        return getattr(product, "single_fitment_path", None) or product_path(product)
 
     @extend_schema_field(ProductVideoSerializer(many=True))
     def get_videos(self, product):

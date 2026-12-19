@@ -31,7 +31,8 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     apiInternalUrl: djangoUrl,
-    public: { siteUrl: '', yandexMetrikaId: '', yandexVerification: '' },
+    // imageProxy: '/thumb' на проде (deploy/docker-compose.yml) — уменьшенные WebP фото.
+    public: { siteUrl: '', yandexMetrikaId: '', yandexVerification: '', imageProxy: '' },
   },
   nitro: {
     devProxy: {

@@ -5,6 +5,7 @@ defineProps<{
 }>()
 
 const unavailableImages = ref(new Set<string>())
+const variants = useImageVariants()
 </script>
 
 <template>
@@ -14,10 +15,10 @@ const unavailableImages = ref(new Set<string>())
         <div class="tile-photo">
           <img
             v-if="item.image && !unavailableImages.has(item.image)"
-            :src="item.image"
+            :src="variants.src(item.image, 'card')"
             alt=""
             loading="lazy"
-            @error="item.image && unavailableImages.add(item.image)"
+            @error="item.image && (variants.retry(item.image, 'card') || unavailableImages.add(item.image))"
           >
           <v-icon v-else :icon="fallbackIcon ?? 'mdi-car-side'" size="64" aria-hidden="true" />
         </div>

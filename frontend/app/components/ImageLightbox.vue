@@ -9,6 +9,7 @@ const props = withDefaults(defineProps<{
   documents?: components['schemas']['ProductDocument'][]
 }>(), { videos: () => [], documents: () => [] })
 const open = defineModel<boolean>({ default: false })
+const variants = useImageVariants()
 const index = defineModel<number>('index', { default: 0 })
 const tab = defineModel<LightboxTab>('tab', { default: 'images' })
 
@@ -110,10 +111,10 @@ function onTouchEnd(event: TouchEvent) {
           <img
             v-if="current && !unavailable.has(current.url)"
             :key="current.url"
-            :src="current.url"
+            :src="variants.src(current.url, 'large')"
             :alt="current.alt"
             draggable="false"
-            @error="unavailable.add(current.url)"
+            @error="variants.retry(current.url, 'large') || unavailable.add(current.url)"
           >
           <span v-else class="lightbox-missing">Фото недоступно</span>
         </div>
@@ -152,7 +153,13 @@ function onTouchEnd(event: TouchEvent) {
           :aria-pressed="thumbIndex === index"
           @click="index = thumbIndex"
         >
-          <img :src="image.url" alt="" loading="lazy" draggable="false">
+          <img
+            :src="variants.src(image.url, 'thumb')"
+            alt=""
+            loading="lazy"
+            draggable="false"
+            @error="variants.retry(image.url, 'thumb')"
+          >
         </button>
       </div>
     </div>

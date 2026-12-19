@@ -28,6 +28,7 @@ const vehicleTitle = computed(() => {
 })
 const photo = computed(() => page.value?.images[0])
 const unavailableImage = ref<string>()
+const variants = useImageVariants()
 </script>
 
 <template>
@@ -39,9 +40,9 @@ const unavailableImage = ref<string>()
       <div class="selected-car-photo">
         <img
           v-if="photo && photo !== unavailableImage"
-          :src="photo"
+          :src="variants.src(photo, 'card')"
           alt=""
-          @error="unavailableImage = photo"
+          @error="variants.retry(photo, 'card') || (unavailableImage = photo)"
         >
         <v-icon v-else icon="mdi-car-side" size="52" aria-hidden="true" />
       </div>

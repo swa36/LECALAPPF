@@ -9,6 +9,7 @@ useSeoMeta({ title: 'Корзина', robots: 'noindex, follow' })
 if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-store'
 
 const app = useNuxtApp()
+const variants = useImageVariants()
 const { cart, load, loadSession, remove, setQuantity } = useCart()
 const pending = ref(false)
 const message = ref('')
@@ -79,7 +80,13 @@ if (import.meta.server || app.isHydrating) {
       <ul class="cart-items">
         <li v-for="item in cart.items" :key="item.id" class="cart-item" :class="{ 'cart-item-unavailable': !item.available }">
           <div class="cart-photo">
-            <img v-if="item.image" :src="item.image" alt="" loading="lazy">
+            <img
+              v-if="item.image"
+              :src="variants.src(item.image, 'thumb')"
+              alt=""
+              loading="lazy"
+              @error="variants.retry(item.image, 'thumb')"
+            >
             <v-icon v-else icon="mdi-image-outline" size="28" aria-hidden="true" />
           </div>
           <div class="cart-item-info">

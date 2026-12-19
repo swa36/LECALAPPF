@@ -132,6 +132,7 @@ wait_for_url() {
 
 check_backend() { wait_for_url http://127.0.0.1:8000/api/v1/health/ready/; }
 check_frontend() { wait_for_url http://127.0.0.1:3000/robots.txt; }
+check_imgproxy() { wait_for_url http://127.0.0.1:8081/health; }
 
 # База на сервере (не в контейнере), поэтому дамп снимает pg_dump сервера —
 # той же версии, что и Postgres. Хранятся последние $BACKUP_KEEP дампов.
@@ -299,6 +300,10 @@ if [[ "$DO_FULL" == true || "$DO_BACKEND" == true ]]; then
 fi
 if [[ "$DO_FULL" == true || "$DO_FRONTEND" == true ]]; then
     check_frontend || health_ok=false
+fi
+# Уменьшенные фото не повод откатывать выкладку: без imgproxy витрина покажет иконки вместо фото.
+if [[ "$DO_FULL" == true ]] && ! check_imgproxy; then
+    printf '%bВНИМАНИЕ: imgproxy не отвечает — фото на витрине не покажутся (dc logs imgproxy)%b\n' "$RED" "$NC" >&2
 fi
 
 if [[ "$health_ok" != true ]]; then

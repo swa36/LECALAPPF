@@ -130,6 +130,9 @@ services:
     restart: unless-stopped
     # NUXT_PUBLIC_SITE_URL и др., образец: frontend/.env.example.
     env_file: /etc/lekala/frontend.env
+    environment:
+      # Фото товаров на витрине — уменьшенные WebP через imgproxy (nginx /thumb/).
+      NUXT_PUBLIC_IMAGE_PROXY: /thumb
     volumes:
       - /opt/lekala-data/logs/nuxt:/app/logs
     # Вывод — в файл, а не только в docker logs: при пересоздании контейнера
@@ -145,4 +148,32 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+    logging: *logging
+
+  # Уменьшенные WebP для витрины: nginx /thumb/<пресет>/<путь в media> → imgproxy,
+  # результат кеширует nginx (/var/cache/lekala-thumbs, до 2 ГБ). Оригиналы в media не
+  # трогаются: на них ссылаются фиды маркетплейсов. Только пресеты — произвольные размеры
+  # по адресу не заказать.
+  imgproxy:
+    image: ghcr.io/imgproxy/imgproxy:v4.0.27
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    read_only: true
+    volumes:
+      - /opt/lekala-data/media:/media:ro
+    environment:
+      IMGPROXY_BIND: 127.0.0.1:8081
+      IMGPROXY_LOCAL_FILESYSTEM_ROOT: /media
+      IMGPROXY_ONLY_PRESETS: "true"
+      IMGPROXY_PRESETS: thumb=rs:fit:240:240/q:78,card=rs:fit:640:640/q:80,large=rs:fit:1600:1600/q:82
+      IMGPROXY_TTL: "604800"
+      IMGPROXY_STRIP_METADATA: "true"
+      IMGPROXY_LOG_LEVEL: warn
+    healthcheck:
+      test: [CMD, imgproxy, health]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     logging: *logging

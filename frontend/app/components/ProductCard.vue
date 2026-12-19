@@ -12,6 +12,7 @@ const lightboxImages = computed(() => photos.value.map(url => ({ url, alt: props
 const videos = computed(() => playableVideos(props.card.videos ?? []))
 const documents = computed(() => safeDocuments(props.card.documents ?? []))
 const unavailable = ref(new Set<string>())
+const variants = useImageVariants()
 const current = ref(0)
 // Остальные фото грузятся, только когда на карточку навели или начали листать.
 const stackReady = ref(false)
@@ -74,13 +75,13 @@ function openLightbox() {
         <template v-for="(url, index) in photos" :key="url + index">
           <img
             v-if="(index === 0 || stackReady) && !unavailable.has(url)"
-            :src="url"
+            :src="variants.src(url, 'card')"
             alt=""
             loading="lazy"
             draggable="false"
             class="product-photo-img"
             :class="{ active: index === current }"
-            @error="unavailable.add(url)"
+            @error="variants.retry(url, 'card') || unavailable.add(url)"
           >
         </template>
         <v-icon

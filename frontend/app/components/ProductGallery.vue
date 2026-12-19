@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import type { ImagePreset } from '~/utils/imageVariant'
 import type { LightboxTab } from '~/utils/productDetail'
 
 type Image = components['schemas']['ProductImage']
@@ -87,9 +88,10 @@ function videoLabel(video: Video) {
   return video.title.startsWith('Инструкция') ? 'Инструкция' : 'Видео'
 }
 
-function markUnavailable(event: Event) {
-  const src = (event.currentTarget as HTMLImageElement).getAttribute('src')
-  if (src) unavailableImages.value.add(src)
+const variants = useImageVariants()
+
+function onImageError(url: string, preset: ImagePreset) {
+  if (!variants.retry(url, preset)) unavailableImages.value.add(url)
 }
 </script>
 
@@ -105,9 +107,9 @@ function markUnavailable(event: Event) {
       <img
         v-if="!unavailableImages.has(current.image.url)"
         :key="current.image.url"
-        :src="current.image.url"
+        :src="variants.src(current.image.url, 'large')"
         :alt="current.image.alt"
-        @error="markUnavailable"
+        @error="onImageError(current.image.url, 'large')"
       >
       <span v-else class="gallery-placeholder">Фото недоступно</span>
       <span class="gallery-expand" aria-hidden="true">
@@ -160,7 +162,13 @@ function markUnavailable(event: Event) {
         @click="currentIndex = index"
       >
         <template v-if="item.type === 'image'">
-          <img v-if="!unavailableImages.has(item.image.url)" :src="item.image.url" alt="" loading="lazy" @error="markUnavailable">
+          <img
+            v-if="!unavailableImages.has(item.image.url)"
+            :src="variants.src(item.image.url, 'thumb')"
+            alt=""
+            loading="lazy"
+            @error="onImageError(item.image.url, 'thumb')"
+          >
           <v-icon v-else icon="mdi-image-off-outline" aria-hidden="true" />
         </template>
         <template v-else>

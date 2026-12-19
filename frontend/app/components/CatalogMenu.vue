@@ -64,6 +64,7 @@ const makeList = useTemplateRef<HTMLElement>('makeList')
 const modelPanel = useTemplateRef<HTMLElement>('modelPanel')
 const backButton = useTemplateRef<HTMLButtonElement>('backButton')
 const unavailableImages = ref(new Set<string>())
+const variants = useImageVariants()
 const productForms = { one: 'товар', few: 'товара', many: 'товаров' }
 
 watch(open, (isOpen) => {
@@ -293,10 +294,10 @@ async function backToMakes() {
                 <span class="model-photo">
                   <img
                     v-if="model.image && !unavailableImages.has(model.image)"
-                    :src="model.image"
+                    :src="variants.src(model.image, 'thumb')"
                     alt=""
                     loading="lazy"
-                    @error="model.image && unavailableImages.add(model.image)"
+                    @error="model.image && (variants.retry(model.image, 'thumb') || unavailableImages.add(model.image))"
                   >
                   <v-icon v-else icon="mdi-car-side" size="52" aria-hidden="true" />
                 </span>

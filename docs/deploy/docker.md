@@ -1,114 +1,92 @@
-# Выкладка lpff.ru в Docker (новый сайт + интеграции)
+# Прод lpff.ru в Docker
 
-Заменяет запуск через systemd из `backend-folder-move.md`: перенос неотслеживаемых файлов в `backend/`
-делается так же, а вместо юнитов gunicorn/celery/celerybeat работают контейнеры из `deploy/docker-compose.yml`.
+Раскладка как в jootoon: код отдельно, данные отдельно, секреты отдельно.
 
-Что где:
-- Postgres 16, Redis, nginx, certbot — на сервере, как были. База в контейнеры не переносится.
+| Где | Что |
+|-----|-----|
+| `/opt/lekala` | рабочая копия git (`git@github.com:swa36/LECALAPPF.git`, ветка `master`) — только код |
+| `/opt/lekala-data/media` | фото, видео, OG-картинки (≈23 ГБ) |
+| `/opt/lekala-data/static` | результат `collectstatic` (в git его нет) |
+| `/opt/lekala-data/feeds` | XML-фиды Авито и Али (в контейнере — `feed_for_marketplace/`) |
+| `/opt/lekala-data/json` | выгрузки и отладочные ответы 1С/маркетплейсов |
+| `/opt/lekala-data/logs/{backend,celery,nuxt,nginx}` | логи; в контейнере своя папка — `/app/logs` |
+| `/opt/lekala-data/legacy` | архив: старые файлы `src/WBData`, `src/OzonData`, логи до Docker |
+| `/var/backups/lekala` | дампы базы (`deploy.sh` снимает перед каждой выкладкой, хранит 10) |
+| `/etc/lekala/backend.env` | секреты Django (в контейнере — `lekala_ppf/.env`, только чтение) |
+| `/etc/lekala/frontend.env` | переменные Nuxt (`NUXT_PUBLIC_SITE_URL` и др.) |
+
+- Postgres 16, Redis, nginx, certbot — на сервере, не в контейнерах.
 - Контейнеры (сеть хоста): `backend` (gunicorn, 127.0.0.1:8000), `celery` (очереди celery, catalog, images),
-  `celerybeat` (один!), `frontend` (Nuxt, 127.0.0.1:3000).
-- Код Django монтируется из `/var/www/LECALAPPF/backend`, образ бэкенда — только Python-окружение.
-  Обновление кода: `git pull` + `docker compose restart`. Пересборка `backend` — только при смене `uv.lock`,
-  `frontend` — при любой смене кода витрины.
+  `celerybeat` (ровно один!), `frontend` (Nuxt, 127.0.0.1:3000).
+- Код запечён в образы, процессы работают не от root (бэкенд — UID 10001, витрина — UID 1000 `node`).
+  Поправить код на сервере «на живую» нельзя: выкладка только через `./deploy.sh`.
+- Данные подключаются в контейнеры по прежним путям внутри `/app`, поэтому код о раскладке не знает.
 - Весь сайт закрыт паролем nginx (`/etc/nginx/lpff.htpasswd`): витрина, API, админка, static.
   Без пароля только то, что забирают маркетплейсы: фиды `/avito/`, `/ali/` и `/media/` — на фото
   ссылаются фиды (~70 тыс. ссылок `http://lpff.ru/media/…`), их же по адресу скачивает WB.
   Уведомления CloudPayments тоже за паролем: пока сайт закрыт, оплата не работает.
-- Логи (как в newVDF) — `/var/www/LECALAPPF/logs/`, у каждого сервиса своя папка:
-  `backend/` (django.log, gunicorn_access.log, gunicorn_error.log), `celery/` (celery_worker.log,
-  celery_beat.log, archived_1c.log, new_item.log), `nuxt/nuxt.log`, `nginx/` (access.log, error.log).
-  Текущий день — в корне папки, прошлые — в подпапках `YYYY-MM-DD`, старше 30 дней удаляются.
-  django.log и celery_*.log ротирует приложение (`lekala_ppf/log_handlers.py`), остальное —
-  logrotate (`deploy/logrotate/lekala.conf`).
+- Логи (как в newVDF): текущий день — в корне папки сервиса, прошлые — в подпапках `YYYY-MM-DD`,
+  старше 30 дней удаляются. django.log и celery_*.log ротирует приложение (`lekala_ppf/log_handlers.py`),
+  gunicorn, Nuxt и nginx — logrotate (`deploy/logrotate/lekala.conf`).
 
-Короткая запись команды ниже: `dc` = `docker compose -f /var/www/LECALAPPF/deploy/docker-compose.yml`.
+Короткая запись ниже: `dc` = `docker compose -f /opt/lekala/deploy/docker-compose.yml`.
 
-## Почему нельзя держать старую и новую версии параллельно
+## Выкладка
 
-Миграции ветки добавляют обязательные поля (`Category.slug`, `show_on_site`, `Product.site_name_template`…).
-Старый код о них не знает, и после `migrate` его импорт 1С падает на каждом новом товаре или категории.
-Поэтому переключение целиком: systemd-юниты останавливаются и **отключаются** (`disable`), иначе после
-перезагрузки поднимутся оба celerybeat и задачи маркетплейсов пойдут дважды.
+    cd /opt/lekala
+    ./deploy.sh            # всё: дамп БД, pull, сборка, migrate, collectstatic, запуск, проверки, nginx
+    ./deploy.sh -b         # только бэкенд (backend, celery, celerybeat)
+    ./deploy.sh -b -m      # бэкенд с миграциями
+    ./deploy.sh -f         # только витрина
+    ./deploy.sh -m         # только миграции
+    ./deploy.sh --rollback <commit>   # откат кода (схема БД не откатывается)
 
-## Подготовка (сайт работает)
+Скрипт отказывается работать, если в рабочей копии есть незакоммиченные или неотслеживаемые файлы, и
+если уже идёт другая выкладка. После запуска проверяет `http://127.0.0.1:8000/api/v1/health/ready/`
+(бэкенд + база) и `http://127.0.0.1:3000/robots.txt` (витрина); не ответили — пересобирает прежний
+коммит. Конфигурации nginx (`deploy/nginx/lpff.ru.conf` → `/etc/nginx/sites-available/lekala`) и
+logrotate ставит сам; при ошибке `nginx -t` возвращает прежнюю.
 
-- [ ] `cd /var/www/LECALAPPF && git status --short` — отдельным шагом; изменённые отслеживаемые файлы → стоп.
-- [ ] Место на диске: на сборку нужно ≥ 6 ГБ свободно (пик сборки 3,5–5 ГБ). Иначе диск заполнится
-      и упадут Postgres, Redis и celery.
+celery при перезапуске дорабатывает текущие задачи до 10 минут — во время обмена с 1С выкладка ждёт.
 
-      journalctl --vacuum-size=300M
-      mkdir -p /etc/systemd/journald.conf.d
-      printf '[Journal]\nSystemMaxUse=300M\n' > /etc/systemd/journald.conf.d/size.conf
-      systemctl restart systemd-journald
-      rm -rf /root/.vscode-server     # VS Code скачает заново при подключении
-      rm -rf /root/.cache/pip && apt-get clean
+## Частые команды
 
-- [ ] Docker из репозитория Ubuntu: `apt install -y docker.io docker-compose-v2 apache2-utils`.
-      Сразу ограничить логи контейнеров (по умолчанию без лимита), затем `systemctl restart docker`:
+    dc ps                                              # состояние и healthcheck
+    dc run --rm backend python manage.py <команда>     # manage.py (разовый контейнер)
+    dc restart celery                                  # перезапуск без пересборки
+    tail -f /opt/lekala-data/logs/celery/celery_worker.log
 
-      echo '{"log-driver":"json-file","log-opts":{"max-size":"20m","max-file":"3"}}' > /etc/docker/daemon.json
+Долгие команды (`sync_vehicles`, `reconcile_ali --execute`, массовые обновления WB) — в tmux-сессии `LPPF`.
 
-- [ ] Образы собрать заранее из отдельной копии ветки, чтобы не держать сайт выключенным во время сборки:
+## Права
 
-      git -C /var/www/LECALAPPF fetch origin
-      git -C /var/www/LECALAPPF worktree add /root/lekala-build origin/feature/vehicles-from-1c
-      docker compose -f /root/lekala-build/deploy/docker-compose.yml build backend frontend
-      git -C /var/www/LECALAPPF worktree remove /root/lekala-build
-      docker builder prune -f      # промежуточные слои сборки — гигабайты
+    /opt/lekala-data/{media,static,feeds,json}, logs/{backend,celery}   10001:10001
+    /opt/lekala-data/logs/nuxt                                          1000:1000
+    /opt/lekala-data/logs/nginx                                         www-data
+    /var/backups/lekala                                                 10001:10001, 0750
+    /etc/lekala                                                         root, 0750; файлы 0640, группа 10001
 
-      Образы `lekala-backend` и `lekala-frontend` остаются в Docker и используются при запуске.
-- [ ] Сохранить для отката: `systemctl cat gunicorn celery celerybeat > /root/units-before-docker.txt`,
-      `cp /etc/nginx/sites-available/lekala /root/nginx-lekala.before-docker`,
-      `cp lekala_ppf/.env /root/env.before-docker`.
+Каталоги media — 0755, файлы — 0644: nginx (www-data) отдаёт их напрямую. Если файл в media появился
+не из контейнера (руками от root) — `chown -R 10001:10001 /opt/lekala-data/media`.
 
-## Переключение (сайт и обмен не работают ~15 минут)
+## Перенос из /var/www/LECALAPPF (выполнен 2026-12-19)
 
-- [ ] Копия базы: `sudo -u postgres pg_dump -Fc lekalappf > /root/lekalappf-before-docker.dump` (и проверить размер).
-- [ ] `systemctl stop celerybeat celery gunicorn && systemctl disable celerybeat celery gunicorn`.
-- [ ] `git checkout feature/vehicles-from-1c && git pull` (или нужный коммит).
-- [ ] Перенести неотслеживаемое в `backend/` — блок из `backend-folder-move.md`, раздел «Выкладка»,
-      **кроме `logs`**: папка логов остаётся в корне. Только `mv` (одна ФС): на копию 22 ГБ media места нет.
-- [ ] Логи: старые файлы — в `logs/before-docker/`, задачи с собственными файлами — в `logs/celery/`:
+До 2026-12-19 всё лежало в `/var/www/LECALAPPF`, данные — внутри `backend/`, код монтировался в контейнеры
+с диска. Переезд: `/opt` и `/var/www` на одном диске, поэтому `mv` переименовывает, а не копирует
+23 ГБ media; сайт и обмен стоят пару минут.
 
-      cd /var/www/LECALAPPF/logs
-      mkdir -p backend celery nuxt nginx before-docker
-      mv archived_1c.log new_item.log celery/ 2>/dev/null
-      mv *.log before-docker/ 2>/dev/null
-      install -m 755 ../deploy/logrotate/lekala-logs-to-dated-dirs /usr/local/sbin/
-      cp ../deploy/logrotate/lekala.conf /etc/logrotate.d/lekala && logrotate -d /etc/logrotate.d/lekala
-- [ ] `backend/lekala_ppf/.env`: `SITE_URL=https://lpff.ru`,
-      `CSRF_TRUSTED_ORIGINS=https://lpff.ru,https://www.lpff.ru`, `DEBUG=False`, новые ключи ветки
-      (ApiShip, CloudPayments, DaData, Яндекс Карты, почта, `SHOP_MANAGER_EMAILS`).
-- [ ] `deploy/frontend.env` (не в git): `NUXT_PUBLIC_SITE_URL=https://lpff.ru`. Метрику и Вебмастер не включать,
-      пока сайт под паролем.
-- [ ] `dc run --rm backend python manage.py migrate`
-- [ ] `dc run --rm backend python manage.py collectstatic --noinput`
-- [ ] `dc up -d` и `dc ps` — все четыре `running`.
-- [ ] Пароль: `htpasswd -c /etc/nginx/lpff.htpasswd <логин>`; `chown root:www-data`, `chmod 640`.
-- [ ] `cp deploy/nginx/lpff.ru.conf /etc/nginx/sites-available/lekala && nginx -t && systemctl reload nginx`.
+1. Подготовка (сайт работает): `git clone` в `/opt/lekala`; `/etc/lekala/backend.env` из
+   `backend/lekala_ppf/.env`, `/etc/lekala/frontend.env` из `deploy/frontend.env`;
+   `dc build backend frontend` из `/opt/lekala`.
+2. Дождаться, когда celery ничего не выполняет (обмен с 1С — в :25 каждые 3 часа, фид Авито — в :16).
+3. `docker compose -f /var/www/LECALAPPF/deploy/docker-compose.yml down`.
+4. `mv` данных: `backend/media`, `backend/feed_for_marketplace` → `feeds`, `backend/json`, `logs/*` —
+   в `/opt/lekala-data`; `backend/backup/*` — в `/var/backups/lekala`; `src/WBData`, `src/OzonData`,
+   `logs/before-docker` — в `/opt/lekala-data/legacy`. Права — по разделу выше.
+5. `cd /opt/lekala && ./deploy.sh --no-pull` (дамп, migrate, collectstatic, запуск, nginx, logrotate).
+6. Старая папка переименована в `/var/www/LECALAPPF.old-20261219` (код, старый `.venv`) — удалить,
+   когда всё проверено. Отключённые юниты systemd gunicorn/celery/celerybeat удалены, копии — там же.
 
-## После переключения
-
-- [ ] `dc run --rm backend python manage.py check`
-- [ ] Без пароля `https://lpff.ru/`, `/admin/`, `/api/v1/…` — 401; с паролем — витрина и вход в админку.
-- [ ] Фиды без пароля отдают XML: `/ali/ali_feed/`, `/avito/avito_feed/`, `/avito/avito_stock/`; `/media/…` — 200.
-- [ ] `logs/celery/celery_worker.log` и `celery_beat.log` пополняются, beat один (`dc ps`);
-      `logs/backend/gunicorn_access.log`, `logs/nuxt/nuxt.log`, `logs/nginx/access.log` пишутся.
-- [ ] Остатки WB: дождаться штатного прогона или запустить задачу вручную, в логе нет пачек с 409.
-- [ ] В tmux `LPPF`: `dc run --rm backend python manage.py sync_vehicles` (долго).
-- [ ] Видео категорий: `dc run --rm backend python manage.py prepare_category_videos` (ffmpeg в образе).
-      Дальше .mp4 готовится сам после загрузки или смены видео у категории в админке.
-
-## Откат
-
-Старый код с новой схемой базы не работает, поэтому откат — вместе с базой:
-
-    dc down
-    git checkout master            # и вернуть файлы из backend/ в корень (обратный перенос)
-    sudo -u postgres pg_restore --clean --if-exists -d lekalappf /root/lekalappf-before-docker.dump
-    cp /root/nginx-lekala.before-docker /etc/nginx/sites-available/lekala && nginx -t && systemctl reload nginx
-    systemctl enable --now gunicorn celery celerybeat
-
-Всё, что попало в базу после переключения, при этом теряется. Остатки и каталог вернёт следующий обмен с 1С,
-а заказы маркетплейсов, полученные за это время, придётся сверить вручную. Поэтому решать об откате лучше
-сразу, по проверкам из раздела выше.
+Откат переезда: `dc down`, `mv` данных обратно, вернуть `/var/www/LECALAPPF`, поставить прежний
+`/etc/nginx/sites-available/lekala` (копия — `/var/www/LECALAPPF.old-20261219/nginx-lekala.before-opt`),
+`docker compose -f /var/www/LECALAPPF/deploy/docker-compose.yml up -d` на коммите до переезда.

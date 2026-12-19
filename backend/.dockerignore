@@ -1,5 +1,24 @@
-# Образу бэкенда (deploy/backend.Dockerfile) нужны только файлы зависимостей:
-# код монтируется при запуске, а media/ на сервере весит десятки гигабайт.
-*
-!pyproject.toml
-!uv.lock
+# Контекст образа бэкенда (deploy/backend.Dockerfile) — код из git.
+# Секреты и данные в образ не попадают: на сервере они в /etc/lekala и
+# /opt/lekala-data и подключаются при запуске (deploy/docker-compose.yml).
+.env
+.env.*
+**/.env
+**/.env.*
+.venv
+**/__pycache__
+**/*.py[cod]
+.idea
+.vscode
+
+media
+static
+logs
+json
+backup
+feed_for_marketplace
+DATA
+src/WBData
+src/OzonData
+*.log
+*.xlsx

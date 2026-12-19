@@ -295,7 +295,7 @@ TOKEN_YA_MARKET = env('TOKEN_YA_MARKET')
 # Loging
 # ==================== Логирование ====================
 # Как в newVDF. Каждый контейнер монтирует в /app/logs свою папку сервера
-# (/var/www/LECALAPPF/logs/backend, …/celery, …/nuxt — deploy/docker-compose.yml).
+# (/opt/lekala-data/logs/backend, …/celery, …/nuxt — deploy/docker-compose.yml).
 # Файлы django.log и celery_*.log в полночь уходят в папку вчерашней даты
 # (lekala_ppf/log_handlers.py), gunicorn, Nuxt и nginx ротирует logrotate
 # (deploy/logrotate/lekala.conf). Локально при DEBUG — только консоль.
@@ -367,4 +367,6 @@ CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 
 # DBBACKUP
 DBBACKUP_STORAGE = 'django.core.files.storage.FileSystemStorage'
-DBBACKUP_STORAGE_OPTIONS = {'location': '/var/www/LECALAPPF/backup'}
+# В контейнере backup/ — это /var/backups/lekala сервера (deploy/docker-compose.yml).
+# Перед каждой выкладкой deploy.sh сам снимает pg_dump туда же.
+DBBACKUP_STORAGE_OPTIONS = {'location': str(BASE_DIR / 'backup')}

@@ -1,8 +1,11 @@
-# Образ с Python-окружением Django. Код в образ не кладётся: docker-compose
-# монтирует backend/ с сервера в /app. Так все пути, куда пишет код (logs/, json/,
-# DATA/, media/, feed_for_marketplace/, src/WBData…), остаются там же, где были
-# без Docker, а обновление кода — это git pull и перезапуск контейнеров.
-# Пересобирать образ нужно только при смене pyproject.toml / uv.lock.
+# Образ бэкенда: Python-окружение и код Django (как в jootoon).
+#
+# Код запечён в образ и принадлежит root: процесс (UID 10001) его не меняет,
+# правка «на живую» на сервере невозможна — выкладка только через ./deploy.sh.
+# Всё, что код пишет на диск, подключает docker-compose из /opt/lekala-data
+# по прежним путям внутри /app: media/, static/, logs/, feed_for_marketplace/,
+# json/, backup/ (последнее — /var/backups/lekala). Секреты — /etc/lekala/backend.env,
+# подключается как lekala_ppf/.env (только чтение).
 #
 # Сборка (контекст — папка backend):
 #   docker build -f deploy/backend.Dockerfile -t lekala-backend backend
@@ -36,7 +39,9 @@ RUN sed -i 's|deb.debian.org|mirror.yandex.ru|g' /etc/apt/sources.list.d/debian.
     && apt-get update \
     # ffmpeg — .mp4 для видеоинструкций категорий (catalog/videos.py).
     && apt-get install -y --no-install-recommends libpq5 tzdata ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 app \
+    && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
 
 COPY --from=build /opt/venv /opt/venv
 
@@ -46,3 +51,11 @@ ENV PATH=/opt/venv/bin:$PATH \
     TZ=Europe/Moscow
 
 WORKDIR /app
+COPY . .
+# Точки подключения данных. Без тома (например, manage.py в разовом контейнере
+# без volumes) запись туда не падает, а уходит во временный слой контейнера.
+RUN python -m compileall -q -j 0 /app \
+    && mkdir -p media static logs feed_for_marketplace json backup \
+    && chown app:app media static logs feed_for_marketplace json backup
+
+USER app

@@ -1,15 +1,25 @@
-# Прод lpff.ru в Docker. Инструкция: docs/deploy/docker.md
+# Прод lpff.ru в Docker. Раскладка как в jootoon, инструкция: docs/deploy/docker.md
+#
+#   /opt/lekala               — рабочая копия git (только код; выкладка — ./deploy.sh)
+#   /opt/lekala-data          — всё постоянное: media, static, логи, фиды, json
+#   /var/backups/lekala       — дампы базы (deploy.sh снимает перед каждой выкладкой)
+#   /etc/lekala/backend.env   — секреты Django (бывший backend/lekala_ppf/.env)
+#   /etc/lekala/frontend.env  — переменные Nuxt
+#
+# Код запечён в образы, данные подключаются по прежним путям внутри /app —
+# поэтому код о новой раскладке не знает. Чистка или откат рабочей копии
+# данные не задевают.
 #
 # Postgres, Redis и nginx остаются на сервере. Все контейнеры в сети хоста
 # (network_mode: host): Django ходит в базу и Redis на localhost, как и раньше,
 # gunicorn слушает 127.0.0.1:8000, Nuxt — 127.0.0.1:3000, снаружи их не видно.
 #
-# Логи — на сервере в /var/www/LECALAPPF/logs/{backend,celery,nuxt,nginx}:
-# каждый контейнер видит свою папку как /app/logs. Ротация — в полночь, по папкам
-# дат (lekala_ppf/log_handlers.py и deploy/logrotate/lekala.conf).
+# Логи — /opt/lekala-data/logs/{backend,celery,nuxt,nginx}: каждый контейнер видит
+# свою папку как /app/logs. Ротация — в полночь, по папкам дат
+# (lekala_ppf/log_handlers.py и deploy/logrotate/lekala.conf).
 #
-# Запуск из корня репозитория:
-#   docker compose -f deploy/docker-compose.yml up -d --build
+# Запускать через ./deploy.sh. Вручную, из /opt/lekala:
+#   docker compose -f deploy/docker-compose.yml ps
 
 name: lekala
 
@@ -24,6 +34,9 @@ x-backend: &backend
     driver: json-file
     options: { max-size: "20m", max-file: "3" }
 
+# Тома бэкенда одинаковы у backend, celery и celerybeat, кроме папки логов.
+# Списки в YAML не склеиваются, поэтому у каждого сервиса список целиком.
+
 services:
   backend:
     <<: *backend
@@ -33,10 +46,14 @@ services:
       # Сборка в сети хоста (как в jootoon): у сетевой карты прода MTU 1450, у моста
       # Docker 1500 — TLS к PyPI из моста зависает на рукопожатии.
       network: host
-    # Код, .env (backend/lekala_ppf/.env) и рабочие папки — с сервера.
     volumes:
-      - ../backend:/app
-      - ../logs/backend:/app/logs
+      - /etc/lekala/backend.env:/app/lekala_ppf/.env:ro
+      - /opt/lekala-data/media:/app/media
+      - /opt/lekala-data/static:/app/static
+      - /opt/lekala-data/feeds:/app/feed_for_marketplace
+      - /opt/lekala-data/json:/app/json
+      - /var/backups/lekala:/app/backup
+      - /opt/lekala-data/logs/backend:/app/logs
     # --keep-alive 75: держать соединение дольше nginx (keepalive к upstream),
     #   иначе nginx берёт уже закрытый сокет и отдаёт 502.
     # --max-requests: воркеры перезапускаются и отдают память, jitter разводит перезапуски.
@@ -52,6 +69,16 @@ services:
       --access-logfile logs/gunicorn_access.log
       --error-logfile logs/gunicorn_error.log
       --access-logformat '%({x-real-ip}i)s %(l)s %(u)s %(t)s "%(r)s" %(s)s %(b)s %(D)s "%(f)s" "%(a)s"'
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready/', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   # Те же очереди и параллельность, что были в /etc/systemd/celery.conf.
   celery:
@@ -60,8 +87,13 @@ services:
       PROCESS_TYPE: celery
       CELERY_LOG_SUFFIX: worker
     volumes:
-      - ../backend:/app
-      - ../logs/celery:/app/logs
+      - /etc/lekala/backend.env:/app/lekala_ppf/.env:ro
+      - /opt/lekala-data/media:/app/media
+      - /opt/lekala-data/static:/app/static
+      - /opt/lekala-data/feeds:/app/feed_for_marketplace
+      - /opt/lekala-data/json:/app/json
+      - /var/backups/lekala:/app/backup
+      - /opt/lekala-data/logs/celery:/app/logs
     command: >
       celery -A lekala_ppf.celery worker -n worker1@%h
       -Q celery,catalog,images -c 4 -O fair
@@ -76,8 +108,13 @@ services:
       PROCESS_TYPE: celery
       CELERY_LOG_SUFFIX: beat
     volumes:
-      - ../backend:/app
-      - ../logs/celery:/app/logs
+      - /etc/lekala/backend.env:/app/lekala_ppf/.env:ro
+      - /opt/lekala-data/media:/app/media
+      - /opt/lekala-data/static:/app/static
+      - /opt/lekala-data/feeds:/app/feed_for_marketplace
+      - /opt/lekala-data/json:/app/json
+      - /var/backups/lekala:/app/backup
+      - /opt/lekala-data/logs/celery:/app/logs
     command: >
       celery -A lekala_ppf beat
       --scheduler django_celery_beat.schedulers:DatabaseScheduler
@@ -91,12 +128,21 @@ services:
     network_mode: host
     init: true
     restart: unless-stopped
-    # NUXT_PUBLIC_SITE_URL и др. — в deploy/frontend.env на сервере (не в git),
-    # образец: frontend/.env.example.
-    env_file: frontend.env
+    # NUXT_PUBLIC_SITE_URL и др., образец: frontend/.env.example.
+    env_file: /etc/lekala/frontend.env
     volumes:
-      - ../logs/nuxt:/app/logs
+      - /opt/lekala-data/logs/nuxt:/app/logs
     # Вывод — в файл, а не только в docker logs: при пересоздании контейнера
     # docker logs пропадают, а история нужна. Ротирует logrotate (copytruncate).
     command: sh -c "exec node .output/server/index.mjs >> /app/logs/nuxt.log 2>&1"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/robots.txt').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     logging: *logging

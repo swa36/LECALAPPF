@@ -202,3 +202,12 @@ backup/
 # Переменные витрины на сервере (docker compose)
 deploy/frontend.env
 /logs/
+
+# Скрипт выкладки (*.sh выше игнорируются целиком)
+!/deploy.sh
+# Служебные файлы deploy.sh на сервере
+/.deploy.lock
+/.last-successful-commit
+/.previous-successful-commit
+# Результат collectstatic — на сервере в /opt/lekala-data/static
+/backend/static/

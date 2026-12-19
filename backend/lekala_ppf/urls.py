@@ -19,8 +19,11 @@ from django.urls import include, path
 from django.conf.urls.static import static
 from django.conf import settings
 
+from lekala_ppf import health
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('api/v1/health/ready/', health.ready, name='health-ready'),
     path('api/v1/', include('storefront.urls', namespace='storefront')),
     # С Ozon сейчас не работаем: push-уведомления создавали бы заказы,
     # которые потом уходят в 1С. Вернуть — раскомментировать.

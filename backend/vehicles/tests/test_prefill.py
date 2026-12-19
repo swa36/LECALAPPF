@@ -38,6 +38,8 @@ CATALOG = """<?xml version="1.0" ?>
     <Model id="20" name="3 серия">
       <Generation id="201" name="G20/G21 (2018—2023)"/>
     </Model>
+    <Model id="21" name="2 серия"><Generation id="211" name="G42 (2021—2026)"/></Model>
+    <Model id="22" name="2 серия Gran Coupe"><Generation id="221" name="F44 (2019—2026)"/></Model>
   </Make>
   <Make id="3" name="Mercedes-Benz">
     <Model id="30" name="GLA-класс">
@@ -48,6 +50,31 @@ CATALOG = """<?xml version="1.0" ?>
     <Model id="40" name="Vesta">
       <Generation id="401" name="I (2015—2022)"/>
       <Generation id="402" name="I рестайлинг (2022—2026)"/>
+    </Model>
+  </Make>
+  <Make id="6" name="Mercedes-Benz">
+    <Model id="60" name="C-класс">
+      <Generation id="601" name="W202/S202 (1993—1997)"/>
+      <Generation id="602" name="W203/S203/CL203 (2000—2004)"/>
+      <Generation id="603" name="W204/S204 (2006—2011)"/>
+      <Generation id="604" name="W204/S204/С204 рестайлинг (2011—2015)"/>
+      <Generation id="605" name="W205/S205/C205/A205 (2014—2018)"/>
+      <Generation id="606" name="W205/S205/C205/A205 рестайлинг (2018—2023)"/>
+      <Generation id="607" name="W206/S206 (2021—2026)"/>
+    </Model>
+  </Make>
+  <Make id="7" name="BYD"><Model id="70" name="Han DM"><Generation id="701" name="I (2020—2025)"/></Model></Make>
+  <Make id="8" name="Fang Cheng Bao"><Model id="80" name="Leopard 8"><Generation id="801" name="I (2024—2026)"/></Model></Make>
+  <Make id="9" name="Land Rover">
+    <Model id="90" name="Range Rover Velar">
+      <Generation id="901" name="I (2017—2025)"/>
+      <Generation id="902" name="I рестайлинг (2023—2026)"/>
+    </Model>
+  </Make>
+  <Make id="10" name="Hyundai">
+    <Model id="100" name="Palisade">
+      <Generation id="1001" name="I (2018—2022)"/>
+      <Generation id="1002" name="I рестайлинг (2022—2025)"/>
     </Model>
   </Make>
   <Make id="5" name="AITO">
@@ -107,6 +134,36 @@ class MatcherTest(SimpleTestCase):
     def test_make_alias(self):
         matches, _ = self.matcher.match("Плёнка для оклейки фар LADA Vesta (I) (FL 2022-)", "LADA")
         self.assertEqual([(m.make.name, m.generation.label) for m in matches], [("ВАЗ (LADA)", "I рестайлинг")])
+
+    def test_roman_generation_counted_when_avito_uses_body_codes(self):
+        matches, _ = self.matcher.match("Плёнка для зеркал заднего вида Mercedes-Benz C-сlass (IV)", "MERCEDES-BENZ")
+        self.assertEqual(gens(matches), ["W205/S205/C205/A205", "W205/S205/C205/A205 рестайлинг"])
+
+    def test_model_under_other_make(self):
+        matches, _ = self.matcher.match("Плёнка для оклейки фар BYD Leopard 8 (I) (2024-)", "BYD")
+        self.assertEqual([(m.make.name, m.model.name, m.generation.label) for m in matches],
+                         [("Fang Cheng Bao", "Leopard 8", "I")])
+
+    def test_body_code_found_in_sibling_model(self):
+        matches, _ = self.matcher.match("Бронеплёнка на камеры BMW 2-series (F44)", "BMW")
+        self.assertEqual([(m.model.name, m.generation.label) for m in matches], [("2 серия Gran Coupe", "F44")])
+
+    def test_typo_bare_years_and_make_without_folder(self):
+        matches, _ = self.matcher.match("Плёнка мультимедиа Hyundai Palisad 2018-2022", None)
+        self.assertEqual([(m.model.name, m.generation.label) for m in matches], [("Palisade", "I")])
+
+    def test_single_generation_model_without_years(self):
+        matches, _ = self.matcher.match("Плёнка погрузки заднего бампера Land Rover RR Velar", "LAND ROVER")
+        self.assertEqual(gens(matches), ["I", "I рестайлинг"])
+
+    def test_code_contradicting_years_gives_way(self):
+        matches, _ = self.matcher.match("Плёнка для фар BYD Han (II) (2020-)", "BYD")
+        self.assertEqual([(m.model.name, m.generation.label) for m in matches], [("Han DM", "I")])
+
+    def test_same_car_as_1c_takes_1c_choice(self):
+        self.matcher.learn("Плёнка для фар Toyota Camry (2017-2024)", "TOYOTA", ["101"])
+        matches, _ = self.matcher.match("Плёнка для салона Toyota Camry (2017-2024) в.2", "TOYOTA")
+        self.assertEqual(gens(matches), ["XV70"])
 
     def test_reasons_when_not_found(self):
         self.assertEqual(self.matcher.match("Плёнка AmberAuto A5 (2024-)", "AMBERAUTO")[1],
@@ -186,6 +243,15 @@ class PrefillCommandTest(TestCase):
         self.assertIn("связок создано 0, удалено 0", output)
         self.assertEqual(set(Applicability.objects.values_list("pk", flat=True)), links)
         self.assertEqual(Zone.objects.count(), 2)
+
+    def test_same_car_follows_1c_choice(self):
+        camry_1c = self.product("C2", "Плёнка для салона Toyota Camry (2017-2024)", self.toyota)
+        sync_applicability(camry_1c, [m5_entry(
+            id="77777777-0000-0000-0000-000000000003", generation_id="77777777-0000-0000-0000-000000000004",
+            avito_make_id="1", avito_model_id="10", avito_generation_id="101", make="Toyota", model="Camry",
+            generation="XV70", year_from=2017, year_to=2021, in_production=False, years="2017-2021")])
+        self.run_command("--execute")
+        self.assertEqual(list(self.camry.applicability.values_list("generation__avito_id", flat=True)), ["101"])
 
     def test_1c_later_takes_over_prefilled_link(self):
         self.run_command("--execute")

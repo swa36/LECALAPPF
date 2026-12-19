@@ -31,7 +31,13 @@ class Command(BaseCommand):
         matcher = Matcher(makes)
         products = list(Product.objects.filter(is_archive=False)
                         .select_related("category__parent__parent__parent")
-                        .prefetch_related("applicability", "zones").order_by("article_1C"))
+                        .prefetch_related("applicability__generation", "zones").order_by("article_1C"))
+        for product in products:
+            # товары с той же машиной, что у товара из 1С, получают те же поколения, что выбрала 1С
+            from_1c = [link.generation.avito_id for link in product.applicability.all()
+                       if link.source == Applicability.SOURCE_1C and link.generation.avito_id]
+            if from_1c:
+                matcher.learn(product.name, make_folder(product), from_1c)
 
         found, missing, totals = [], [], Counter()
         for product in products:

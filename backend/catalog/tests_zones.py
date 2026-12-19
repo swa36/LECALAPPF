@@ -36,6 +36,22 @@ class ZonesTest(TestCase):
         set_product_zones(item, [{"id": SCREEN, "name": "Монитор", "order": 2}])
         self.assertEqual(list(item.zones.values_list("name", flat=True)), ["Монитор"])
 
+    def test_empty_product_zones_keep_prefilled(self):
+        item = product()
+        item.zones.add(Zone.objects.create(uuid_1C=uuid.uuid4(), name="Салон", slug="salon"))
+        set_product_zones(item, [])
+        self.assertEqual(list(item.zones.values_list("name", flat=True)), ["Салон"])
+
+    def test_1c_zone_takes_over_prefilled_by_name(self):
+        prefilled = Zone.objects.create(uuid_1C=uuid.uuid4(), name="Фары и фонари", order=10, slug="fary-i-fonari")
+        item = product()
+        item.zones.add(prefilled)
+        set_product_zones(item, [{"id": HEADLIGHTS, "name": "Фары и фонари", "order": 5}])
+        zone = Zone.objects.get()
+        self.assertEqual((zone.pk, str(zone.uuid_1C), zone.order, zone.slug),
+                         (prefilled.pk, HEADLIGHTS, 5, "fary-i-fonari"))
+        self.assertEqual(list(item.zones.all()), [zone])
+
     def test_empty_zones_response_deletes_nothing(self):
         sync_zones([{"id": HEADLIGHTS, "name": "Фары", "order": 1}])
         self.assertEqual(sync_zones([]), 0)

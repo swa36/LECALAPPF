@@ -81,3 +81,47 @@ class SyncApplicabilityTest(TestCase):
     def test_generation_without_name_gets_year_slug(self):
         sync_applicability(self.product, [lada_entry(generation="")])
         self.assertEqual(Generation.objects.get().slug, "2015")
+
+
+class SyncKeepsPrefillTest(TestCase):
+    """Связки, подобранные по наименованию, живут, пока 1С не пришлёт машины товара."""
+
+    def setUp(self):
+        self.product = make_product()
+        make = Make.objects.create(name="AITO", avito_id="17351846", slug="aito")
+        model = CarModel.objects.create(make=make, name="M5", avito_id="17351851", slug="m5")
+        self.generation = Generation.objects.create(
+            uuid_1C="99999999-0000-0000-0000-000000000001", car_model=model, name="I рестайлинг",
+            avito_id="22527119", year_from=2024, year_to=2026, years="2024-2026", slug="i-restayling",
+        )
+        self.link = Applicability.objects.create(
+            uuid_1C="99999999-0000-0000-0000-000000000002", product=self.product, generation=self.generation,
+            site_name="подбор", source=Applicability.SOURCE_AVITO,
+        )
+
+    def test_empty_list_keeps_prefilled_links(self):
+        result = sync_applicability(self.product, [])
+        self.assertEqual(result.deleted, 0)
+        self.assertTrue(Applicability.objects.filter(pk=self.link.pk).exists())
+
+    def test_empty_list_still_deletes_1c_links(self):
+        sync_applicability(self.product, [m7_entry()])
+        result = sync_applicability(self.product, [])
+        self.assertEqual(result.deleted, 1)
+        self.assertFalse(self.product.applicability.exists())
+
+    def test_1c_takes_over_same_generation_and_link(self):
+        result = sync_applicability(self.product, [m5_entry()])
+        self.assertEqual(Generation.objects.count(), 1)
+        generation = Generation.objects.get()
+        self.assertEqual((generation.pk, str(generation.uuid_1C), generation.slug),
+                         (self.generation.pk, m5_entry()["generation_id"], "i-restayling"))
+        link = Applicability.objects.get()
+        self.assertEqual((link.pk, str(link.uuid_1C), link.source),
+                         (self.link.pk, m5_entry()["id"], Applicability.SOURCE_1C))
+        self.assertEqual(result.deleted, 0)
+
+    def test_1c_list_replaces_other_prefilled_links(self):
+        sync_applicability(self.product, [m7_entry()])
+        self.assertEqual(list(self.product.applicability.values_list("generation__car_model__name", "source")),
+                         [("M7", Applicability.SOURCE_1C)])

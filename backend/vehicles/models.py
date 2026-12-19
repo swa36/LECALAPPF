@@ -74,12 +74,20 @@ class Generation(models.Model):
 
 class Applicability(models.Model):
     """Связка «товар — поколение»: к какой машине подходит товар."""
+    SOURCE_1C = '1c'
+    SOURCE_AVITO = 'avito'
+    SOURCE_CHOICES = [(SOURCE_1C, '1С'), (SOURCE_AVITO, 'Подбор по наименованию (каталог Авито)')]
+
     uuid_1C = models.UUIDField(unique=True, verbose_name='UUID 1С')
     product = models.ForeignKey('catalog.Product', on_delete=models.CASCADE, related_name='applicability',
                                 verbose_name='Товар')
     generation = models.ForeignKey(Generation, on_delete=models.PROTECT, related_name='applicability',
                                    verbose_name='Поколение')
     site_name = models.TextField(verbose_name='Наименование на сайте')
+    source = models.CharField(
+        max_length=10, choices=SOURCE_CHOICES, default=SOURCE_1C, db_index=True, verbose_name='Откуда',
+        help_text='Подбор по наименованию живёт, пока 1С не пришлёт машины этого товара.',
+    )
     updated_at = models.DateTimeField('Дата изменения', auto_now=True)
 
     class Meta:

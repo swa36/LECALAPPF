@@ -118,6 +118,7 @@ class GenerationAdmin(ReadOnlyAdmin):
 
 @admin.register(Applicability)
 class ApplicabilityAdmin(ReadOnlyAdmin):
-    list_display = ['site_name', 'product', 'generation']
+    list_display = ['site_name', 'product', 'generation', 'source']
+    list_filter = ['source']
     search_fields = ['site_name', 'product__article_1C', 'product__name']
     inlines = [ApplicabilityImageInline]

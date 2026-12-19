@@ -79,6 +79,11 @@ def _get_generation(entry, car_model: CarModel) -> tuple[Generation, bool]:
         "years": entry.get("years") or format_years(int(entry["year_from"]), int(entry["year_to"]), in_production),
     }
     generation = Generation.objects.filter(uuid_1C=entry["generation_id"]).first()
+    if generation is None and values["avito_id"]:
+        # Поколение уже заведено подбором по каталогу Авито: 1С забирает его себе, страница та же.
+        generation = Generation.objects.filter(avito_id=values["avito_id"]).first()
+        if generation is not None:
+            values["uuid_1C"] = uuid.UUID(str(entry["generation_id"]))
     if generation is None:
         slug = unique_slug(Generation, values["name"] or str(values["year_from"]), car_model=car_model)
         return Generation.objects.create(uuid_1C=entry["generation_id"], slug=slug, **values), True
@@ -118,7 +123,11 @@ def _existing_link(product, link_id):
 
 
 def sync_applicability(product, items: list[dict]) -> SyncResult:
-    """Приводит связки товара к списку `applicability` из 1С."""
+    """Приводит связки товара к списку `applicability` из 1С.
+
+    Непустой список заменяет все связки товара, в том числе подобранные по наименованию;
+    пустой удаляет только связки из 1С.
+    """
     result = SyncResult()
     seen = set()
     with transaction.atomic():
@@ -143,12 +152,14 @@ def sync_applicability(product, items: list[dict]) -> SyncResult:
             if link is None:
                 link = Applicability.objects.create(
                     uuid_1C=entry["id"], product=product, generation=generation, site_name=site_name,
+                    source=Applicability.SOURCE_1C,
                 )
                 result.created += 1
             else:
                 link_changed = _assign(link, {
                     "uuid_1C": uuid.UUID(str(entry["id"])),
                     "product": product, "generation": generation, "site_name": site_name,
+                    "source": Applicability.SOURCE_1C,
                 })
                 if link_changed:
                     link.save()
@@ -159,6 +170,9 @@ def sync_applicability(product, items: list[dict]) -> SyncResult:
                 result.generations.append(generation)
 
         stale = product.applicability.exclude(pk__in=seen)
+        if not items:
+            # 1С ещё не заполнила машины товара: подбор по наименованию остаётся на сайте.
+            stale = stale.exclude(source=Applicability.SOURCE_AVITO)
         result.deleted = stale.count()
         stale.delete()
     return result

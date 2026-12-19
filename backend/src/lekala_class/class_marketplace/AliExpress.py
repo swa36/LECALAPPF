@@ -140,6 +140,14 @@ class AliExpress(BaseMarketPlace):
             return False
         if 'data' in response or response.get('success') is True:
             return True
+        # Удаление Ali подтверждает так: {'group_id': ..., 'results': []};
+        # пустой список — успех, а записи в нём должны быть все с ok=True.
+        results = response.get('results')
+        if 'group_id' in response and isinstance(results, list):
+            return all(
+                isinstance(item, dict) and item.get('ok') is True
+                for item in results
+            )
         result = response.get('result')
         return result is True or (
             isinstance(result, dict) and result.get('success') is True

@@ -179,6 +179,22 @@ class AliExpressReconciliationTests(TestCase):
     def test_delete_accepts_success_response_without_data(self, request):
         self.assertTrue(AliExpress().delete_products(['1']))
 
+    @patch.object(
+        AliExpress, '_request',
+        return_value={'group_id': '1204027283', 'results': []},
+    )
+    def test_delete_accepts_group_response_with_empty_results(self, request):
+        # Так Ali на деле отвечает на успешное удаление (прод, 2026-12-19).
+        self.assertTrue(AliExpress().delete_products(['1']))
+
+    @patch.object(AliExpress, '_request')
+    def test_delete_rejects_group_response_with_failed_result(self, request):
+        for results in ([{'ok': False}], [{'ok': True}, {}], ['malformed']):
+            with self.subTest(results=results):
+                request.return_value = {'group_id': '1', 'results': results}
+                with redirect_stdout(StringIO()):
+                    self.assertFalse(AliExpress().delete_products(['1']))
+
     @patch.object(AliExpress, '_request', return_value={'message': 'denied'})
     def test_delete_logs_rejected_api_response(self, request):
         output = StringIO()

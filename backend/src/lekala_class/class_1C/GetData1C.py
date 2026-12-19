@@ -305,6 +305,15 @@ class GetData1C(ExChange1C):
 
                     apply_vehicle_data(product, item, async_images=async_images)
 
+                # Фото товара в архиве удаляются (catalog/archive_images.py) и не
+                # качаются. Вернулся товар из архива — версия в 1С могла не
+                # смениться, поэтому качаем и тогда, когда фото в 1С есть,
+                # а на сайте их нет.
+                needs_images = not product.is_archive and (
+                    should_refresh_details
+                    or (product.main_img_uuid and not product.images.exists())
+                )
+                if needs_images:
                     if async_images:
                         from catalog.tasks import update_product_images
 

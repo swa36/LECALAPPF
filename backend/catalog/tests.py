@@ -642,3 +642,128 @@ class GetData1COrchestratorTest(TestCase):
 
         get_data_1C()
         chord_mock.assert_not_called()
+
+
+def _product(code, *, archive=False, version="v1", **extra):
+    category = Category.objects.get_or_create(
+        uuid_1C="ab1b2aba-a0c8-11ee-8400-00155d46f78d", defaults={"name": "Категория"}
+    )[0]
+    return Product.objects.create(
+        uuid_1C=extra.pop("uuid", None) or f"00000000-0000-0000-0000-{abs(hash(code)) % 10**12:012d}",
+        main_img_uuid="f5a159fc-a7fb-11ef-8a72-00155d46f78d",
+        article_1C=code, code_1C=code, data_version=version, name=code,
+        description="", category=category, is_archive=archive, **extra,
+    )
+
+
+def _add_image(product, filename="main_1.jpg"):
+    from django.core.files.base import ContentFile
+    from catalog.models import Images
+
+    img = Images.objects.create(product=product, filename=filename, main=True)
+    img.image.save(filename, ContentFile(b"jpg"), save=True)
+    return img
+
+
+class PurgeArchivedImagesTest(TestCase):
+    def setUp(self):
+        self.media = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=self.media))
+
+    def _folder(self, code):
+        from pathlib import Path
+
+        return Path(self.media) / "img" / code
+
+    def test_archived_product_loses_images_and_folder(self):
+        from catalog.archive_images import purge_archived_images
+
+        archived = _product("AA-1", archive=True)
+        _add_image(archived)
+        active = _product("AA-2")
+        _add_image(active)
+
+        self.assertEqual(purge_archived_images(), 1)
+
+        self.assertFalse(archived.images.exists())
+        self.assertFalse(self._folder("AA-1").exists())
+        self.assertTrue(active.images.exists())
+        self.assertTrue((self._folder("AA-2") / "main_1.jpg").exists())
+
+    def test_leftover_folder_of_archived_product_is_removed(self):
+        from catalog.archive_images import purge_archived_images
+
+        _product("AA-3", archive=True)
+        self._folder("AA-3").mkdir(parents=True)
+        (self._folder("AA-3") / "old.jpg").write_bytes(b"jpg")
+
+        purge_archived_images()
+
+        self.assertFalse(self._folder("AA-3").exists())
+
+    def test_blank_code_never_removes_whole_img_folder(self):
+        from catalog.archive_images import purge_archived_images
+
+        _product(" ", archive=True)
+        _add_image(_product("AA-4"))
+
+        purge_archived_images()
+
+        self.assertTrue((self._folder("AA-4") / "main_1.jpg").exists())
+
+    def test_after_catalog_update_purges_archived_images(self):
+        import catalog.tasks as t
+
+        with patch.object(t, "update_remains_wb"), patch.object(t, "update_stock_ali"), \
+                patch.object(t, "purge_archived_images") as purge:
+            t.after_catalog_update()
+        purge.assert_called_once_with()
+
+
+class CatalogImagesRefetchTest(TestCase):
+    """Фото товара в архиве удалены; вернулся — фото снова качаются из 1С."""
+
+    _item = GetData1CCatalogStockTest._item
+
+    def setUp(self):
+        GetData1CCatalogStockTest.setUp(self)
+        self.enterContext(override_settings(MEDIA_ROOT=self.enterContext(TemporaryDirectory())))
+
+    def _existing(self, **kwargs):
+        item = self._item()
+        return item, _product(item["code"], uuid=item["ref_key"], version=item["data_version"], **kwargs)
+
+    def test_active_product_without_images_refetches_them(self):
+        item, _ = self._existing()
+        with patch.object(self.data, "get_img") as get_img:
+            self.data.set_catalog_data_stock([item])
+        get_img.assert_called_once()
+
+    def test_product_returned_from_archive_refetches_images(self):
+        item, _ = self._existing(archive=True)
+        item["deletion_mark"] = False
+        with patch.object(self.data, "get_img") as get_img:
+            self.data.set_catalog_data_stock([item])
+        get_img.assert_called_once()
+
+    def test_unchanged_product_with_images_is_not_refetched(self):
+        item, product = self._existing()
+        _add_image(product)
+        with patch.object(self.data, "get_img") as get_img:
+            self.data.set_catalog_data_stock([item])
+        get_img.assert_not_called()
+
+    def test_archived_product_does_not_download_images(self):
+        item = self._item()
+        item["deletion_mark"] = True
+        with patch.object(self.data, "get_img") as get_img:
+            self.data.set_catalog_data_stock([item])
+        get_img.assert_not_called()
+
+    def test_product_without_picture_in_1c_is_not_refetched(self):
+        item, product = self._existing()
+        Product.objects.filter(pk=product.pk).update(main_img_uuid=None)
+        item["picture_file_key"] = None
+        with patch.object(self.data, "get_img") as get_img:
+            self.data.set_catalog_data_stock([item])
+        get_img.assert_not_called()

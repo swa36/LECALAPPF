@@ -7,6 +7,7 @@ from django.db.models import Q
 from src.lekala_class.class_1C.ExChange1C import ExChange1C
 from src.lekala_class.class_1C.GetData1C import GetData1C
 from catalog.models import Product, Images
+from catalog.archive_images import purge_archived_images
 from ozon.tasks import update_remains_ozon
 from wildberries.tasks import update_remains_wb
 from yamarket.tasks import sent_stock_ya
@@ -45,6 +46,7 @@ def process_catalog_chunk(chunk):
 
 @shared_task
 def after_catalog_update(results=None):
+    purge_archived_images()
     # update_remains_ozon.delay()
     update_remains_wb.delay()
     # sent_stock_ya.delay()

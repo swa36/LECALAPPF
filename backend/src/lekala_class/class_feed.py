@@ -156,6 +156,10 @@ class CreatorFeed:
         delivery = ET.SubElement(offer, 'Delivery')
         for method in ['ПВЗ', 'Курьер', 'Постамат']:
             ET.SubElement(delivery, 'Option').text = method
+        # Фид остатков (avito_stock.xml): <item><id>Id объявления</id><stock>остаток</stock></item>.
+        item = ET.SubElement(self.offers, 'item')
+        ET.SubElement(item, 'id').text = str(data['id'])
+        ET.SubElement(item, 'stock').text = str(data['quantity_items'])
 
     def _feed_for_yandex_vk(self, offer, data):
         offer.set('available', 'true' if data['quantity_items'] > 0 else 'false')

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkoutEmailCandidate, checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutFields } from '../app/utils/checkout.ts'
+import {
+  checkoutEmailCandidate, checkoutErrors, checkoutErrorStep, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout,
+  validateDelivery, type CheckoutFields,
+} from '../app/utils/checkout.ts'
 import { openCloudPaymentsWidget } from '../app/utils/cloudpayments.ts'
 
 const form: CheckoutFields = {
@@ -37,7 +40,7 @@ for (const [field, value] of [
   })
 }
 
-for (const inn of ['', '12345678901', 'abcdefghij']) {
+for (const inn of ['', '12345678901', 'abcdefghij', '1234567890', '402916149468']) {
   test(`оформление счёта: отклоняет ИНН «${inn}»`, () => {
     const errors = validateCheckout({ ...form, payment_method: 'invoice', inn })
     assert.deepEqual(Object.keys(errors), ['inn'])
@@ -74,7 +77,7 @@ test('оформление: принимает заполненную форму
 
 test('оформление: принимает счёт с самовывозом и десятизначным ИНН без согласия на чек', () => {
   assert.deepEqual(validateCheckout({
-    ...form, payment_method: 'invoice', inn: '4029161494', receipt_consent: false, delivery: { method: 'pickup' },
+    ...form, payment_method: 'invoice', inn: '4028001234', receipt_consent: false, delivery: { method: 'pickup' },
   }), {})
 })
 
@@ -142,4 +145,17 @@ test('checkoutEmailCandidate checks only complete addresses, case-insensitively'
   assert.equal(checkoutEmailCandidate(' Buyer@Example.com '), 'buyer@example.com')
   assert.equal(checkoutEmailCandidate('buyer@exa'), '')
   assert.equal(checkoutEmailCandidate(''), '')
+})
+
+test('оформление: способ получения обязателен', () => {
+  assert.deepEqual(Object.keys(validateDelivery(null)), ['delivery.method'])
+  assert.deepEqual(validateDelivery({ method: 'pickup' }), {})
+})
+
+test('ошибка сервера открывает шаг, где её поле', () => {
+  assert.equal(checkoutErrorStep({ phone: 'x', inn: 'y' }), 1)
+  assert.equal(checkoutErrorStep({ 'delivery.city_guid': 'x', inn: 'y' }), 2)
+  assert.equal(checkoutErrorStep({ inn: 'x' }), 3)
+  assert.equal(checkoutErrorStep({ form: 'x' }), 3)
+  assert.equal(checkoutErrorStep({}), null)
 })

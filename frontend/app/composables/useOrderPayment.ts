@@ -49,3 +49,8 @@ export function useLoginEmail() {
 export function useCheckoutAccountCreated() {
   return useState<boolean>('checkout-account-created', () => false)
 }
+
+/** Прежние цены позиций, когда при оформлении сервер сообщил, что цены изменились: id позиции → цена за штуку. */
+export function useCartOldPrices() {
+  return useState<Record<number, number>>('cart-old-prices', () => ({}))
+}

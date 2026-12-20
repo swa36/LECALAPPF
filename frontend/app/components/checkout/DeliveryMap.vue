@@ -4,7 +4,6 @@ type YEvent = { get: (name: string) => unknown }
 type YEvents = { add: (name: string, callback: (event: YEvent) => void) => void }
 type YMap = {
   geoObjects: { add: (object: unknown) => void, remove: (object: unknown) => void }
-  behaviors: { disable: (name: string) => void }
   container: { fitToViewport: () => void }
   events: YEvents
   setBounds: (bounds: number[][], options?: object) => Promise<void>
@@ -171,8 +170,7 @@ onMounted(async () => {
       zoom: props.center ? 11 : 4,
       controls: ['zoomControl', 'geolocationControl', 'fullscreenControl'],
     }, { suppressMapOpenBlock: true, yandexMapDisablePoiInteractivity: true })
-    // Колесо мыши прокручивает страницу оформления, а не карту; масштаб — кнопками или щипком.
-    map.behaviors.disable('scrollZoom')
+    // Колесо мыши над картой масштабирует её (просьба владельца, 2026-12-21); вне карты прокручивает страницу.
     status.value = 'ready'
     resize = new ResizeObserver(() => map?.container.fitToViewport())
     resize.observe(container.value)

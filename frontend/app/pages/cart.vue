@@ -11,6 +11,7 @@ if (import.meta.server) useResponseHeader('Cache-Control').value = 'private, no-
 const app = useNuxtApp()
 const variants = useImageVariants()
 const { cart, load, loadSession, remove, setQuantity } = useCart()
+const oldPrices = useCartOldPrices()
 const pending = ref(false)
 const message = ref('')
 
@@ -31,6 +32,7 @@ async function changeCart(action: () => Promise<unknown>) {
   if (pending.value) return
   pending.value = true
   message.value = ''
+  oldPrices.value = {}
   try {
     await action()
   } catch (error) {
@@ -78,7 +80,10 @@ if (import.meta.server || app.isHydrating) {
 
     <template v-if="cart?.items.length">
       <ul class="cart-items">
-        <li v-for="item in cart.items" :key="item.id" class="cart-item" :class="{ 'cart-item-unavailable': !item.available }">
+        <li
+          v-for="item in cart.items" :key="item.id" class="cart-item"
+          :class="{ 'cart-item-unavailable': !item.available, 'cart-item-repriced': oldPrices[item.id] !== undefined }"
+        >
           <div class="cart-photo">
             <img
               v-if="item.image"
@@ -93,7 +98,13 @@ if (import.meta.server || app.isHydrating) {
             <NuxtLink :to="item.path" class="cart-item-name">{{ item.name }}</NuxtLink>
             <p class="cart-item-meta">Арт. {{ item.article }}</p>
             <p v-if="!item.available" class="cart-item-meta">Недоступен для заказа</p>
-            <p v-else class="cart-item-meta">{{ formatCartPrice(item.unit_price) }} за шт.</p>
+            <p v-else class="cart-item-meta">
+              <template v-if="oldPrices[item.id] !== undefined">
+                <s class="cart-old-price">{{ formatCartPrice(oldPrices[item.id]!) }}</s>
+                <b class="cart-new-price">{{ formatCartPrice(item.unit_price) }}</b> за шт., цена изменилась
+              </template>
+              <template v-else>{{ formatCartPrice(item.unit_price) }} за шт.</template>
+            </p>
           </div>
           <div class="cart-quantity">
             <v-btn
@@ -139,7 +150,7 @@ if (import.meta.server || app.isHydrating) {
       </ul>
 
       <div class="cart-total">
-        <span>Итого</span>
+        <span>Товары на сумму</span>
         <strong>{{ formatCartPrice(cart.total) }}</strong>
       </div>
 
@@ -160,6 +171,11 @@ if (import.meta.server || app.isHydrating) {
 </template>
 
 <style scoped>
+.cart-page {
+  max-width: 860px;
+  margin-inline: auto;
+}
+
 .cart-heading {
   margin-bottom: 20px;
   font-size: clamp(1.5rem, 3vw, 2rem);
@@ -189,6 +205,19 @@ if (import.meta.server || app.isHydrating) {
 .cart-item-unavailable {
   background: rgb(var(--v-theme-chip));
   color: rgb(var(--v-theme-muted));
+}
+
+.cart-item-repriced {
+  border-color: rgb(var(--v-theme-warning));
+  box-shadow: 0 0 0 1px rgb(var(--v-theme-warning));
+}
+
+.cart-old-price {
+  margin-inline-end: 4px;
+}
+
+.cart-new-price {
+  color: rgb(var(--v-theme-on-surface));
 }
 
 .cart-photo {

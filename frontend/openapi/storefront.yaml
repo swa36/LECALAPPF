@@ -1853,7 +1853,12 @@ components:
         registered:
           type: boolean
           description: Адрес уже зарегистрирован — гостю нужно войти.
+        can_register:
+          type: boolean
+          description: С этой почтой после заказа откроется личный кабинет; иначе
+            (406-ФЗ) заказ оформится без кабинета.
       required:
+      - can_register
       - registered
     City:
       type: object
@@ -1937,13 +1942,9 @@ components:
           type: string
           maxLength: 40
         inn:
+          type: string
           nullable: true
-          oneOf:
-          - type: string
-            pattern: ^[0-9]{10}(?:[0-9]{2})?$
-            maxLength: 12
-          - type: string
-            maxLength: 0
+          maxLength: 12
         organization:
           type: string
           nullable: true
@@ -1974,6 +1975,8 @@ components:
           type: boolean
         personal_data_consent:
           type: boolean
+          description: Обязательно, если покупатель ещё не давал согласие (см. personal_data_consent
+            в профиле).
       required:
       - delivery
       - email
@@ -1982,7 +1985,6 @@ components:
       - idempotency_key
       - last_name
       - payment_method
-      - personal_data_consent
       - phone
     Crumb:
       type: object
@@ -2473,12 +2475,18 @@ components:
         price_type_label:
           type: string
           readOnly: true
+        personal_data_consent:
+          type: boolean
+          readOnly: true
+          description: 'Согласие на обработку данных по действующей политике уже дано:
+            при заказе не спрашиваем.'
       required:
       - email
       - first_name
       - inn
       - last_name
       - organization
+      - personal_data_consent
       - phone
       - price_type
       - price_type_label
@@ -2697,13 +2705,9 @@ components:
           type: string
           maxLength: 40
         inn:
+          type: string
           nullable: true
-          oneOf:
-          - type: string
-            pattern: ^[0-9]{10}(?:[0-9]{2})?$
-            maxLength: 12
-          - type: string
-            maxLength: 0
+          maxLength: 12
         organization:
           type: string
           nullable: true
@@ -3224,13 +3228,9 @@ components:
           type: string
           maxLength: 40
         inn:
+          type: string
           nullable: true
-          oneOf:
-          - type: string
-            pattern: ^[0-9]{10}(?:[0-9]{2})?$
-            maxLength: 12
-          - type: string
-            maxLength: 0
+          maxLength: 12
         organization:
           type: string
           nullable: true

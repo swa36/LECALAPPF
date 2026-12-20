@@ -8,6 +8,8 @@ from django.utils import timezone
 
 from delivery.destination import COUNTRY_CHOICES, DOMESTIC
 
+from .inn import validate_inn
+
 
 PRICE_TYPES = ("retail_price", "wholesale_price", "wholesale_price_2", "wholesale_price_3")
 PRICE_TYPE_CHOICES = tuple(zip(PRICE_TYPES, ("Розничный", "Оптовый", "Оптовый 2", "Оптовый 3"), strict=True))
@@ -22,8 +24,7 @@ class Customer(models.Model):
     phone = models.CharField("Телефон", max_length=16, blank=True)
     type_price = models.CharField("Тип цены", max_length=20, choices=PRICE_TYPE_CHOICES, default="retail_price")
     inn = models.CharField(
-        "ИНН", max_length=12, blank=True, null=True,
-        validators=[RegexValidator(r"\A[0-9]{10}(?:[0-9]{2})?\Z", "ИНН должен содержать 10 или 12 цифр.")],
+        "ИНН", max_length=12, blank=True, null=True, validators=[validate_inn],
     )
     organization = models.CharField("Организация", max_length=255, blank=True, null=True)
     personal_data_consent_at = models.DateTimeField("Дата согласия на обработку персональных данных", blank=True, null=True)
@@ -205,7 +206,7 @@ class InvoiceSettings(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
     company_name = models.CharField("Получатель", max_length=255)
     inn = models.CharField(
-        "ИНН", max_length=12, validators=[RegexValidator(r"\A[0-9]{10}(?:[0-9]{2})?\Z")],
+        "ИНН", max_length=12, validators=[validate_inn],
     )
     kpp = models.CharField("КПП", max_length=9, blank=True, validators=[RegexValidator(r"\A[0-9]{9}\Z")])
     address = models.CharField("Адрес", max_length=500)

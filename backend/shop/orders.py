@@ -25,7 +25,7 @@ from delivery.views import POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAIL
 from .accounts import (
     AccountEmailSerializer, AccountErrorSerializer, AccountRateThrottle, AccountView, LOGIN_REQUIRED, ProfileSerializer,
     EMAIL_REGISTERED_AT_CHECKOUT, EmailRegisteredErrorSerializer, create_customer_account, email_registered,
-    generate_password, send_welcome_email,
+    generate_password, has_personal_data_consent, record_personal_data_consent, send_welcome_email,
 )
 from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart, merge_guest_cart
 from .email_domains import is_allowed_email_domain
@@ -81,14 +81,16 @@ class CreateSiteOrderSerializer(ProfileSerializer, AccountEmailSerializer):
         max_digits=24, decimal_places=2, min_value=ZERO, help_text="Ожидаемая сумма товаров — к оплате; доставка оплачивается при получении.",
     )
     receipt_consent = serializers.BooleanField(required=False)
-    personal_data_consent = serializers.BooleanField()
-
-    def validate_personal_data_consent(self, value):
-        if not value:
-            raise serializers.ValidationError("Подтвердите согласие на обработку персональных данных.")
-        return value
+    personal_data_consent = serializers.BooleanField(
+        required=False, help_text="Обязательно, если покупатель ещё не давал согласие (см. personal_data_consent в профиле).",
+    )
 
     def validate(self, attrs):
+        request = self.context.get("request")
+        if not attrs.get("personal_data_consent") and not has_personal_data_consent(getattr(request, "user", None)):
+            raise serializers.ValidationError(
+                {"personal_data_consent": "Подтвердите согласие на обработку персональных данных."},
+            )
         if attrs["payment_method"] == SiteOrder.PaymentMethod.INVOICE:
             errors = {field: "Заполните это поле для выставления счёта."
                       for field in ("inn", "organization") if not attrs.get(field)}
@@ -293,7 +295,7 @@ class SiteOrdersView(SiteOrderView):
     })
     @transaction.atomic
     def post(self, request):
-        serializer = CreateSiteOrderSerializer(data=request.data)
+        serializer = CreateSiteOrderSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         cart = get_cart(request, create=False, for_update=True)
@@ -323,11 +325,13 @@ class SiteOrdersView(SiteOrderView):
 
         user = request.user if request.user.is_authenticated else None
         now = timezone.now()
+        # Согласие даётся один раз: у вошедшего покупателя оно уже в профиле, иначе — галочка в этом заказе.
+        consent_at = now if data.get("personal_data_consent") else user.customer.personal_data_consent_at
         contact = {field: data.get(field) for field in ("first_name", "last_name", "email", "phone", "inn", "organization")}
         order, created = SiteOrder.objects.get_or_create(idempotency_key=key, defaults={
             **contact, **delivery, "user": user, "guest_cart_token": cart.token if user is None else None,
             "goods_total": goods_total, "total": total, "payment_method": data["payment_method"],
-            "comment": data.get("comment", ""), "personal_data_consent_at": now,
+            "comment": data.get("comment", ""), "personal_data_consent_at": consent_at,
             "receipt_consent_at": now if data.get("receipt_consent") else None,
         })
         if not created:
@@ -345,6 +349,8 @@ class SiteOrdersView(SiteOrderView):
         ])
         cart.items.all().delete()
         cart.save(update_fields=["updated_at"])
+        if user is not None and data.get("personal_data_consent") and not has_personal_data_consent(user):
+            record_personal_data_consent(user, now)
         if order.payment_method == SiteOrder.PaymentMethod.INVOICE:
             if user is not None:
                 _fill_missing_company(order)

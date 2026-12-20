@@ -381,6 +381,7 @@ class SiteOrderTests(TestCase):
         cases = [
             ({"receipt_consent": False}, {"receipt_consent"}),
             ({"payment_method": "invoice"}, {"inn", "organization"}),
+            ({"payment_method": "invoice", "inn": "7707083894", "organization": "ООО Ромашка"}, {"inn"}),
             ({"personal_data_consent": False}, {"personal_data_consent"}),
             ({"delivery": {"method": "courier"}}, {"delivery"}),
         ]
@@ -411,6 +412,47 @@ class SiteOrderTests(TestCase):
             user, "7707083893", "ООО Ромашка", Decimal("1601.50"),
         ))
         self.assertIsNone(order.receipt_consent_at)
+
+    def test_personal_data_consent_is_asked_once_per_policy_revision(self):
+        from django.utils import timezone
+
+        from shop.accounts import current_policy_revision
+
+        user = User.objects.create_user(username="customer@example.ru")
+        customer = Customer.objects.create(user=user)
+        self.client.force_login(user)
+        payload = {key: value for key, value in self.payload.items() if key != "personal_data_consent"}
+        self.add_item()
+        # Согласия в профиле нет — без галочки заказ не оформляется.
+        response = self.post_order(payload)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("personal_data_consent", response.json())
+        self.assertFalse(self.client.get("/api/v1/account/me/").json()["personal_data_consent"])
+
+        first = self.created_order(self.post_order())
+        customer.refresh_from_db()
+        self.assertEqual(customer.personal_data_consent_at, first.personal_data_consent_at)
+        self.assertEqual(customer.policy_revision, current_policy_revision())
+        self.assertTrue(self.client.get("/api/v1/account/me/").json()["personal_data_consent"])
+
+        # Дальше — без галочки, в заказе дата согласия из профиля.
+        self.add_item()
+        second = self.created_order(self.post_order({**payload, "idempotency_key": str(uuid4())}))
+        self.assertEqual(second.personal_data_consent_at, customer.personal_data_consent_at)
+
+        # Новая редакция политики — спрашиваем снова.
+        Customer.objects.filter(pk=customer.pk).update(policy_revision=timezone.now().isoformat())
+        self.add_item()
+        response = self.post_order({**payload, "idempotency_key": str(uuid4())})
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("personal_data_consent", response.json())
+
+    def test_guest_always_confirms_personal_data_consent(self):
+        self.add_item()
+        payload = {key: value for key, value in self.payload.items() if key != "personal_data_consent"}
+        response = self.post_order(payload)
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("personal_data_consent", response.json())
 
     def test_only_new_invoice_schedules_immediate_exchange_after_commit(self):
         self.add_item()

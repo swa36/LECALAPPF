@@ -1,5 +1,6 @@
 import type { components } from '~/types/api'
 import { formatCartPrice } from './cart.ts'
+import { checkInn } from './inn.ts'
 import { normalizePhone, PHONE_ERROR } from './phone.ts'
 
 type DeliveryMethod = components['schemas']['MethodEnum']
@@ -42,7 +43,6 @@ export type CheckoutFields = {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const INN = /^\d{10}(\d{2})?$/
 
 export type CheckoutEmailStatus = 'idle' | 'checking' | 'available' | 'registered' | 'error'
 
@@ -62,36 +62,68 @@ function blank(value: string | undefined) {
 /** Номер России, Казахстана или Беларуси для сервера или '' для неполного ввода. */
 export const phoneDigits = normalizePhone
 
-/** Ошибки формы оформления: ключ — поле (у доставки `delivery.<поле>`), значение — текст. */
-export function validateCheckout(form: CheckoutFields): Record<string, string> {
+export type CheckoutStep = 1 | 2 | 3
+
+/** Шаг 1 — контакты. */
+export function validateContacts(form: Pick<CheckoutFields, 'first_name' | 'last_name' | 'email' | 'phone'>): Record<string, string> {
   const errors: Record<string, string> = {}
-  if (blank(form.last_name)) errors.last_name = 'Укажите фамилию.'
-  if (blank(form.first_name)) errors.first_name = 'Укажите имя.'
   if (blank(form.email)) errors.email = 'Укажите e-mail.'
   else if (!EMAIL.test(form.email.trim())) errors.email = 'Проверьте e-mail.'
   if (!phoneDigits(form.phone)) errors.phone = PHONE_ERROR
+  if (blank(form.first_name)) errors.first_name = 'Укажите имя.'
+  if (blank(form.last_name)) errors.last_name = 'Укажите фамилию.'
+  return errors
+}
+
+/** Шаг 2 — получение. Ключи — `delivery.<поле>`. */
+export function validateDelivery(delivery: CheckoutDelivery | null): Record<string, string> {
+  const errors: Record<string, string> = {}
+  if (!delivery) {
+    errors['delivery.method'] = 'Выберите способ получения.'
+    return errors
+  }
+  if (delivery.method === 'pickup') return errors
+  if (blank(delivery.city_guid)) errors['delivery.city_guid'] = 'Выберите город из подсказок.'
+  if (blank(delivery.city)) errors['delivery.city'] = 'Укажите город.'
+  if (blank(delivery.provider)) errors['delivery.provider'] = 'Выберите способ получения.'
+  if (delivery.method === 'courier' && blank(delivery.address)) errors['delivery.address'] = 'Укажите адрес доставки.'
+  if (delivery.method === 'point' && blank(delivery.point_code) && blank(delivery.point_address)) {
+    if (delivery.point_address === undefined) errors['delivery.point_code'] = 'Выберите пункт выдачи.'
+    else errors['delivery.point_address'] = 'Укажите адрес пункта выдачи.'
+  }
+  return errors
+}
+
+/** Шаг 3 — оплата: реквизиты для счёта и согласия. */
+export function validatePayment(
+  form: Pick<CheckoutFields, 'inn' | 'organization' | 'payment_method' | 'personal_data_consent' | 'receipt_consent'>,
+): Record<string, string> {
+  const errors: Record<string, string> = {}
   if (form.payment_method === 'invoice') {
-    if (!INN.test(form.inn.trim())) errors.inn = 'ИНН — 10 или 12 цифр.'
+    const inn = checkInn(form.inn)
+    if (!inn.ok) errors.inn = inn.error
     if (blank(form.organization)) errors.organization = 'Укажите название организации.'
   }
-
-  const delivery = form.delivery
-  if (delivery.method !== 'pickup') {
-    if (blank(delivery.city_guid)) errors['delivery.city_guid'] = 'Выберите город из подсказок.'
-    if (blank(delivery.city)) errors['delivery.city'] = 'Укажите город.'
-    if (blank(delivery.provider)) errors['delivery.provider'] = 'Выберите транспортную компанию.'
-    if (delivery.method === 'courier' && blank(delivery.address)) errors['delivery.address'] = 'Укажите адрес доставки.'
-    if (delivery.method === 'point' && blank(delivery.point_code) && blank(delivery.point_address)) {
-      if (delivery.point_address === undefined) errors['delivery.point_code'] = 'Выберите пункт выдачи.'
-      else errors['delivery.point_address'] = 'Укажите адрес пункта выдачи.'
-    }
-  }
-
+  if (!form.personal_data_consent) errors.personal_data_consent = 'Подтвердите согласие на обработку персональных данных.'
   if (form.payment_method === 'card' && !form.receipt_consent) {
     errors.receipt_consent = 'Подтвердите согласие на получение чека.'
   }
-  if (!form.personal_data_consent) errors.personal_data_consent = 'Подтвердите согласие на обработку персональных данных.'
   return errors
+}
+
+/** Ошибки формы оформления: ключ — поле (у доставки `delivery.<поле>`), значение — текст. */
+export function validateCheckout(form: CheckoutFields): Record<string, string> {
+  return { ...validateContacts(form), ...validateDelivery(form.delivery), ...validatePayment(form) }
+}
+
+const CONTACT_FIELDS = new Set(['first_name', 'last_name', 'email', 'phone'])
+
+/** Шаг, который надо открыть, чтобы покупатель увидел ошибку поля. */
+export function checkoutErrorStep(errors: Record<string, string>): CheckoutStep | null {
+  const keys = Object.keys(errors)
+  if (keys.some(key => CONTACT_FIELDS.has(key))) return 1
+  if (keys.some(key => key.startsWith('delivery.'))) return 2
+  return keys.length ? 3 : null
 }
 
 function firstMessage(value: unknown): string | undefined {

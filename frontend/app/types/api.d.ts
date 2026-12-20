@@ -833,6 +833,8 @@ export interface components {
         CheckoutEmailStatus: {
             /** @description Адрес уже зарегистрирован — гостю нужно войти. */
             registered: boolean;
+            /** @description С этой почтой после заказа откроется личный кабинет; иначе (406-ФЗ) заказ оформится без кабинета. */
+            can_register: boolean;
         };
         City: {
             country: components["schemas"]["CountryEnum"];
@@ -869,7 +871,7 @@ export interface components {
             first_name: string;
             last_name: string;
             phone: string;
-            inn?: (string) | null;
+            inn?: string | null;
             organization?: string | null;
             /** Format: email */
             email: string;
@@ -884,7 +886,8 @@ export interface components {
              */
             expected_total: number;
             receipt_consent?: boolean;
-            personal_data_consent: boolean;
+            /** @description Обязательно, если покупатель ещё не давал согласие (см. personal_data_consent в профиле). */
+            personal_data_consent?: boolean;
         };
         Crumb: {
             name: string;
@@ -1067,6 +1070,8 @@ export interface components {
             organization: string | null;
             readonly price_type: string;
             readonly price_type_label: string;
+            /** @description Согласие на обработку данных по действующей политике уже дано: при заказе не спрашиваем. */
+            readonly personal_data_consent: boolean;
         };
         /**
          * @description * `pickup` - Самовывоз
@@ -1163,7 +1168,7 @@ export interface components {
             first_name?: string;
             last_name?: string;
             phone?: string;
-            inn?: (string) | null;
+            inn?: string | null;
             organization?: string | null;
         };
         PaymentData: {
@@ -1341,7 +1346,7 @@ export interface components {
             first_name: string;
             last_name: string;
             phone: string;
-            inn?: (string) | null;
+            inn?: string | null;
             organization?: string | null;
             /** Format: email */
             email: string;

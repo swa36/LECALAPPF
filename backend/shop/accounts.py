@@ -70,19 +70,37 @@ def login_username(email):
     return user.username if user is not None else email
 
 
+def current_policy_revision():
+    """Редакция политики конфиденциальности — дата её последнего изменения; '' — страницы нет."""
+    updated_at = StaticPage.objects.filter(slug="policy", is_published=True).values_list("updated_at", flat=True).first()
+    return updated_at.isoformat() if updated_at else ""
+
+
+def has_personal_data_consent(user):
+    """Покупатель уже согласился на обработку данных по действующей редакции политики: при заказе не переспрашиваем."""
+    customer = getattr(user, "customer", None) if user is not None and user.is_authenticated else None
+    return bool(
+        customer is not None and customer.personal_data_consent_at
+        and customer.policy_revision == current_policy_revision(),
+    )
+
+
+def record_personal_data_consent(user, moment):
+    """Согласие из заказа сохраняется в профиле: следующие заказы его не спрашивают."""
+    Customer.objects.update_or_create(user=user, defaults={
+        "personal_data_consent_at": moment, "policy_revision": current_policy_revision(),
+    })
+
+
 def create_customer_account(*, email, password, first_name, last_name, phone, inn=None, organization=None):
     """Покупатель с профилем и согласием на обработку данных; IntegrityError — e-mail уже занят."""
     with transaction.atomic():
         user = User.objects.create_user(
             username=email, email=email, password=password, first_name=first_name, last_name=last_name,
         )
-        policy_updated_at = StaticPage.objects.filter(slug="policy", is_published=True).values_list(
-            "updated_at", flat=True,
-        ).first()
         Customer.objects.create(
             user=user, phone=phone, inn=inn, organization=organization,
-            personal_data_consent_at=timezone.now(),
-            policy_revision=policy_updated_at.isoformat() if policy_updated_at else "",
+            personal_data_consent_at=timezone.now(), policy_revision=current_policy_revision(),
         )
     return user
 
@@ -198,6 +216,12 @@ class MeSerializer(serializers.Serializer):
     organization = serializers.CharField(source="customer.organization", allow_null=True)
     price_type = serializers.SerializerMethodField()
     price_type_label = serializers.SerializerMethodField()
+    personal_data_consent = serializers.SerializerMethodField(
+        help_text="Согласие на обработку данных по действующей политике уже дано: при заказе не спрашиваем.",
+    )
+
+    def get_personal_data_consent(self, user) -> bool:
+        return has_personal_data_consent(user)
 
     def get_phone(self, user) -> str:
         return getattr(getattr(user, "customer", None), "phone", "")
@@ -239,6 +263,9 @@ class AccountErrorSerializer(serializers.Serializer):
 
 class CheckoutEmailStatusSerializer(serializers.Serializer):
     registered = serializers.BooleanField(help_text="Адрес уже зарегистрирован — гостю нужно войти.")
+    can_register = serializers.BooleanField(
+        help_text="С этой почтой после заказа откроется личный кабинет; иначе (406-ФЗ) заказ оформится без кабинета.",
+    )
 
 
 class EmailRegisteredErrorSerializer(serializers.Serializer):
@@ -293,7 +320,8 @@ class CheckoutEmailStatusView(AccountView):
     def post(self, request):
         serializer = AccountEmailSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response({"registered": email_registered(serializer.validated_data["email"])})
+        email = serializer.validated_data["email"]
+        return Response({"registered": email_registered(email), "can_register": is_allowed_email_domain(email)})
 
 
 class LoginView(AccountView):

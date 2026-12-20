@@ -71,7 +71,7 @@ class AccountApiTests(TestCase):
             "inn": None,
             "organization": None,
             "price_type": "retail_price",
-            "price_type_label": "Розничный",
+            "price_type_label": "Розничный", "personal_data_consent": True,
         })
         self.assertEqual(self.client.get(ACCOUNT_API + "me/").json(), response.json())
         self.assertEqual(len(mail.outbox), 1)
@@ -132,8 +132,18 @@ class AccountApiTests(TestCase):
     def test_checkout_email_status_tells_guest_to_log_in(self):
         self.buyer()
         url = ACCOUNT_API + "checkout-email-status/"
-        self.assertEqual(self.client.post(url, {"email": " BUYER@example.ru "}, format="json").json(), {"registered": True})
-        self.assertEqual(self.client.post(url, {"email": "new@example.ru"}, format="json").json(), {"registered": False})
+        self.assertEqual(
+            self.client.post(url, {"email": " BUYER@example.ru "}, format="json").json(),
+            {"registered": True, "can_register": True},
+        )
+        self.assertEqual(
+            self.client.post(url, {"email": "new@example.ru"}, format="json").json(),
+            {"registered": False, "can_register": True},
+        )
+        self.assertEqual(
+            self.client.post(url, {"email": "new@gmail.com"}, format="json").json(),
+            {"registered": False, "can_register": False},
+        )
         self.assertEqual(self.client.post(url, {"email": "не почта"}, format="json").status_code, 400)
 
     def test_checkout_email_status_requires_csrf(self):
@@ -171,12 +181,12 @@ class AccountApiTests(TestCase):
     def test_profile_validates_inn_and_can_clear_organization_details(self):
         user = self.buyer()
         self.client.force_login(user)
-        for inn in ("123456789", "12345678901", "123456789x", "１２３４５６７８９０"):
+        for inn in ("123456789", "12345678901", "123456789x", "１２３４５６７８９０", "1234567890", "123456789012"):
             with self.subTest(inn=inn):
                 response = self.client.patch(ACCOUNT_API + "me/", {"inn": inn}, format="json")
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("inn", response.json())
-        for inn in ("1234567890", "123456789012"):
+        for inn in ("4028001234", "402800123479"):
             with self.subTest(inn=inn):
                 response = self.client.patch(
                     ACCOUNT_API + "me/", {"inn": inn, "organization": " ООО Лекало "}, format="json",
@@ -246,7 +256,7 @@ class AccountApiTests(TestCase):
             "inn": None,
             "organization": None,
             "price_type": "wholesale_price_2",
-            "price_type_label": "Оптовый 2",
+            "price_type_label": "Оптовый 2", "personal_data_consent": False,
         })
         user.refresh_from_db()
         self.assertEqual(user.first_name, "Мария")

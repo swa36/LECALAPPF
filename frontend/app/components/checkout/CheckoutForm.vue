@@ -209,12 +209,6 @@ async function submit(paymentMethod: 'card' | 'invoice') {
         <h2 id="recipient-title" class="checkout-title">Получатель</h2>
         <v-row dense>
           <v-col cols="12" sm="6">
-            <v-text-field v-model="recipient.last_name" label="Фамилия" name="last_name" autocomplete="family-name" maxlength="150" :error-messages="errors.last_name" />
-          </v-col>
-          <v-col cols="12" sm="6">
-            <v-text-field v-model="recipient.first_name" label="Имя" name="first_name" autocomplete="given-name" maxlength="150" :error-messages="errors.first_name" />
-          </v-col>
-          <v-col cols="12" sm="6">
             <v-text-field
               v-model="recipient.email" label="E-mail" name="email" type="email" autocomplete="email" maxlength="254"
               :error="emailStatus === 'registered'" :error-messages="errors.email"
@@ -229,6 +223,12 @@ async function submit(paymentMethod: 'card' | 'invoice') {
               <p class="mb-3">{{ REGISTERED_EMAIL_MESSAGE }}</p>
               <v-btn color="primary" variant="flat" @click="goToLogin">Войти в аккаунт</v-btn>
             </v-alert>
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.first_name" label="Имя" name="first_name" autocomplete="given-name" maxlength="150" :error-messages="errors.first_name" />
+          </v-col>
+          <v-col cols="12" sm="6">
+            <v-text-field v-model="recipient.last_name" label="Фамилия" name="last_name" autocomplete="family-name" maxlength="150" :error-messages="errors.last_name" />
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field v-model="recipient.organization" label="Организация" name="organization" autocomplete="organization" maxlength="255" hint="Нужна для счёта" persistent-hint :error-messages="errors.organization" />

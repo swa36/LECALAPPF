@@ -12,3 +12,9 @@ html .v-btn {
   letter-spacing: normal;
   text-transform: none;
 }
+
+/* Подпись поля с рамкой поднимается над рамкой на ~9px и налезала на текст ошибки поля выше
+   (стандартный зазор Vuetify — 22px). */
+html .v-input:has(.v-field--variant-outlined) > .v-input__details {
+  margin-bottom: 12px;
+}

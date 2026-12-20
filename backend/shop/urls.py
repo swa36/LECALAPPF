@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .accounts import (
+    CheckoutEmailStatusView,
     CsrfView,
     LoginView,
     LogoutView,
@@ -23,6 +24,7 @@ urlpatterns = [
     path("password/reset/", PasswordResetView.as_view(), name="password-reset"),
     path("password/reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("csrf/", CsrfView.as_view(), name="csrf"),
+    path("checkout-email-status/", CheckoutEmailStatusView.as_view(), name="checkout-email-status"),
 ]
 
 cart_patterns = [

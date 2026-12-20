@@ -44,6 +44,17 @@ export type CheckoutFields = {
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const INN = /^\d{10}(\d{2})?$/
 
+export type CheckoutEmailStatus = 'idle' | 'checking' | 'available' | 'registered' | 'error'
+
+export const REGISTERED_EMAIL_MESSAGE =
+  'Этот адрес электронной почты уже зарегистрирован. Пожалуйста, войдите в личный кабинет для оформления заказа.'
+
+/** E-mail гостя для проверки «уже зарегистрирован»: '' — пока не похож на адрес. */
+export function checkoutEmailCandidate(value: string): string {
+  const email = value.trim().toLowerCase()
+  return EMAIL.test(email) ? email : ''
+}
+
 function blank(value: string | undefined) {
   return !value?.trim()
 }

@@ -8,7 +8,9 @@ const route = useRoute()
 const router = useRouter()
 const { login } = useAuth()
 const { errors, pending, submit } = useAccountForm('Не удалось войти. Попробуйте ещё раз.')
-const email = ref('')
+const loginEmail = useLoginEmail()
+const email = ref(loginEmail.value)
+loginEmail.value = ''
 const password = ref('')
 const registrationLink = computed(() => ({
   path: '/register/',

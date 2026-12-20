@@ -3,7 +3,10 @@ import type { components } from '~/types/api'
 import { apiResponseStatus } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
 import { pushEcommerce, ymProductFromCartItem } from '~/utils/ecommerce'
-import { checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutDelivery, type CheckoutFields } from '~/utils/checkout'
+import {
+  checkoutEmailCandidate, checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, REGISTERED_EMAIL_MESSAGE,
+  validateCheckout, type CheckoutDelivery, type CheckoutEmailStatus, type CheckoutFields,
+} from '~/utils/checkout'
 
 type Schemas = components['schemas']
 
@@ -16,6 +19,7 @@ const payment = useOrderPayment()
 const reportPayment = usePaymentGoal()
 const paymentToken = useCheckoutPaymentToken()
 const accountCreated = useCheckoutAccountCreated()
+const loginEmail = useLoginEmail()
 
 const options = ref<Schemas['DeliveryOptions'] | null>(null)
 const publicId = ref<string | null>(null)
@@ -43,6 +47,41 @@ watch(me, (user) => {
   recipient.inn ||= user.inn ?? ''
   recipient.organization ||= user.organization ?? ''
 }, { immediate: true })
+
+// Как в jootoon: гостю с e-mail существующего аккаунта сразу предлагаем войти, заказ без входа не оформляем.
+const emailStatus = ref<CheckoutEmailStatus>('idle')
+const emailBlocked = computed(() => !me.value && (emailStatus.value === 'checking' || emailStatus.value === 'registered'))
+let emailTimer: ReturnType<typeof setTimeout> | undefined
+let emailRequest = 0
+onBeforeUnmount(() => clearTimeout(emailTimer))
+
+watch([() => recipient.email, me], ([value, user]) => {
+  clearTimeout(emailTimer)
+  const request = ++emailRequest
+  const email = checkoutEmailCandidate(value)
+  if (user || !email) {
+    emailStatus.value = 'idle'
+    return
+  }
+  emailStatus.value = 'checking'
+  emailTimer = setTimeout(async () => {
+    try {
+      await api.get<void>('/api/v1/account/csrf/')
+      const { registered } = await api.request<Schemas['CheckoutEmailStatus']>(
+        '/api/v1/account/checkout-email-status/', { method: 'POST', body: { email } },
+      )
+      if (request === emailRequest) emailStatus.value = registered ? 'registered' : 'available'
+    } catch {
+      // Проверка не ответила — заказ не держим: сервер всё равно не пропустит занятый адрес.
+      if (request === emailRequest) emailStatus.value = 'error'
+    }
+  }, 450)
+})
+
+function goToLogin() {
+  loginEmail.value = recipient.email.trim()
+  return navigateTo({ path: '/login/', query: { next: '/cart/' } })
+}
 
 onMounted(async () => {
   try {
@@ -118,7 +157,7 @@ async function payByCard(order: Schemas['SiteOrderCreated']) {
 }
 
 async function submit(paymentMethod: 'card' | 'invoice') {
-  if (pending.value) return
+  if (pending.value || emailBlocked.value) return
   notice.value = ''
   errors.value = validateCheckout(fields(paymentMethod))
   if (Object.keys(errors.value).length) {
@@ -144,7 +183,9 @@ async function submit(paymentMethod: 'card' | 'invoice') {
   } catch (error) {
     const status = apiResponseStatus(error)
     const data = (error as { data?: unknown } | null)?.data
-    if (status === 409 && (data as Schemas['OrderPricesChanged'] | undefined)?.code === 'prices_changed') {
+    if (status === 409 && (data as Schemas['OrderConflict'] | undefined)?.code === 'email_already_registered') {
+      emailStatus.value = 'registered'
+    } else if (status === 409 && (data as Schemas['OrderPricesChanged'] | undefined)?.code === 'prices_changed') {
       cart.value = (data as Schemas['OrderPricesChanged']).cart
       notice.value = 'Цены изменились, проверьте заказ.'
     } else if (status === 400) {
@@ -174,10 +215,20 @@ async function submit(paymentMethod: 'card' | 'invoice') {
             <v-text-field v-model="recipient.first_name" label="Имя" name="first_name" autocomplete="given-name" maxlength="150" :error-messages="errors.first_name" />
           </v-col>
           <v-col cols="12" sm="6">
-            <v-text-field v-model="recipient.email" label="E-mail" name="email" type="email" autocomplete="email" maxlength="254" :error-messages="errors.email" />
+            <v-text-field
+              v-model="recipient.email" label="E-mail" name="email" type="email" autocomplete="email" maxlength="254"
+              :error="emailStatus === 'registered'" :error-messages="errors.email"
+              :hint="emailStatus === 'checking' ? 'Проверяем адрес…' : undefined" :persistent-hint="emailStatus === 'checking'"
+            />
           </v-col>
           <v-col cols="12" sm="6">
             <PhoneField v-model="recipient.phone" :error-messages="errors.phone" />
+          </v-col>
+          <v-col v-if="!me && emailStatus === 'registered'" cols="12">
+            <v-alert type="warning" variant="tonal" role="alert" class="mb-2">
+              <p class="mb-3">{{ REGISTERED_EMAIL_MESSAGE }}</p>
+              <v-btn color="primary" variant="flat" @click="goToLogin">Войти в аккаунт</v-btn>
+            </v-alert>
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field v-model="recipient.organization" label="Организация" name="organization" autocomplete="organization" maxlength="255" hint="Нужна для счёта" persistent-hint :error-messages="errors.organization" />
@@ -252,7 +303,7 @@ async function submit(paymentMethod: 'card' | 'invoice') {
           color="primary"
           size="large"
           :loading="pending === 'card'"
-          :disabled="pending !== null || !options"
+          :disabled="pending !== null || !options || emailBlocked"
           @click="submit('card')"
         >
           Оплатить онлайн
@@ -262,7 +313,7 @@ async function submit(paymentMethod: 'card' | 'invoice') {
           :variant="publicId ? 'outlined' : 'flat'"
           size="large"
           :loading="pending === 'invoice'"
-          :disabled="pending !== null || !options"
+          :disabled="pending !== null || !options || emailBlocked"
           @click="submit('invoice')"
         >
           Получить счёт

@@ -105,6 +105,18 @@ class AccountApiTests(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("phone", response.json())
 
+    def test_checkout_email_status_tells_guest_to_log_in(self):
+        self.buyer()
+        url = ACCOUNT_API + "checkout-email-status/"
+        self.assertEqual(self.client.post(url, {"email": " BUYER@example.com "}, format="json").json(), {"registered": True})
+        self.assertEqual(self.client.post(url, {"email": "new@example.com"}, format="json").json(), {"registered": False})
+        self.assertEqual(self.client.post(url, {"email": "не почта"}, format="json").status_code, 400)
+
+    def test_checkout_email_status_requires_csrf(self):
+        client = APIClient(enforce_csrf_checks=True)
+        response = client.post(ACCOUNT_API + "checkout-email-status/", {"email": "new@example.com"}, format="json")
+        self.assertEqual(response.status_code, 403)
+
     def test_registration_rejects_missing_or_denied_consent(self):
         missing = self.registration()
         del missing["personal_data_consent"]

@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.vary import vary_on_cookie
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from kombu.exceptions import OperationalError
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
@@ -24,7 +24,8 @@ from delivery.views import POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAIL
 
 from .accounts import (
     AccountEmailSerializer, AccountErrorSerializer, AccountRateThrottle, AccountView, LOGIN_REQUIRED, ProfileSerializer,
-    create_customer_account, email_registered, generate_password, send_welcome_email,
+    EMAIL_REGISTERED_AT_CHECKOUT, EmailRegisteredErrorSerializer, create_customer_account, email_registered,
+    generate_password, send_welcome_email,
 )
 from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart, merge_guest_cart
 from .emails import send_order_created_emails
@@ -229,10 +230,9 @@ def _sign_up_guest(request, order):
     """Гость с новым e-mail получает личный кабинет и сразу входит в него; пароль — письмом
     после писем о заказе. Витрина узнаёт о входе, перечитав профиль.
 
-    Если e-mail уже зарегистрирован, заказ остаётся гостевым: войти за владельца без пароля нельзя.
+    Гостя с зарегистрированным e-mail заказ не пропускает раньше (просим войти, как в jootoon);
+    если адрес заняли параллельно, заказ остаётся гостевым — войти за владельца без пароля нельзя.
     """
-    if email_registered(order.email):
-        return
     password = generate_password()
     try:
         user = create_customer_account(
@@ -279,7 +279,15 @@ class SiteOrdersView(SiteOrderView):
 
     @extend_schema(request=CreateSiteOrderSerializer, responses={
         200: SiteOrderCreatedSerializer, 201: SiteOrderCreatedSerializer,
-        400: FIELD_ERRORS, 409: OrderPricesChangedSerializer, 503: UNAVAILABLE,
+        400: FIELD_ERRORS, 503: UNAVAILABLE,
+        409: PolymorphicProxySerializer(
+            component_name="OrderConflict",
+            serializers={
+                "prices_changed": OrderPricesChangedSerializer,
+                "email_already_registered": EmailRegisteredErrorSerializer,
+            },
+            resource_type_field_name="code",
+        ),
     })
     @transaction.atomic
     def post(self, request):
@@ -291,6 +299,11 @@ class SiteOrdersView(SiteOrderView):
         existing = SiteOrder.objects.filter(idempotency_key=key).first()
         if existing is not None:
             return _retry_order(existing, request)
+        if not request.user.is_authenticated and email_registered(data["email"]):
+            return Response(
+                {"code": "email_already_registered", "detail": EMAIL_REGISTERED_AT_CHECKOUT},
+                status=status.HTTP_409_CONFLICT,
+            )
 
         cart_items = cart.items.select_for_update().in_bulk() if cart is not None else {}
         snapshot = cart_snapshot(cart, request.user)

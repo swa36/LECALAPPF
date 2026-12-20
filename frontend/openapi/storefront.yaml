@@ -3,6 +3,48 @@ info:
   title: LEKALA PPF — API витрины
   version: '1'
 paths:
+  /api/v1/account/checkout-email-status/:
+    post:
+      operationId: account_checkout_email_status_create
+      description: 'Проверка e-mail гостя при оформлении заказа: зарегистрированному
+        адресу предлагаем войти.'
+      tags:
+      - account
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountEmail'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AccountEmail'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AccountEmail'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutEmailStatus'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: Ошибки по полям запроса.
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountError'
+          description: Превышен лимит попыток.
   /api/v1/account/csrf/:
     get:
       operationId: account_csrf_retrieve
@@ -968,18 +1010,18 @@ paths:
                 type: object
                 additionalProperties: {}
           description: Ошибки по полям запроса.
-        '409':
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/OrderPricesChanged'
-          description: ''
         '503':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeliveryError'
           description: Доставку сейчас не рассчитать
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderConflict'
+          description: ''
   /api/v1/orders/{number}/:
     get:
       operationId: orders_retrieve
@@ -1800,6 +1842,14 @@ components:
       - name
       - path
       - slug
+    CheckoutEmailStatus:
+      type: object
+      properties:
+        registered:
+          type: boolean
+          description: Адрес уже зарегистрирован — гостю нужно войти.
+      required:
+      - registered
     City:
       type: object
       properties:
@@ -1859,11 +1909,6 @@ components:
           type: integer
       required:
       - code
-    CodeEnum:
-      enum:
-      - prices_changed
-      type: string
-      description: '* `prices_changed` - prices_changed'
     CountryEnum:
       enum:
       - RU
@@ -1983,6 +2028,21 @@ components:
       - maps_enabled
       - maps_key
       - pickup
+    EmailRegisteredError:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/EmailRegisteredErrorCodeEnum'
+        detail:
+          type: string
+      required:
+      - code
+      - detail
+    EmailRegisteredErrorCodeEnum:
+      enum:
+      - email_already_registered
+      type: string
+      description: '* `email_already_registered` - email_already_registered'
     GenerationDetail:
       type: object
       properties:
@@ -2422,6 +2482,15 @@ components:
         * `pickup` - Самовывоз
         * `courier` - Курьер
         * `point` - Пункт выдачи
+    OrderConflict:
+      oneOf:
+      - $ref: '#/components/schemas/OrderPricesChanged'
+      - $ref: '#/components/schemas/EmailRegisteredError'
+      discriminator:
+        propertyName: code
+        mapping:
+          prices_changed: '#/components/schemas/OrderPricesChanged'
+          email_already_registered: '#/components/schemas/EmailRegisteredError'
     OrderDeliveryInput:
       type: object
       properties:
@@ -2471,12 +2540,17 @@ components:
       type: object
       properties:
         code:
-          $ref: '#/components/schemas/CodeEnum'
+          $ref: '#/components/schemas/OrderPricesChangedCodeEnum'
         cart:
           $ref: '#/components/schemas/CartView'
       required:
       - cart
       - code
+    OrderPricesChangedCodeEnum:
+      enum:
+      - prices_changed
+      type: string
+      description: '* `prices_changed` - prices_changed'
     PageDetail:
       type: object
       properties:

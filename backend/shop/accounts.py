@@ -33,6 +33,10 @@ from .pricing import price_field
 
 
 EMAIL_ALREADY_REGISTERED = "Этот e-mail уже зарегистрирован, войдите или восстановите пароль"
+# Как в jootoon: гость с e-mail существующего аккаунта оформляет заказ только после входа.
+EMAIL_REGISTERED_AT_CHECKOUT = (
+    "Этот адрес электронной почты уже зарегистрирован. Пожалуйста, войдите в личный кабинет для оформления заказа."
+)
 INVALID_LOGIN = "Неверный e-mail или пароль"
 INVALID_RESET_LINK = "Ссылка для сброса пароля недействительна или устарела."
 # Россия и Казахстан — +7 и 10 цифр, Беларусь — +375 и 9 цифр (маска телефона на витрине).
@@ -198,6 +202,15 @@ class AccountErrorSerializer(serializers.Serializer):
     detail = serializers.CharField()
 
 
+class CheckoutEmailStatusSerializer(serializers.Serializer):
+    registered = serializers.BooleanField(help_text="Адрес уже зарегистрирован — гостю нужно войти.")
+
+
+class EmailRegisteredErrorSerializer(serializers.Serializer):
+    code = serializers.ChoiceField(choices=["email_already_registered"])
+    detail = serializers.CharField()
+
+
 FIELD_ERRORS = OpenApiResponse(response=OpenApiTypes.OBJECT, description="Ошибки по полям запроса.")
 LOGIN_REQUIRED = OpenApiResponse(response=AccountErrorSerializer, description="Требуется вход.")
 TOO_MANY_REQUESTS = OpenApiResponse(response=AccountErrorSerializer, description="Превышен лимит попыток.")
@@ -230,6 +243,22 @@ class RegisterView(AccountView):
         login(request, user)
         send_welcome_email(user, serializer.validated_data["password"])
         return Response(MeSerializer(user).data, status=status.HTTP_201_CREATED)
+
+
+class CheckoutEmailStatusView(AccountView):
+    """Проверка e-mail гостя при оформлении заказа: зарегистрированному адресу предлагаем войти."""
+
+    throttle_classes = [AccountRateThrottle]
+    throttle_scope = "checkout_email_status"
+
+    @extend_schema(
+        request=AccountEmailSerializer,
+        responses={200: CheckoutEmailStatusSerializer, 400: FIELD_ERRORS, 429: TOO_MANY_REQUESTS},
+    )
+    def post(self, request):
+        serializer = AccountEmailSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response({"registered": email_registered(serializer.validated_data["email"])})
 
 
 class LoginView(AccountView):

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/v1/account/checkout-email-status/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Проверка e-mail гостя при оформлении заказа: зарегистрированному адресу предлагаем войти. */
+        post: operations["account_checkout_email_status_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/csrf/": {
         parameters: {
             query?: never;
@@ -811,6 +828,10 @@ export interface components {
             slug: string;
             readonly children: components["schemas"]["CategoryTree"][];
         };
+        CheckoutEmailStatus: {
+            /** @description Адрес уже зарегистрирован — гостю нужно войти. */
+            registered: boolean;
+        };
         City: {
             country: components["schemas"]["CountryEnum"];
             name: string;
@@ -835,11 +856,6 @@ export interface components {
         CloudPaymentsResponse: {
             code: number;
         };
-        /**
-         * @description * `prices_changed` - prices_changed
-         * @enum {string}
-         */
-        CodeEnum: "prices_changed";
         /**
          * @description * `RU` - Россия
          *     * `KZ` - Казахстан
@@ -889,6 +905,19 @@ export interface components {
             /** @description Публичный ключ Яндекс Карт (виден в странице); null — карты нет. */
             maps_key: string | null;
         };
+        EmailRegisteredError: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "email_already_registered";
+            detail: string;
+        };
+        /**
+         * @description * `email_already_registered` - email_already_registered
+         * @enum {string}
+         */
+        EmailRegisteredErrorCodeEnum: "email_already_registered";
         GenerationDetail: {
             title: string;
             years: string;
@@ -1042,6 +1071,7 @@ export interface components {
          * @enum {string}
          */
         MethodEnum: "pickup" | "courier" | "point";
+        OrderConflict: components["schemas"]["OrderPricesChanged"] | components["schemas"]["EmailRegisteredError"];
         OrderDeliveryInput: {
             method: components["schemas"]["MethodEnum"];
             /**
@@ -1067,9 +1097,18 @@ export interface components {
             tariff_id?: number;
         };
         OrderPricesChanged: {
-            code: components["schemas"]["CodeEnum"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "prices_changed";
             cart: components["schemas"]["CartView"];
         };
+        /**
+         * @description * `prices_changed` - prices_changed
+         * @enum {string}
+         */
+        OrderPricesChangedCodeEnum: "prices_changed";
         PageDetail: {
             /** Адрес */
             slug: string;
@@ -1507,6 +1546,51 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    account_checkout_email_status_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountEmail"];
+                "application/x-www-form-urlencoded": components["schemas"]["AccountEmail"];
+                "multipart/form-data": components["schemas"]["AccountEmail"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckoutEmailStatus"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Превышен лимит попыток. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
     account_csrf_retrieve: {
         parameters: {
             query?: never;
@@ -2526,7 +2610,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderPricesChanged"];
+                    "application/json": components["schemas"]["OrderConflict"];
                 };
             };
             /** @description Доставку сейчас не рассчитать */

@@ -129,15 +129,26 @@ class SiteOrderTests(TestCase):
         self.assertIn(item.name, buyer.body)
         self.assertEqual(manager.to, settings.SHOP_MANAGER_EMAILS)
 
-    def test_guest_with_registered_email_stays_a_guest(self):
-        User.objects.create_user(username="Buyer@Example.com", email="Buyer@Example.com", password="secret-1")
+    def test_guest_with_registered_email_is_asked_to_log_in(self):
+        from shop.models import SiteOrder
+
+        owner = User.objects.create_user(username="buyer@example.com", email="Buyer@Example.com", password="secret-1")
         self.add_item()
         response = self.post_order(execute_callbacks=True)
-        order = self.created_order(response)
-        self.assertIsNone(order.user)
-        self.assertIsNotNone(order.guest_cart_token)
-        self.assertEqual(self.client.get("/api/v1/account/me/").status_code, 401)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(response.status_code, 409, response.content)
+        self.assertEqual(response.json(), {
+            "code": "email_already_registered",
+            "detail": "Этот адрес электронной почты уже зарегистрирован. "
+                      "Пожалуйста, войдите в личный кабинет для оформления заказа.",
+        })
+        self.assertFalse(SiteOrder.objects.exists())
+        self.assertEqual(self.client.get(CART_URL).json()["count"], 2)
+        self.assertEqual(len(mail.outbox), 0)
+        # После входа тот же e-mail оформляет заказ, и он виден в профиле.
+        login = self.client.post("/api/v1/account/login/", {"email": "buyer@example.com", "password": "secret-1"}, format="json")
+        self.assertEqual(login.status_code, 200, login.content)
+        order = self.created_order(self.post_order())
+        self.assertEqual(order.user, owner)
 
     def test_price_changed_returns_current_cart_without_creating_order(self):
         self.add_item()

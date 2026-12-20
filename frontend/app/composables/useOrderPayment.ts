@@ -40,6 +40,11 @@ export function useCheckoutPaymentToken() {
   return useState<string>('checkout-payment-token', () => '')
 }
 
+/** E-mail для страницы входа, когда гость с зарегистрированным адресом идёт войти (в адрес страницы не кладём). */
+export function useLoginEmail() {
+  return useState<string>('login-email', () => '')
+}
+
 /** Гостю при заказе создан личный кабинет и выполнен вход — показать это на странице «Заказ оформлен». */
 export function useCheckoutAccountCreated() {
   return useState<boolean>('checkout-account-created', () => false)

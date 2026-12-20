@@ -143,7 +143,7 @@ REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_THROTTLE_RATES': {
         'login': '10/min', 'password_reset': '10/min', 'register': '10/hour', 'inquiry': '5/hour',
-        'delivery': '60/min', 'create_order': '10/min',
+        'delivery': '60/min', 'create_order': '10/min', 'checkout_email_status': '60/min',
         'payment_access': '60/min', 'password_change': '10/min', 'reset_confirm': '10/min',
     },
     # При выкладке перед Django один доверенный nginx, который передаёт адрес клиента в X-Forwarded-For.

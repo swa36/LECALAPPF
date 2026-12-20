@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutFields } from '../app/utils/checkout.ts'
+import { checkoutEmailCandidate, checkoutErrors, deliveryEstimateText, idempotencyKeys, phoneDigits, validateCheckout, type CheckoutFields } from '../app/utils/checkout.ts'
 import { openCloudPaymentsWidget } from '../app/utils/cloudpayments.ts'
 
 const form: CheckoutFields = {
@@ -136,4 +136,10 @@ test('виджет получает серверную сумму, номер и
   assert.equal(await openCloudPaymentsWidget(data), 'fail')
   pay.mock.mockImplementationOnce(async () => { throw new Error('Виджет закрыт') })
   assert.equal(await openCloudPaymentsWidget(data), 'fail')
+})
+
+test('checkoutEmailCandidate checks only complete addresses, case-insensitively', () => {
+  assert.equal(checkoutEmailCandidate(' Buyer@Example.com '), 'buyer@example.com')
+  assert.equal(checkoutEmailCandidate('buyer@exa'), '')
+  assert.equal(checkoutEmailCandidate(''), '')
 })

@@ -12,10 +12,14 @@ const loginEmail = useLoginEmail()
 const email = ref(loginEmail.value)
 loginEmail.value = ''
 const password = ref('')
-const registrationLink = computed(() => ({
-  path: '/register/',
-  query: route.query.next ? { next: authReturnPath(route.query.next) } : {},
-}))
+const returnQuery = computed(() => (route.query.next ? { next: authReturnPath(route.query.next) } : {}))
+const registrationLink = computed(() => ({ path: '/register/', query: returnQuery.value }))
+// Адрес возврата идёт через письмо сброса пароля: после смены пароля покупатель вернётся к заказу.
+const resetLink = computed(() => ({ path: '/password-reset/', query: returnQuery.value }))
+
+function rememberEmail() {
+  loginEmail.value = email.value.trim()
+}
 
 function signIn() {
   const next = authReturnPath(route.query.next)
@@ -41,7 +45,7 @@ function signIn() {
         v-model="password" label="Пароль" type="password" name="password" autocomplete="current-password"
         required variant="outlined" density="comfortable" :error-messages="errors.password"
       />
-      <NuxtLink to="/password-reset/" class="text-primary-darken">Восстановить пароль</NuxtLink>
+      <NuxtLink :to="resetLink" class="text-primary-darken" @click="rememberEmail">Восстановить пароль</NuxtLink>
       <v-btn type="submit" color="primary" block class="mt-4" :loading="pending">Войти</v-btn>
     </form>
 

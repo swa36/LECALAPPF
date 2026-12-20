@@ -1,7 +1,7 @@
 // Адреса с секретами (ссылка на оплату, токен заказа, ссылка сброса пароля) не должны попадать в Метрику.
 
-/** Параметры запроса, которые несут секрет: токен оплаты, uid и token сброса пароля. */
-export const SECRET_QUERY_PARAMS = ['token', 'uid'] as const
+/** Параметры запроса, которые несут секрет: токен оплаты, uid и token сброса пароля, корзина гостя из письма. */
+export const SECRET_QUERY_PARAMS = ['token', 'uid', 'cart'] as const
 
 const PAY_TOKEN_PATH = /^\/pay\/(?!hidden(?:\/|$))[^/]+/
 const PAY_TOKEN_MASK = '/pay/hidden'

@@ -1,5 +1,8 @@
+from urllib.parse import parse_qs, urlsplit
+
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core import mail
 from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -277,6 +280,44 @@ class CartApiTests(MediaMixin, TestCase):
         account_client = APIClient()
         account_client.force_login(User.objects.get(username="new-buyer@example.ru"))
         self.assertEqual(account_client.get(CART_URL).json()["count"], 2)
+
+    def test_password_reset_link_brings_guest_cart_and_return_path_to_other_browser(self):
+        # Корзина → «почта уже зарегистрирована» → сброс пароля, а письмо открыто в другом браузере.
+        user = User.objects.create_user(username="admin", email="buyer@example.ru", password=PASSWORD)
+        self.assertEqual(self.add_item(quantity=2).status_code, 200)
+        guest_token = self.client.session["cart_token"]
+        response = self.client.post(
+            ACCOUNT_URL + "password/reset/", {"email": "buyer@example.ru", "next": "/cart/"}, format="json",
+        )
+        self.assertEqual(response.status_code, 204)
+        link = next(line for line in mail.outbox[0].body.splitlines() if "/password-reset/confirm/" in line)
+        params = {name: values[0] for name, values in parse_qs(urlsplit(link).query).items()}
+        self.assertEqual((params["next"], params["cart"]), ("/cart/", guest_token))
+
+        other_browser = APIClient()
+        response = other_browser.post(ACCOUNT_URL + "password/reset/confirm/", {
+            "uid": params["uid"], "token": params["token"], "cart": params["cart"],
+            "new_password": "glacier&silver#8321",
+        }, format="json")
+        self.assertEqual(response.status_code, 204, response.content)
+        # После смены пароля покупатель уже вошёл, а товары гостя — в его корзине.
+        self.assertEqual(other_browser.get(ACCOUNT_URL + "me/").json()["email"], user.email)
+        self.assertEqual(other_browser.get(CART_URL).json()["count"], 2)
+        self.assertEqual(self.client.get(CART_URL).json()["count"], 0)
+
+    def test_password_reset_link_drops_foreign_return_path(self):
+        User.objects.create_user(username="buyer@example.ru", email="buyer@example.ru", password=PASSWORD)
+        for unsafe in ("//evil.example/", "https://evil.example/", "/\\evil.example"):
+            with self.subTest(next=unsafe):
+                mail.outbox.clear()
+                response = self.client.post(
+                    ACCOUNT_URL + "password/reset/", {"email": "buyer@example.ru", "next": unsafe}, format="json",
+                )
+                self.assertEqual(response.status_code, 204)
+                link = next(line for line in mail.outbox[0].body.splitlines() if "/password-reset/confirm/" in line)
+                query = parse_qs(urlsplit(link).query)
+                self.assertNotIn("next", query)
+                self.assertNotIn("cart", query)
 
     def test_guest_cart_changes_require_csrf(self):
         client = APIClient(enforce_csrf_checks=True)

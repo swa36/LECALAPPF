@@ -59,11 +59,13 @@ export function useAuth() {
     changePassword(data: Account['PasswordChange']) {
       return write<void>('password/change/', data)
     },
-    requestPasswordReset(email: string) {
-      return write<void>('password/reset/', { email } satisfies Account['AccountEmail'])
+    requestPasswordReset(email: string, next?: string) {
+      return write<void>('password/reset/', { email, ...(next ? { next } : {}) } satisfies Account['PasswordReset'])
     },
-    confirmPasswordReset(data: Account['PasswordResetConfirm']) {
-      return write<void>('password/reset/confirm/', data)
+    async confirmPasswordReset(data: Account['PasswordResetConfirm']) {
+      // После смены пароля сервер сразу выполняет вход.
+      await write<void>('password/reset/confirm/', data)
+      return refresh()
     },
   }
 }

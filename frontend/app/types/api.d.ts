@@ -1143,10 +1143,21 @@ export interface components {
             new_password: string;
             old_password: string;
         };
+        PasswordReset: {
+            /** Format: email */
+            email: string;
+            /** @description Куда вернуть покупателя после смены пароля: путь витрины, например /cart/. */
+            next?: string;
+        };
         PasswordResetConfirm: {
             new_password: string;
             uid: string;
             token: string;
+            /**
+             * Format: uuid
+             * @description Гостевая корзина из ссылки в письме — переносится в корзину покупателя.
+             */
+            cart?: string | null;
         };
         PatchedProfile: {
             first_name?: string;
@@ -1801,9 +1812,9 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AccountEmail"];
-                "application/x-www-form-urlencoded": components["schemas"]["AccountEmail"];
-                "multipart/form-data": components["schemas"]["AccountEmail"];
+                "application/json": components["schemas"]["PasswordReset"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordReset"];
+                "multipart/form-data": components["schemas"]["PasswordReset"];
             };
         };
         responses: {

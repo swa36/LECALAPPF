@@ -13,7 +13,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from django.utils.decorators import method_decorator
-from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.http import url_has_allowed_host_and_scheme, urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from drf_spectacular.types import OpenApiTypes
@@ -26,7 +26,7 @@ from rest_framework.views import APIView
 
 from pages.models import StaticPage
 
-from .cart import merge_guest_cart
+from .cart import guest_cart_token, merge_cart_token, merge_guest_cart
 from .email_domains import EMAIL_ZONE_REGISTRATION_ERROR, is_allowed_email_domain
 from .emails import send_account_email
 from .models import PRICE_TYPE_CHOICES, Customer
@@ -47,6 +47,17 @@ PHONE_ERROR = "Укажите телефон России, Казахстана 
 
 def email_registered(email):
     return User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists()
+
+
+def return_path(value):
+    """Путь витрины для возврата после сброса пароля или None, если это не путь этого сайта."""
+    if (
+        not value or not value.startswith("/") or value.startswith("//")
+        or re.search(r"[\s\\\x00-\x1f\x7f]", value)
+        or not url_has_allowed_host_and_scheme(value, allowed_hosts=None)
+    ):
+        return None
+    return value
 
 
 def login_username(email):
@@ -206,9 +217,20 @@ class PasswordChangeSerializer(NewPasswordSerializer):
     old_password = serializers.CharField(write_only=True, trim_whitespace=False, max_length=4096)
 
 
+class PasswordResetSerializer(AccountEmailSerializer):
+    next = serializers.CharField(
+        required=False, allow_blank=True, max_length=500,
+        help_text="Куда вернуть покупателя после смены пароля: путь витрины, например /cart/.",
+    )
+
+
 class PasswordResetConfirmSerializer(NewPasswordSerializer):
     uid = serializers.CharField(max_length=64)
     token = serializers.CharField(max_length=128)
+    cart = serializers.UUIDField(
+        required=False, allow_null=True,
+        help_text="Гостевая корзина из ссылки в письме — переносится в корзину покупателя.",
+    )
 
 
 class AccountErrorSerializer(serializers.Serializer):
@@ -356,14 +378,21 @@ class PasswordResetView(AccountView):
     throttle_classes = [AccountRateThrottle]
     throttle_scope = "password_reset"
 
-    @extend_schema(request=AccountEmailSerializer, responses={204: None, 429: TOO_MANY_REQUESTS})
+    @extend_schema(request=PasswordResetSerializer, responses={204: None, 429: TOO_MANY_REQUESTS})
     def post(self, request):
-        serializer = AccountEmailSerializer(data=request.data)
+        serializer = PasswordResetSerializer(data=request.data)
         if serializer.is_valid():
+            # Письмо часто открывают в другом браузере или в почтовом приложении: ссылка несёт
+            # гостевую корзину и адрес возврата, чтобы покупатель вернулся к оформлению с товарами.
+            extra = {
+                "next": return_path(serializer.validated_data.get("next")),
+                "cart": guest_cart_token(request),
+            }
             for user in PasswordResetForm().get_users(serializer.validated_data["email"]):
                 query = urlencode({
                     "uid": urlsafe_base64_encode(str(user.pk).encode()),
                     "token": default_token_generator.make_token(user),
+                    **{name: value for name, value in extra.items() if value},
                 })
                 send_account_email("password_reset", user, {
                     "reset_url": f"{settings.SITE_URL.rstrip('/')}/password-reset/confirm/?{query}",
@@ -391,6 +420,11 @@ class PasswordResetConfirmView(AccountView):
         check_password_rules(data["new_password"], user, "new_password")
         user.set_password(data["new_password"])
         user.save(update_fields=["password"])
+        # Ссылка из письма подтверждает владение почтой: сразу входим и забираем корзину гостя.
+        if data.get("cart"):
+            merge_cart_token(data["cart"], user)
+        merge_guest_cart(request, user)
+        login(request, user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

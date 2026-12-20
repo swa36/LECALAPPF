@@ -142,12 +142,13 @@ test('Если счётчик уже работает, адрес с секре�
   assert.ok(!JSON.stringify(calls).includes(TOKEN))
 })
 
-test('Из запроса страницы убираются только token и uid', () => {
+test('Из запроса страницы убираются только token, uid и cart', () => {
   assert.deepEqual(
     withoutSecretQuery({ status: 'fail', number: 'LP-000123', token: TOKEN }),
     { status: 'fail', number: 'LP-000123' },
   )
   assert.deepEqual(withoutSecretQuery({ uid: 'MQ', token: 'abc' }), {})
+  assert.deepEqual(withoutSecretQuery({ uid: 'MQ', token: 'abc', cart: 'c0ffee', next: '/cart/' }), { next: '/cart/' })
   assert.equal(withoutSecretQuery({ status: 'paid' }), null)
 })
 

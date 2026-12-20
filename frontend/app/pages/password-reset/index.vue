@@ -1,16 +1,22 @@
 <script setup lang="ts">
 import { useAccountForm, useAuth } from '~/composables/useAuth'
+import { authReturnPath } from '~/utils/authForm'
 
 useSeoMeta({ title: 'Восстановление пароля', robots: 'noindex, follow' })
 
 const { requestPasswordReset } = useAuth()
 const { errors, pending, submit } = useAccountForm('Не удалось запросить ссылку. Попробуйте ещё раз.')
-const email = ref('')
+const route = useRoute()
+const loginEmail = useLoginEmail()
+const email = ref(loginEmail.value)
+loginEmail.value = ''
 const sent = ref(false)
+const next = computed(() => (route.query.next ? authReturnPath(route.query.next) : undefined))
+const loginLink = computed(() => ({ path: '/login/', query: next.value ? { next: next.value } : {} }))
 
 function sendResetLink() {
   return submit(async () => {
-    await requestPasswordReset(email.value)
+    await requestPasswordReset(email.value, next.value)
     sent.value = true
   })
 }
@@ -33,7 +39,7 @@ function sendResetLink() {
     </form>
 
     <div class="mt-4">
-      <NuxtLink to="/login/" class="text-primary-darken">Вернуться ко входу</NuxtLink>
+      <NuxtLink :to="loginLink" class="text-primary-darken">Вернуться ко входу</NuxtLink>
     </div>
   </v-card>
 </template>

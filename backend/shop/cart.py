@@ -59,10 +59,8 @@ def _add_quantity(cart, product_id, applicability_id, quantity):
 
 
 @transaction.atomic
-def merge_guest_cart(request, user) -> None:
-    token = request.session.get(CART_TOKEN)
-    if not token:
-        return
+def merge_cart_token(token, user) -> None:
+    """Переносит гостевую корзину с этим токеном в корзину покупателя."""
     guest = Cart.objects.select_for_update().filter(token=token, user__isnull=True).first()
     if guest is not None:
         account, _ = Cart.objects.select_for_update().get_or_create(user=user)
@@ -70,7 +68,22 @@ def merge_guest_cart(request, user) -> None:
             _add_quantity(account, item.product_id, item.applicability_id, item.quantity)
         account.save(update_fields=["updated_at"])
         guest.delete()
+
+
+def merge_guest_cart(request, user) -> None:
+    token = request.session.get(CART_TOKEN)
+    if not token:
+        return
+    merge_cart_token(token, user)
     request.session.pop(CART_TOKEN)
+
+
+def guest_cart_token(request) -> str | None:
+    """Токен непустой гостевой корзины этой сессии: его несёт ссылка сброса пароля в письме."""
+    token = request.session.get(CART_TOKEN)
+    if token and Cart.objects.filter(token=token, user__isnull=True, items__isnull=False).exists():
+        return token
+    return None
 
 
 def cart_snapshot(cart: Cart | None, user) -> dict:

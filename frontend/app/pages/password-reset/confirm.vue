@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAccountForm, useAuth } from '~/composables/useAuth'
+import { authReturnPath } from '~/utils/authForm'
 import { withoutSecretQuery } from '~/utils/metrika'
 
 useSeoMeta({ title: 'Новый пароль', robots: 'noindex, follow' })
@@ -18,6 +19,8 @@ const confirmedPassword = ref('')
 const saved = ref(false)
 const uid = ref('')
 const token = ref('')
+const cart = ref('')
+const next = computed(() => (route.query.next ? authReturnPath(route.query.next) : null))
 const invalidLink = 'Ссылка для сброса пароля недействительна или устарела.'
 const missingCredentials = computed(() => !uid.value || !token.value)
 
@@ -25,9 +28,10 @@ const missingCredentials = computed(() => !uid.value || !token.value)
 // адрес видят Метрика и история браузера. Новая ссылка из письма сбрасывает форму и её результат.
 function readCredentials() {
   if (!withoutSecretQuery(route.query)) return false
-  const { uid: nextUid, token: nextToken } = route.query
+  const { uid: nextUid, token: nextToken, cart: nextCart } = route.query
   uid.value = typeof nextUid === 'string' ? nextUid : ''
   token.value = typeof nextToken === 'string' ? nextToken : ''
+  cart.value = typeof nextCart === 'string' ? nextCart : ''
   password.value = ''
   confirmedPassword.value = ''
   saved.value = false
@@ -49,10 +53,14 @@ watch(() => route.query, () => {
 function savePassword() {
   if (missingCredentials.value) return
   return submit(async () => {
-    await confirmPasswordReset({ uid: uid.value, token: token.value, new_password: password.value })
+    await confirmPasswordReset({
+      uid: uid.value, token: token.value, new_password: password.value, ...(cart.value ? { cart: cart.value } : {}),
+    })
     password.value = ''
     confirmedPassword.value = ''
-    saved.value = true
+    // Сервер уже выполнил вход и перенёс корзину гостя: возвращаем туда, откуда пришли (корзина).
+    if (next.value) await router.replace(next.value)
+    else saved.value = true
   }, password.value === confirmedPassword.value ? {} : { confirm_password: 'Пароли не совпадают.' })
 }
 </script>
@@ -62,8 +70,8 @@ function savePassword() {
     <h1 id="new-password-title" class="text-h5 font-weight-bold mb-4">Новый пароль</h1>
 
     <div v-if="saved">
-      <v-alert role="status" type="success" variant="tonal" class="mb-4">Пароль сохранён.</v-alert>
-      <v-btn to="/login/" color="primary" block>Войти</v-btn>
+      <v-alert role="status" type="success" variant="tonal" class="mb-4">Пароль сохранён, вы вошли в личный кабинет.</v-alert>
+      <v-btn to="/account/" color="primary" block>Перейти в личный кабинет</v-btn>
     </div>
     <div v-else-if="missingCredentials || errors.uid || errors.token">
       <v-alert role="alert" type="error" variant="tonal" class="mb-4">{{ invalidLink }}</v-alert>

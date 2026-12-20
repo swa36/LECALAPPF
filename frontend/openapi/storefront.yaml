@@ -207,13 +207,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AccountEmail'
+              $ref: '#/components/schemas/PasswordReset'
           application/x-www-form-urlencoded:
             schema:
-              $ref: '#/components/schemas/AccountEmail'
+              $ref: '#/components/schemas/PasswordReset'
           multipart/form-data:
             schema:
-              $ref: '#/components/schemas/AccountEmail'
+              $ref: '#/components/schemas/PasswordReset'
         required: true
       security:
       - cookieAuth: []
@@ -2647,6 +2647,20 @@ components:
       required:
       - new_password
       - old_password
+    PasswordReset:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        next:
+          type: string
+          description: 'Куда вернуть покупателя после смены пароля: путь витрины,
+            например /cart/.'
+          maxLength: 500
+      required:
+      - email
     PasswordResetConfirm:
       type: object
       properties:
@@ -2660,6 +2674,12 @@ components:
         token:
           type: string
           maxLength: 128
+        cart:
+          type: string
+          format: uuid
+          nullable: true
+          description: Гостевая корзина из ссылки в письме — переносится в корзину
+            покупателя.
       required:
       - new_password
       - token

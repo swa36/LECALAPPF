@@ -15,6 +15,30 @@ def _read_catalog(path, modified_ns):
     return json.loads(path.read_text(encoding="utf-8"))["products"]
 
 
+# Разделы Битрикса, чьё название в 1С другое (сравнение — после _section_key).
+_SECTION_ALIASES = {"aitoseresaito": "aito"}
+
+
+def _section_key(slug_path):
+    """Код раздела без суффикса повтора Битрикса («audi_12») и без разделителей слов:
+    в 1С «фар/фонарей» дало farfonarey, в Битриксе — far_fonarey."""
+    parts = []
+    for part in slug_path.split("/"):
+        key = re.sub(r"[-_]", "", re.sub(r"_\d+$", "", part))
+        parts.append(_SECTION_ALIASES.get(key, key))
+    return "/".join(parts)
+
+
+def _section_target(slug_path, categories):
+    new = "/".join(part.strip("_").replace("_", "-") for part in slug_path.split("/"))
+    exact = next((node["path"] for node in categories if node["slug_path"] == new), None)
+    if exact:
+        return exact
+    key = _section_key(slug_path)
+    matches = [node["path"] for node in categories if _section_key(node["slug_path"]) == key]
+    return matches[0] if len(matches) == 1 else None
+
+
 def legacy_target(slug_path, categories):
     if not re.fullmatch(r"[a-z0-9_-]+(?:/[a-z0-9_-]+)*", slug_path):
         return None
@@ -22,8 +46,7 @@ def legacy_target(slug_path, categories):
         if "_" not in slug_path:
             return None
         # В старых путях слова разделены подчёркиваниями, иногда на конце есть лишнее.
-        new = "/".join(part.strip("_").replace("_", "-") for part in slug_path.split("/"))
-        return next((node["path"] for node in categories if node["slug_path"] == new), None)
+        return _section_target(slug_path, categories)
 
     path = settings.LEGACY_CATALOG
     try:
@@ -40,8 +63,9 @@ def legacy_target(slug_path, categories):
         return None
     product = matches[0]
     links = list(product.applicability.select_related("generation__car_model__make"))
-    exact = [link for link in links if link.site_name == name]
-    if len(exact) == 1:
-        return link_path(exact[0])
-    # Если комплект подходит к нескольким машинам, показываем выбор, не угадываем кузов.
-    return link_path(links[0]) if len(links) == 1 else product_path(product)
+    if not links:
+        return product_path(product)
+    # Комплект на несколько поколений: страница выбора закрыта от индексации, поэтому ведём
+    # на страницу товара у самого раннего поколения — на ней есть остальные машины.
+    exact = [link for link in links if link.site_name == name] or links
+    return link_path(min(exact, key=lambda link: (link.generation.year_from, link.generation.pk)))

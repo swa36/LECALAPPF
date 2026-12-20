@@ -19,6 +19,7 @@ readonly LAST_COMMIT_FILE="$REPO_ROOT/.last-successful-commit"
 readonly PREVIOUS_COMMIT_FILE="$REPO_ROOT/.previous-successful-commit"
 readonly NGINX_SITE_TARGET=/etc/nginx/sites-available/lekala
 readonly NGINX_SITE_LINK=/etc/nginx/sites-enabled/lekala
+readonly NGINX_ADMIN_SNIPPET=/etc/nginx/snippets/lekala-admin.conf
 readonly LOGROTATE_TARGET=/etc/logrotate.d/lekala
 readonly LOGROTATE_HELPER=/usr/local/sbin/lekala-logs-to-dated-dirs
 readonly NUXT_ASSETS_DIR="${NUXT_ASSETS_DIR:-/opt/lekala-data/nuxt-assets}"
@@ -258,24 +259,47 @@ sync_host_configs() {
     install -m 0644 "$REPO_ROOT/deploy/logrotate/lekala.conf" "$LOGROTATE_TARGET"
 
     local site_source="$REPO_ROOT/deploy/nginx/lpff.ru.conf"
-    if cmp -s "$site_source" "$NGINX_SITE_TARGET" && cmp -s "$site_source" "$NGINX_SITE_LINK"; then
+    # Правила админки: секретный адрес из backend.env (тот же ADMIN_URL_PATH читает Django).
+    local admin_path admin_rendered
+    admin_path="$(sed -n 's/^ADMIN_URL_PATH=//p' "$BACKEND_ENV" | tail -n 1 | tr -d "\"' \r" | sed 's#^/*##; s#/*$##')"
+    admin_path="${admin_path:-admin}"
+    if [[ ! "$admin_path" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
+        printf '%bERROR: ADMIN_URL_PATH в %s — только латиница, цифры, «-» и «_»%b\n' "$RED" "$BACKEND_ENV" "$NC" >&2
+        return 1
+    fi
+    admin_rendered="$(mktemp)"
+    sed "s#__ADMIN_URL_PATH__#$admin_path#g" "$REPO_ROOT/deploy/nginx/lekala-admin.conf.template" >"$admin_rendered"
+
+    if cmp -s "$site_source" "$NGINX_SITE_TARGET" && cmp -s "$site_source" "$NGINX_SITE_LINK" \
+        && cmp -s "$admin_rendered" "$NGINX_ADMIN_SNIPPET"; then
+        rm -f "$admin_rendered"
         printf '%b=== nginx: конфигурация не менялась ===%b\n' "$GREEN" "$NC"
         return 0
     fi
 
     printf '%b=== Обновление конфигурации nginx ===%b\n' "$GREEN" "$NC"
-    local saved
+    local saved saved_admin
     saved="$(mktemp)"
+    saved_admin="$(mktemp)"
     [[ -f "$NGINX_SITE_TARGET" ]] && cp "$NGINX_SITE_TARGET" "$saved"
+    [[ -f "$NGINX_ADMIN_SNIPPET" ]] && cp "$NGINX_ADMIN_SNIPPET" "$saved_admin"
+    install -d -m 0755 "$(dirname "$NGINX_ADMIN_SNIPPET")"
+    install -m 0640 -g www-data "$admin_rendered" "$NGINX_ADMIN_SNIPPET"
+    rm -f "$admin_rendered"
     install -m 0644 "$site_source" "$NGINX_SITE_TARGET"
     ln -sfn "$NGINX_SITE_TARGET" "$NGINX_SITE_LINK"
     if ! nginx -t; then
         printf '%bERROR: nginx -t не прошёл, конфигурация возвращена%b\n' "$RED" "$NC" >&2
         [[ -s "$saved" ]] && install -m 0644 "$saved" "$NGINX_SITE_TARGET"
-        rm -f "$saved"
+        if [[ -s "$saved_admin" ]]; then
+            install -m 0640 -g www-data "$saved_admin" "$NGINX_ADMIN_SNIPPET"
+        else
+            rm -f "$NGINX_ADMIN_SNIPPET"
+        fi
+        rm -f "$saved" "$saved_admin"
         return 1
     fi
-    rm -f "$saved"
+    rm -f "$saved" "$saved_admin"
     systemctl reload nginx
     printf '%b=== nginx перезагружен ===%b\n' "$GREEN" "$NC"
 }

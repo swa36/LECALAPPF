@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from django.urls import reverse
 
 # Требования Django к SECRET_KEY (security.W009).
 SECRET_KEY_MIN_LENGTH = 50
@@ -116,7 +117,7 @@ class Command(BaseCommand):
 
     def check_live_server(self):
         try:
-            status, cookies, body = self.fetch("/admin/login/")
+            status, cookies, body = self.fetch(reverse("admin:login"))
             debug_status, _, debug_body = self.fetch(PROBE_404)
         except (OSError, ValueError) as error:
             self.problems.append(f"сервер {self.base_url} не отвечает ({type(error).__name__})")

@@ -1,0 +1,15 @@
+# Шаблон правил nginx для админки. deploy.sh подставляет ADMIN_URL_PATH из /etc/lekala/backend.env
+# вместо __ADMIN_URL_PATH__ и кладёт результат в /etc/nginx/snippets/lekala-admin.conf
+# (подключается в server lekalappf.ru, deploy/nginx/lpff.ru.conf). Адрес секретный — в git его нет.
+
+# Подбор пароля: не больше 5 попыток входа в минуту с одного адреса.
+location = /__ADMIN_URL_PATH__/login/ {
+    limit_req zone=lekala_admin_login burst=5 nodelay;
+    limit_req_status 429;
+    proxy_pass http://lekala_django;
+}
+
+location ^~ /__ADMIN_URL_PATH__/ {
+    proxy_pass http://lekala_django;
+    proxy_read_timeout 120s;
+}

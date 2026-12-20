@@ -10,8 +10,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 import os
+import re
 from pathlib import Path
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 # Инициализация окружения
 env = environ.Env(
@@ -66,6 +68,11 @@ CSRF_TRUSTED_ORIGINS = env.list('CSRF_TRUSTED_ORIGINS', default=[])
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 SITE_URL = env('SITE_URL', default='http://localhost:3000')
+# Адрес админки без слешей. На проде — длинный случайный (/etc/lekala/backend.env), в git его нет;
+# по нему же deploy.sh пишет правила nginx (deploy/nginx/lekala-admin.conf.template). Пароля nginx нет.
+ADMIN_URL_PATH = env('ADMIN_URL_PATH', default='admin').strip('/')
+if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', ADMIN_URL_PATH):
+    raise ImproperlyConfigured('ADMIN_URL_PATH: только латинские буквы, цифры, «-» и «_», без слешей.')
 EMAIL_BACKEND = env(
     'EMAIL_BACKEND',
     default='django.core.mail.backends.console.EmailBackend' if DEBUG else 'django.core.mail.backends.smtp.EmailBackend',

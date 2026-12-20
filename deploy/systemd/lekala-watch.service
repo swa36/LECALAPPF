@@ -10,7 +10,8 @@ ExecStart=/usr/bin/curl -fsS --max-time 8 -o /dev/null http://127.0.0.1:8000/api
 ExecStart=/usr/bin/curl -fsS --max-time 12 -o /dev/null http://127.0.0.1:3000/
 ExecStart=/usr/bin/curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:8081/health
 ExecStart=/usr/bin/curl -fsS --max-time 8 --resolve lekalappf.ru:443:127.0.0.1 -o /dev/null https://lekalappf.ru/
-ExecStart=/bin/bash -ec 'test "$(curl -sS --max-time 8 --resolve lekalappf.ru:443:127.0.0.1 -o /dev/null -w %%{http_code} https://lekalappf.ru/admin/)" = 401'
+# Вход в админку по секретному адресу (ADMIN_URL_PATH из backend.env) открывается через nginx.
+ExecStart=/bin/bash -ec 'a="$(sed -n "s/^ADMIN_URL_PATH=//p" /etc/lekala/backend.env | tail -n 1 | tr -d "[:space:]/")"; test "$(curl -sS --max-time 8 --resolve lekalappf.ru:443:127.0.0.1 -o /dev/null -w %%{http_code} "https://lekalappf.ru/$${a:-admin}/login/")" = 200'
 ExecStart=/bin/bash -ec 'test -n "$(find /var/backups/lekala-daily -name "lekalappf-*.dump" -size +0 -mmin -1560 -print -quit)"'
 ExecStart=/bin/bash -ec 'test "$(df --output=avail -k /opt/lekala-data | tail -1)" -gt 2097152'
 ExecStart=/bin/bash -ec 'test "$(docker compose -f deploy/docker-compose.yml ps --services --status running celery celerybeat | wc -l)" = 2'

@@ -69,7 +69,7 @@
 | Включить: `ADMIN_REQUIRE_OTP=True` в backend.env, пересоздать контейнеры, `check_runtime` | раздел 1 | ⏳ |
 | Проверить вход с кодом в отдельном браузере; без кода админка не открывается | — | ⏳ |
 
-Сейчас `ADMIN_REQUIRE_OTP=False`: админку закрывает пароль nginx и пароль Django. Ключ и QR
+Сейчас `ADMIN_REQUIRE_OTP=False`: админку закрывают секретный адрес (`ADMIN_URL_PATH`) и пароль Django; пароля nginx с 20.12.2026 нет. Ключ и QR
 в админке скрыты (`OTP_ADMIN_HIDE_SENSITIVE_DATA=True`), выдаёт их только `otp_enroll`.
 
 ## 5. Оплата картой (CloudPayments)
@@ -107,8 +107,7 @@
 | Отчёты CSP | `grep CSP /opt/lekala-data/logs/nuxt/nuxt.log` | нет нарушений с наших страниц | ⏳ 1–2 недели |
 | Строгая CSP | см. [csp.md](csp.md) | — | ⏳ не включать до проверки |
 | HSTS на год | `add_header Strict-Transport-Security "max-age=31536000"` в обоих HTTPS-блоках nginx | после 2 недель без проблем с HTTPS и продлением сертификата | ⏳ |
-| Пароль nginx | сайт открыт 20.12.2026 по решению владельца; пароль остался только у `/admin/` | ✅ 👤 |
-| Сменить пароль nginx (был отправлен в чат) | `htpasswd /etc/nginx/lpff.htpasswd lekala` | ⏳ 👤 |
+| Пароль nginx | сайт открыт 20.12.2026 по решению владельца; с 20.12.2026 пароля нет и у админки: она на секретном адресе `ADMIN_URL_PATH` | ✅ 👤 |
 
 ## 8. План отката
 

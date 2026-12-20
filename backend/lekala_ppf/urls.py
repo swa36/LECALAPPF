@@ -23,7 +23,8 @@ from lekala_ppf import health
 from storefront.views_feeds import site_feed
 
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    # Адрес — ADMIN_URL_PATH (settings.py), на проде секретный.
+    path(f'{settings.ADMIN_URL_PATH}/', admin.site.urls),
     path('api/v1/health/ready/', health.ready, name='health-ready'),
     path('api/v1/', include('storefront.urls', namespace='storefront')),
     # С Ozon сейчас не работаем: push-уведомления создавали бы заказы,

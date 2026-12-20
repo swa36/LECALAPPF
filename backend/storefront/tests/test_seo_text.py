@@ -1,6 +1,8 @@
 from django.test import SimpleTestCase
 
-from storefront.seo_text import category_heading, category_seo, category_title, plural, truncate_words, vehicle_seo
+from storefront.seo_text import (
+    category_heading, category_seo, category_title, make_tokens, plural, truncate_words, vehicle_seo,
+)
 
 
 class PluralTests(SimpleTestCase):
@@ -123,6 +125,40 @@ class CategoryTests(SimpleTestCase):
         for make in ("LADA (ВАЗ)", "Универсальные", "GREAT WALL", "2-series"):
             with self.subTest(make=make):
                 self.assertEqual(category_heading(["Лекала для фар", make]), f"Лекала для фар {make}")
+
+    def test_make_from_dictionary_is_vehicle_whatever_the_case(self):
+        # Марка русскими словами со строчными («все модели») без справочника выглядела бы назначением.
+        makes = frozenset(make_tokens(name) for name in ("Москвич", "Mercedes-Benz", "LADA"))
+        glass = "Защитное стекло экранов мультимедиа, приборных панелей, климат-контроля"
+        for make, expected in (
+            ("Москвич (все модели)", "Защитное стекло экранов мультимедиа Москвич (все модели)"),
+            ("MERCEDES BENZ", "Защитное стекло экранов мультимедиа MERCEDES BENZ"),
+            ("LADA (ВАЗ)", "Защитное стекло экранов мультимедиа LADA (ВАЗ)"),
+        ):
+            with self.subTest(make=make):
+                self.assertEqual(category_heading([glass, make], makes), expected)
+                self.assertLessEqual(len(category_title([glass, make], makes=makes)), 60)
+        self.assertEqual(category_heading([glass, "Москвич (все модели)"]), "Москвич (все модели)")
+
+    def test_dictionary_does_not_swallow_purpose_or_models(self):
+        makes = frozenset({make_tokens("BMW"), make_tokens("Лада")})
+        names = ["Готовые лекала для оклейки", "Лекала для салона автомобиля", "BMW", "5-series", "G30 рестайлинг"]
+        self.assertEqual(category_heading(names, makes), "Лекала для салона автомобиля BMW 5-series G30 рестайлинг")
+        # Модель глубже назначения со строчным словом («рестайлинг») назначением не становится.
+        self.assertEqual(category_heading(["Лекала для фар", "Лада", "Гранта рестайлинг"], makes),
+                         "Лекала для фар Лада Гранта рестайлинг")
+        self.assertEqual(make_tokens("Mercedes-Benz"), ("mercedes", "benz"))
+        self.assertEqual(category_heading(["Лекала для фар", "Ладога"], makes), "Лекала для фар Ладога")
+
+    def test_long_mixed_names_keep_purpose_in_title(self):
+        makes = frozenset({make_tokens("Chevrolet")})
+        names = ["Готовые лекала для оклейки", "Лекала для стоек лобового стекла", "Chevrolet",
+                 "Tahoe (GMT900) рестайлинг 2010-2014 Подготовка"]
+        heading = category_heading(names, makes)
+        title = category_title(names, makes=makes)
+        self.assertEqual(heading, "Лекала для стоек лобового стекла Chevrolet Tahoe (GMT900) рестайлинг 2010-2014 Подготовка")
+        self.assertLessEqual(len(title), 60)
+        self.assertTrue(title.endswith("Подготовка"))
 
     def test_seo_description(self):
         seo = category_seo(["Готовые лекала", "Фары", "Toyota"], 22)

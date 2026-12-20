@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Выкладка lpff.ru (как deploy.sh в jootoon). Раскладка сервера — deploy/docker-compose.yml,
+# Выкладка lekalappf.ru (как deploy.sh в jootoon). Раскладка сервера — deploy/docker-compose.yml,
 # подробности — docs/deploy/docker.md. Запуск из /opt/lekala от root.
 set -Eeuo pipefail
 
@@ -36,7 +36,7 @@ ROLLBACK_COMMIT=''
 
 usage() {
     local exit_code="${1:-0}"
-    printf '%bdeploy.sh%b — выкладка lpff.ru\n\n' "$GREEN" "$NC"
+    printf '%bdeploy.sh%b — выкладка lekalappf.ru\n\n' "$GREEN" "$NC"
     printf 'Использование: ./deploy.sh [флаги]\n\n'
     printf '  -b, --backend       Пересобрать backend, celery и celerybeat\n'
     printf '  -f, --frontend      Пересобрать витрину (Nuxt)\n'
@@ -294,7 +294,7 @@ rebuild_commit() {
 
 before_commit="$(git rev-parse HEAD)"
 
-printf '%b=== Выкладка lpff.ru ===%b\n' "$GREEN" "$NC"
+printf '%b=== Выкладка lekalappf.ru ===%b\n' "$GREEN" "$NC"
 printf 'Сейчас: %s (%s)\n' "$(git rev-parse --short HEAD)" "$(git log -1 --format='%s')"
 
 backup_database

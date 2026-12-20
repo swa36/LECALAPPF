@@ -52,8 +52,24 @@ _PURPOSE_WORD = re.compile(r"(?<!\w)[а-яё]{2,}(?!\w)")
 # Назначение задают корень и его прямые разделы, глубже в дереве 1С только машины.
 _PURPOSE_DEPTH = 1
 
+MakeNames = frozenset[tuple[str, ...]]
 
-def _category_chain(names: list[str]) -> tuple[str, list[str]]:
+
+def make_tokens(name: str) -> tuple[str, ...]:
+    """Слова названия без регистра и знаков: «Mercedes-Benz» и «MERCEDES BENZ» совпадают."""
+    return tuple(re.findall(r"[a-zа-яё0-9]+", str(name or "").lower()))
+
+
+def _is_vehicle(name: str, makes: MakeNames) -> bool:
+    """Звено — машина, если начинается с марки из справочника 1С (не зависит от регистра:
+    «Москвич (все модели)»). Без справочника — по отсутствию строчных русских слов."""
+    tokens = make_tokens(name)
+    if any(tokens[:len(make)] == make for make in makes if make):
+        return True
+    return not _PURPOSE_WORD.search(name)
+
+
+def _category_chain(names: list[str], makes: MakeNames = frozenset()) -> tuple[str, list[str]]:
     """Назначение раздела и звенья под ним (марка, модель) по пути от корня."""
     parts: list[tuple[int, str]] = []
     for depth, raw in enumerate(names):
@@ -72,7 +88,7 @@ def _category_chain(names: list[str]) -> tuple[str, list[str]]:
         return "", []
     # Самое точное назначение — самое глубокое: «Лекала для фар» точнее корня «Готовые лекала для оклейки».
     purpose = max(
-        (i for i, (depth, name) in enumerate(parts) if depth <= _PURPOSE_DEPTH and _PURPOSE_WORD.search(name)),
+        (i for i, (depth, name) in enumerate(parts) if depth <= _PURPOSE_DEPTH and not _is_vehicle(name, makes)),
         default=0,
     )
     return parts[purpose][1], [name for _, name in parts[purpose + 1:]]
@@ -83,16 +99,16 @@ def _short_purpose(purpose: str) -> str:
     return purpose.split(",")[0].rstrip(" ,.-") or purpose
 
 
-def category_heading(names: list[str]) -> str:
+def category_heading(names: list[str], makes: MakeNames = frozenset()) -> str:
     """H1 раздела: назначение и машина целиком, без обрезки."""
-    purpose, tail = _category_chain(names)
+    purpose, tail = _category_chain(names, makes)
     if not tail:
         return purpose
     return " ".join([_short_purpose(purpose), *tail])
 
 
-def category_title(names: list[str], limit: int = TITLE_LIMIT) -> str:
-    purpose, tail = _category_chain(names)
+def category_title(names: list[str], limit: int = TITLE_LIMIT, makes: MakeNames = frozenset()) -> str:
+    purpose, tail = _category_chain(names, makes)
     if not tail:
         # Одно звено может быть длиннее лимита само по себе.
         return truncate_words(purpose, limit).rstrip(" ,")
@@ -113,7 +129,7 @@ def category_title(names: list[str], limit: int = TITLE_LIMIT) -> str:
     return truncate_words(" ".join(tail), limit).rstrip(" ,")
 
 
-def category_seo(names: list[str], count: int) -> dict:
-    title = category_title(names)
+def category_seo(names: list[str], count: int, makes: MakeNames = frozenset()) -> dict:
+    title = category_title(names, makes=makes)
     description = f"{title}: {_positions(count)}. {_TAIL}"
     return {"title": title, "description": truncate_words(description, DESCRIPTION_LIMIT)}

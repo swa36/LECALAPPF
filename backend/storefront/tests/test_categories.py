@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from catalog.models import Category
 from storefront.tests.factories import category, product
+from vehicles.models import Make
 
 
 class CategoryTests(TestCase):
@@ -125,6 +126,17 @@ class CategoryTests(TestCase):
 
         self.assertEqual(sensors_audi.json()["h1"], "Лекала для датчиков парковки AUDI")
         self.assertEqual(glass_audi.json()["h1"], "Защитное стекло экранов мультимедиа AUDI")
+
+    def test_make_from_vehicle_dictionary_with_russian_words_keeps_section(self):
+        Make.objects.create(name="Москвич", slug="moskvich")
+        glass = category("Защитное стекло экранов мультимедиа, приборных панелей, климат-контроля")
+        product("Стекло", category=category("Москвич (все модели)", parent=glass))
+        body = self.api.get(
+            "/api/v1/categories/zashchitnoe-steklo-ekranov-multimedia-pribornykh-paneley-klimat-kontrolya/"
+            "moskvich-vse-modeli/",
+        ).json()
+        self.assertEqual(body["h1"], "Защитное стекло экранов мультимедиа Москвич (все модели)")
+        self.assertTrue(body["seo"]["title"].startswith("Защитное стекло экранов мультимедиа"))
 
     def test_unknown_path_404(self):
         response = self.api.get("/api/v1/categories/net-takoy/kategorii/")

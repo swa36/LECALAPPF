@@ -31,6 +31,8 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     apiInternalUrl: djangoUrl,
+    // report — CSP только сообщает о нарушениях (server/utils/csp.ts), enforce — блокирует.
+    cspMode: 'report',
     // imageProxy: '/thumb' на проде (deploy/docker-compose.yml) — уменьшенные WebP фото.
     public: { siteUrl: '', yandexMetrikaId: '', yandexVerification: '', imageProxy: '' },
   },

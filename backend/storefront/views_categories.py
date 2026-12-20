@@ -9,9 +9,10 @@ from rest_framework.response import Response
 from catalog.models import Category
 from storefront.legacy import legacy_target
 from storefront.paths import category_path
-from storefront.seo_text import category_heading, category_seo
+from storefront.seo_text import category_heading, category_seo, make_tokens
 from storefront.serializers import CategoryDetailSerializer, CategoryNotFoundSerializer, CategoryTreeSerializer
 from storefront.visibility import visible_products
+from vehicles.models import Make
 
 
 def _category_nodes(*, roots_only=False):
@@ -88,12 +89,13 @@ def category_detail(request, slug_path):
     breadcrumbs.reverse()
 
     names = [crumb["name"] for crumb in breadcrumbs]
+    makes = frozenset(make_tokens(name) for name in Make.objects.values_list("name", flat=True))
     data = {
         **category,
-        "h1": category_heading(names),
+        "h1": category_heading(names, makes),
         "breadcrumbs": breadcrumbs,
         "seo": {
-            **category_seo(names, category["count"]),
+            **category_seo(names, category["count"], makes),
             "canonical": category["path"],
         },
     }

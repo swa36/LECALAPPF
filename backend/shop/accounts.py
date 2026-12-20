@@ -49,6 +49,16 @@ def email_registered(email):
     return User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists()
 
 
+def login_username(email):
+    """Логин учётной записи с этим e-mail. Покупатели входят под почтой, но у сотрудников
+    (admin) логин другой — их находим по полю e-mail, как сброс пароля и оформление заказа.
+    """
+    if User.objects.filter(username__iexact=email).exists():
+        return email
+    user = User.objects.filter(email__iexact=email).order_by("pk").first()
+    return user.username if user is not None else email
+
+
 def create_customer_account(*, email, password, first_name, last_name, phone, inn=None, organization=None):
     """Покупатель с профилем и согласием на обработку данных; IntegrityError — e-mail уже занят."""
     with transaction.atomic():
@@ -276,7 +286,7 @@ class LoginView(AccountView):
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():
             user = authenticate(
-                request, username=serializer.validated_data["email"],
+                request, username=login_username(serializer.validated_data["email"]),
                 password=serializer.validated_data["password"],
             )
             if user is not None:

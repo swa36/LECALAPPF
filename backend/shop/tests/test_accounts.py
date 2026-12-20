@@ -202,6 +202,19 @@ class AccountApiTests(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.json(), {"detail": "Неверный e-mail или пароль"})
 
+    def test_login_by_email_of_account_with_other_username(self):
+        # Учётная запись admin: логин не почта, но сброс пароля и оформление заказа находят её по e-mail.
+        User.objects.create_user(username="admin", email="Boss@Example.ru", password=PASSWORD)
+        response = self.client.post(
+            ACCOUNT_API + "login/", {"email": "boss@example.ru", "password": PASSWORD}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["email"], "Boss@example.ru")
+        response = self.client.post(
+            ACCOUNT_API + "login/", {"email": "boss@example.ru", "password": "ошибка"}, format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_me_requires_session_and_logout_clears_it(self):
         self.buyer()
         self.assertEqual(self.client.get(ACCOUNT_API + "me/").status_code, 401)

@@ -98,7 +98,7 @@ class AvitoStockFeedTests(TestCase):
             OzonData.objects.create(product=product, offer_id=code)
             Images.objects.create(product=product, image=f'img/{code}/1.jpg', filename='1.jpg', main=True)
 
-        with tempfile.TemporaryDirectory() as base, override_settings(BASE_DIR=Path(base)):
+        with tempfile.TemporaryDirectory() as base, override_settings(BASE_DIR=Path(base), SITE_URL='https://lekalappf.ru/'):
             feed = CreatorFeed('avito')
             feed.create_items()
             feed.save()
@@ -106,5 +106,6 @@ class AvitoStockFeedTests(TestCase):
             stock = (Path(base) / 'feed_for_marketplace' / 'avito_stock.xml').read_text(encoding='utf-8')
 
         self.assertIn('<Id>AA-1</Id>', ads)
+        self.assertIn('<Image url="https://lekalappf.ru/media/img/AA-1/1.jpg"/>', ads)
         self.assertIn('<item>\n    <id>AA-1</id>\n    <stock>3</stock>\n  </item>', stock)
         self.assertIn('<item>\n    <id>AA-2</id>\n    <stock>7</stock>\n  </item>', stock)

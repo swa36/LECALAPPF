@@ -231,6 +231,26 @@ def _attributes_and_videos(product, categories):
     return attributes, product_videos(urls, categories)
 
 
+def page_name_and_description(product, links, link=None):
+    """Название и описание страницы товара или связки (их же берут товарные фиды).
+
+    links — все связки товара с select_related("generation__car_model__make").
+    """
+    name = product.name if link is None else link.site_name
+    description = product.description.strip() or name
+    if link and any(other.pk != link.pk and other.site_name == name for other in links):
+        # Один комплект может подходить сразу нескольким рестайлингам.
+        generation = link.generation
+        variant = generation_title(generation)
+        if any(other.generation.car_model_id != generation.car_model_id and other.site_name == name for other in links):
+            variant = vehicle_title(generation)
+        name = f"{name} — {variant}"
+        description = f"{vehicle_title(generation)}. {description}"
+    elif link and product.description.strip() and not description.casefold().startswith(name.casefold()):
+        description = f"{name}. {description}"
+    return name, description
+
+
 def _detail_response(request, product, links, link=None):
     category = product.category
     section_path = category_path(category) if category is not None else None
@@ -262,16 +282,7 @@ def _detail_response(request, product, links, link=None):
         images = list(link_images)
         serializer = LinkDetailSerializer
 
-    description = product.description.strip() or name
-    if link and any(other.pk != link.pk and other.site_name == name for other in links):
-        # Один комплект может подходить сразу нескольким рестайлингам.
-        variant = generation_title(generation)
-        if any(other.generation.car_model_id != generation.car_model_id and other.site_name == name for other in links):
-            variant = vehicle_title(generation)
-        name = f"{name} — {variant}"
-        description = f"{vehicle_title(generation)}. {description}"
-    elif link and product.description.strip() and not description.casefold().startswith(name.casefold()):
-        description = f"{name}. {description}"
+    name, description = page_name_and_description(product, links, link)
 
     product_images = list(product.images.exclude(image="").order_by("-main", "pk"))
     images.extend(product_images)

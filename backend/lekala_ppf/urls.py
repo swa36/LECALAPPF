@@ -20,6 +20,7 @@ from django.conf.urls.static import static
 from django.conf import settings
 
 from lekala_ppf import health
+from storefront.views_feeds import site_feed
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -30,6 +31,8 @@ urlpatterns = [
     # path('ozon/', include('ozon.urls', namespace='ozon')),
     path('avito/', include('avito.urls', namespace='avito')),
     path('ali/', include('aliexpress.urls', namespace='aliexpress')),
+    # Товарные фиды сайта: Яндекс Директ и Бизнес (yandex), Google Merchant Center (google).
+    path('feeds/<str:kind>.xml', site_feed, name='site-feed'),
     # Заглушка HTTP-сервиса 1С: отвечает только при ONEC_STUB_ENABLED=True, иначе 404.
     path('onec-stub/hs/prokopov/', include('onec_stub.urls', namespace='onec_stub')),
     # С Яндекс.Маркетом не работаем: order/accept и notify создавали бы

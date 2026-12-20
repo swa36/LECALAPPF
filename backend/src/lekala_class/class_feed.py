@@ -8,7 +8,8 @@ from lxml import etree as ET
 
 class CreatorFeed:
     def __init__(self, name_market):
-        self.url_site = 'http://lpff.ru'
+        # Адрес сайта для ссылок на фото: https://lekalappf.ru на проде (SITE_URL).
+        self.url_site = settings.SITE_URL.rstrip('/')
         self.name_market = name_market
         self.root, self.shop, self.offers, self.categories = None, None, None, None
         self.mark_up = self.set_mark_up()

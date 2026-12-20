@@ -337,7 +337,25 @@ python manage.py shell -c "from aliexpress.tasks import create_feed_ALI; create_
 ```
 
 Фиды фильтруют `stock > 0` и `is_archive = False`, поэтому архивные товары
-выпадают автоматически.
+выпадают автоматически. Ссылки на фото — от `SITE_URL` (на проде `https://lekalappf.ru/media/…`).
+Адреса для кабинетов: `https://lekalappf.ru/avito/avito_feed/`, `https://lekalappf.ru/avito/avito_stock/`,
+`https://lekalappf.ru/ali/ali_feed/` (старые адреса на lpff.ru тоже работают).
+
+### Товарные фиды сайта
+
+- `https://lekalappf.ru/feeds/yandex.xml` — YML для Яндекс Директа (товарная кампания) и Яндекс Бизнеса;
+- `https://lekalappf.ru/feeds/google.xml` — Google Merchant Center (RSS 2.0, `g:`-поля).
+
+Предложение — страница сайта с ценой: связка «товар × машина» (`id` = `L<pk связки>`) или товар без
+связок (`P<pk товара>`), как в sitemap. Без цены и без фото товар в фиды не попадает, наличие всегда
+«в наличии». Фиды пересобираются при первом запросе, если файлу больше часа (~4 с, ~7 тыс. предложений).
+Вручную:
+
+```bash
+python manage.py build_site_feeds
+```
+
+Для Google Search Console отдельный фид не нужен: там добавляется `https://lekalappf.ru/sitemap.xml`.
 
 ## Ozon
 

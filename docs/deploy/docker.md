@@ -10,6 +10,7 @@
 | `/opt/lekala-data/feeds` | XML-фиды Авито и Али (в контейнере — `feed_for_marketplace/`) |
 | `/opt/lekala-data/json` | выгрузки и отладочные ответы 1С/маркетплейсов |
 | `/opt/lekala-data/logs/{backend,celery,nuxt,nginx}` | логи; в контейнере своя папка — `/app/logs` |
+| `/opt/lekala-data/nuxt-assets/_nuxt` | JS и CSS витрины всех сборок за 180 дней: `deploy.sh` копирует сюда каждую сборку, nginx отдаёт `/_nuxt/` отсюда, чтобы старые чанки не давали 404 роботам и открытым вкладкам |
 | `/opt/lekala-data/legacy` | архив: старые файлы `src/WBData`, `src/OzonData`, логи до Docker |
 | `/var/cache/lekala-thumbs` | кеш nginx уменьшенных WebP фото (до 2 ГБ, можно удалить — соберётся заново) |
 | `/var/backups/lekala` | дампы базы (`deploy.sh` снимает перед каждой выкладкой, хранит 10) |

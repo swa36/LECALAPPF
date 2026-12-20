@@ -21,6 +21,8 @@ readonly NGINX_SITE_TARGET=/etc/nginx/sites-available/lekala
 readonly NGINX_SITE_LINK=/etc/nginx/sites-enabled/lekala
 readonly LOGROTATE_TARGET=/etc/logrotate.d/lekala
 readonly LOGROTATE_HELPER=/usr/local/sbin/lekala-logs-to-dated-dirs
+readonly NUXT_ASSETS_DIR="${NUXT_ASSETS_DIR:-/opt/lekala-data/nuxt-assets}"
+readonly NUXT_ASSETS_KEEP_DAYS="${NUXT_ASSETS_KEEP_DAYS:-180}"
 
 DO_PULL=true
 DO_PRUNE=true
@@ -172,6 +174,34 @@ build_backend() {
 build_frontend() {
     printf '%b=== Сборка frontend ===%b\n' "$GREEN" "$NC"
     compose build --pull frontend
+    archive_frontend_assets
+}
+
+# JS и CSS витрины (/_nuxt/) nginx отдаёт из архива всех сборок за NUXT_ASSETS_KEEP_DAYS дней.
+# Имена файлов с хешем меняются при пересборке, а поисковые роботы и вкладки, открытые
+# до выкладки, ещё долго запрашивают старые — без архива они получали бы 404.
+# Копируем до перезапуска витрины: первая страница новой версии уже найдёт свои файлы.
+archive_frontend_assets() {
+    printf '%b=== Архив JS и CSS витрины ===%b\n' "$GREEN" "$NC"
+    local container staging
+    staging="$(mktemp -d)"
+    container="$(docker create lekala-frontend)"
+    if ! docker cp "$container:/app/.output/public/_nuxt/." "$staging/"; then
+        docker rm "$container" >/dev/null
+        rm -rf "$staging"
+        printf '%bERROR: не удалось достать /_nuxt/ из образа витрины%b\n' "$RED" "$NC" >&2
+        return 1
+    fi
+    docker rm "$container" >/dev/null
+    install -d -m 0755 "$NUXT_ASSETS_DIR/_nuxt"
+    # cp без -p ставит файлам текущее время, поэтому файлы этой сборки под чистку ниже не попадут.
+    cp -r "$staging/." "$NUXT_ASSETS_DIR/_nuxt/"
+    rm -rf "$staging"
+    chmod -R u=rwX,go=rX "$NUXT_ASSETS_DIR"
+    find "$NUXT_ASSETS_DIR/_nuxt" -type f -mtime +"$NUXT_ASSETS_KEEP_DAYS" -delete
+    find "$NUXT_ASSETS_DIR/_nuxt" -mindepth 1 -type d -empty -delete
+    printf 'В архиве: %s файлов, %s\n' "$(find "$NUXT_ASSETS_DIR/_nuxt" -type f | wc -l)" \
+        "$(du -sh "$NUXT_ASSETS_DIR" | cut -f1)"
 }
 
 run_migrations() {

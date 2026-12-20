@@ -88,6 +88,8 @@ export function formatPhone(country: PhoneCountry, value: string): string {
   const trimmed = value.trim()
   if (!trimmed || trimmed === '+') return trimmed
   const digits = trimmed.replace(/\D/g, '')
+  // Одна «8» без «+» — выход на межгород; страну подскажет следующая цифра (80 — Беларусь, 87 — Казахстан).
+  if (!trimmed.startsWith('+') && digits === '8') return '8'
   // «+3», «+37» — код страны ещё набирают, это не цифры номера.
   if (trimmed.startsWith('+') && PHONE_COUNTRIES.some(spec => spec.dial.length > digits.length && spec.dial.startsWith(digits))) {
     return `+${digits}`
@@ -102,6 +104,13 @@ export function formatPhone(country: PhoneCountry, value: string): string {
  * Номер без «+» и недонабранный код страну не меняют.
  */
 export function phoneCountryFor(current: PhoneCountry, value: string): PhoneCountry {
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('+')) {
+    // Номер с выходом на межгород: 80 — Беларусь, 86/87 — Казахстан, другие цифры — Россия.
+    const local = trimmed.replace(/\D/g, '')
+    if (!/^8\d/.test(local) || /^8[67]/.test(local) && current === 'KZ') return current
+    return local.startsWith('80') ? 'BY' : /^8[67]/.test(local) ? 'KZ' : 'RU'
+  }
   const dial = phoneDial(value)
   if (!dial) return current
   const detected = detectPhoneCountry(value)

@@ -14,11 +14,14 @@ const spec = computed(() => phoneSpec(country.value))
 
 // После ручного выбора страны номер не должен тут же вернуть прежнюю страну.
 let keepChosenCountry = false
+// Страна выбрана в меню; иначе её определил номер, и пустое поле возвращает Россию.
+let chosenByHand = false
 
 watch(model, (value) => {
   const text = value ?? ''
-  // Страну решает набранный номер: +375 — Беларусь, +7 7… — Казахстан, +7 9… — Россия.
-  if (!keepChosenCountry) country.value = phoneCountryFor(country.value, text)
+  // Страну решает набранный номер: +375 и 80 — Беларусь, +7 7… и 87 — Казахстан, +7 9… и 89 — Россия.
+  if (!text && !chosenByHand) country.value = 'RU'
+  else if (!keepChosenCountry) country.value = phoneCountryFor(country.value, text)
   keepChosenCountry = false
   const formatted = formatPhone(country.value, text)
   if (formatted !== text) model.value = formatted
@@ -28,6 +31,7 @@ function chooseCountry(code: PhoneCountry) {
   if (code === country.value) return
   const national = nationalDigits(country.value, model.value ?? '')
   country.value = code
+  chosenByHand = true
   const value = national ? formatNationalPhone(code, national) : ''
   keepChosenCountry = value !== model.value
   model.value = value

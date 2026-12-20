@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useAccountForm, useAuth } from '~/composables/useAuth'
 import { authReturnPath } from '~/utils/authForm'
+import { normalizePhone, PHONE_ERROR } from '~/utils/phone'
 
 useSeoMeta({ title: 'Регистрация', robots: 'noindex, follow' })
 
@@ -20,6 +21,7 @@ const loginLink = computed(() => ({
 
 function createAccount() {
   const validation: Record<string, string> = {}
+  if (!normalizePhone(data.phone)) validation.phone = PHONE_ERROR
   if (data.password !== confirmedPassword.value) validation.confirm_password = 'Пароли не совпадают.'
   if (!data.personal_data_consent) validation.personal_data_consent = 'Подтвердите согласие на обработку персональных данных.'
 
@@ -48,10 +50,7 @@ function createAccount() {
             />
           </v-col>
           <v-col cols="12" sm="6">
-            <v-text-field
-              v-model.trim="data.phone" label="Телефон" name="phone" type="tel" autocomplete="tel"
-              placeholder="+7 900 123-45-67" maxlength="40" required :error-messages="errors.phone"
-            />
+            <PhoneField v-model="data.phone" required :error-messages="errors.phone" />
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field

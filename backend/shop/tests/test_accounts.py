@@ -1,3 +1,4 @@
+from html import unescape
 from smtplib import SMTPException
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import patch
@@ -76,8 +77,33 @@ class AccountApiTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
         self.assertEqual(message.to, [user.email])
-        self.assertNotIn(PASSWORD, message.body)
-        self.assertNotIn(PASSWORD, message.alternatives[0].content)
+        # Владелец магазина решил присылать логин и пароль в приветственном письме.
+        for content in (message.body, unescape(message.alternatives[0].content)):
+            self.assertIn(PASSWORD, content)
+            self.assertIn("buyer@example.com", content)
+
+    def test_registration_accepts_russian_kazakh_and_belarusian_phones(self):
+        cases = (
+            ("+7 (900) 123-45-67", "+79001234567"),
+            ("+7 (701) 123-45-67", "+77011234567"),
+            ("+375 (29) 123-45-67", "+375291234567"),
+        )
+        for index, (phone, stored) in enumerate(cases):
+            with self.subTest(phone=phone):
+                response = self.client.post(
+                    ACCOUNT_API + "register/", self.registration(email=f"buyer{index}@example.com", phone=phone),
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.assertEqual(response.json()["phone"], stored)
+                self.client.post(ACCOUNT_API + "logout/")
+
+    def test_registration_rejects_incomplete_or_foreign_phones(self):
+        for phone in ("+7 (900) 123-45", "+375 (29) 123-45-6", "+380 50 123 45 67", "89001234567"):
+            with self.subTest(phone=phone):
+                response = self.client.post(ACCOUNT_API + "register/", self.registration(phone=phone), format="json")
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("phone", response.json())
 
     def test_registration_rejects_missing_or_denied_consent(self):
         missing = self.registration()

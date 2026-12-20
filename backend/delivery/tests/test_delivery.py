@@ -254,14 +254,77 @@ class DeliveryTests(TestCase):
         response = self.client.get(DELIVERY_URL + "suggest-cities/", {"q": " Калу "})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [
-            {"name": "г Калуга", "region": "Калужская обл", "city_guid": CITY_GUID},
-            {"name": "дер Колюпаново", "region": "Калужская обл", "city_guid": SETTLEMENT_GUID},
+            {"country": "RU", "name": "г Калуга", "region": "Калужская обл", "city_guid": CITY_GUID},
+            {"country": "RU", "name": "дер Колюпаново", "region": "Калужская обл", "city_guid": SETTLEMENT_GUID},
         ])
         kwargs = self.dadata.call_args.kwargs
         self.assertEqual(kwargs["headers"]["Authorization"], "Token test-dadata")
         self.assertEqual(kwargs["timeout"], 10)
         self.assertEqual(kwargs["json"]["query"], "Калу")
         self.assertEqual(kwargs["json"]["locations"], [{"country_iso_code": "RU"}])
+
+    def test_foreign_city_suggestions_use_plain_city_names_for_apiship(self):
+        self.dadata.return_value = http_response({"suggestions": [
+            {"value": "Казахстан, г Алматы", "data": {
+                "country_iso_code": "KZ", "city": "Алматы", "city_with_type": "г Алматы", "region": "Алматы",
+                "region_with_type": "г Алматы", "city_fias_id": "relation:2465058",
+                "geo_lat": "43.2182995", "geo_lon": "76.9189777",
+            }},
+            {"value": "Казахстан, Карагандинская обл, г Караганда", "data": {
+                "country_iso_code": "KZ", "city": "Караганда", "region": "Карагандинская",
+                "region_with_type": "Карагандинская обл", "city_fias_id": "relation:3577787",
+            }},
+            {"value": "Россия, г Алматы-подобный", "data": {"country_iso_code": "RU", "city": "Нет", "city_fias_id": CITY_GUID}},
+        ]})
+        response = self.client.get(DELIVERY_URL + "suggest-cities/", {"q": "Алм", "country": "KZ"})
+        self.assertEqual((response.status_code, response.json()), (200, [
+            {"country": "KZ", "name": "Алматы", "region": "", "city_guid": "relation:2465058",
+             "lat": 43.2182995, "lon": 76.9189777},
+            {"country": "KZ", "name": "Караганда", "region": "Карагандинская обл", "city_guid": "relation:3577787"},
+        ]))
+        self.assertEqual(self.dadata.call_args.kwargs["json"]["locations"], [{"country_iso_code": "KZ"}])
+        response = self.client.get(DELIVERY_URL + "suggest-cities/", {"q": "Алм", "country": "UA"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_foreign_city_is_calculated_and_listed_by_country_and_name(self):
+        self.add_item(product("Лекало капота", price="1000"))
+        self.apiship.return_value = http_response({"deliveryToPoint": [{
+            "providerKey": "cdek", "tariffs": [{"tariffId": 1790, "tariffName": "Экспресс склад-склад", "deliveryCost": 785}],
+        }]})
+        minsk = {"country": "BY", "city_guid": "relation:59195", "city": " Минск "}
+        response = self.calculate(to_point=True, **minsk)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()[0]["id"], 1790)
+        self.assertEqual(self.apiship.call_args.kwargs["json"]["to"], {"countryCode": "BY", "city": "Минск"})
+
+        self.apiship.return_value = http_response({"rows": [
+            {"code": "MIN8", "providerKey": "cdek", "address": "Минск, ул. Кирилла Туровского, 18", "availableOperation": 3},
+        ]})
+        response = self.client.get(DELIVERY_URL + "points/", minsk)
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual([point["code"] for point in response.json()], ["MIN8"])
+        self.assertEqual(self.apiship.call_args.kwargs["params"]["filter"],
+                         "countryCode=BY;city=Минск;availableOperation=[2,3]")
+
+        self.dadata.return_value = http_response({"suggestions": [{"value": "Беларусь, г Минск, ул Кирова, д 1", "data": {}}]})
+        response = self.client.get(DELIVERY_URL + "suggest-address/", {**minsk, "q": "Кирова"})
+        self.assertEqual(response.json(), [{"value": "Беларусь, г Минск, ул Кирова, д 1"}])
+        self.assertEqual(self.dadata.call_args.kwargs["json"]["locations"], [
+            {"country_iso_code": "BY", "city": "Минск"}, {"country_iso_code": "BY", "settlement": "Минск"},
+        ])
+
+    def test_foreign_city_needs_a_safe_name_and_russia_needs_a_fias_code(self):
+        self.add_item(product("Лекало капота", price="1000"))
+        for data in (
+            {"country": "KZ", "city_guid": "relation:2465058"},
+            {"country": "KZ", "city_guid": "relation:2465058", "city": "Алматы;providerKey=dpd"},
+            {"country": "RU", "city_guid": "relation:2465058", "city": "Алматы"},
+            {"country": "KZ", "city_guid": "Алматы", "city": "Алматы"},
+        ):
+            with self.subTest(data=data):
+                self.assertEqual(self.calculate(**data).status_code, 400)
+                self.assertEqual(self.client.get(DELIVERY_URL + "points/", data).status_code, 400)
+        self.apiship.assert_not_called()
 
     def test_address_suggestions_use_selected_location_and_hide_raw_data(self):
         self.dadata.return_value = http_response({"suggestions": [

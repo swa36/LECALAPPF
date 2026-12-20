@@ -77,11 +77,11 @@ def _merge(first: Tariff, other: Tariff) -> Tariff | None:
     }
 
 
-def _request(city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, allowed) -> list:
+def _request(destination: dict, pickup_point: bool, item_count: int, declared_value: Decimal, allowed) -> list:
     data = apiship_request("post", "calculator", json={
         "from": DeliverySettings.load().sender(),
         "providerKeys": list(allowed),
-        "to": {"countryCode": "RU", "cityGuid": city_guid},
+        "to": destination,
         "places": [order_parcel(item_count)],
         # Оставляем время на получение ответа после расчёта у перевозчиков.
         "timeout": 8000,
@@ -138,25 +138,28 @@ def _tariffs(providers: list, allowed, pickup_point: bool, point_id: int | None 
 
 
 def calculate(
-    city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, *, wholesale: bool = False,
+    destination: dict, pickup_point: bool, item_count: int, declared_value: Decimal, *, wholesale: bool = False,
 ) -> list[Tariff]:
-    """Тарифы для выбора на сайте. До пункта выдачи у тарифа — минимальная цена по пунктам города."""
+    """Тарифы для выбора на сайте. До пункта выдачи у тарифа — минимальная цена по пунктам города.
+
+    destination — получатель ApiShip (см. destination.apiship_destination).
+    """
     # Службы, способы и скрытые тарифы задаются в админке («Транспортные компании»).
     allowed = allowed_providers(to_point=pickup_point, wholesale=wholesale)
     if not allowed:
         return []
-    return _tariffs(_request(city_guid, pickup_point, item_count, declared_value, allowed), allowed, pickup_point)
+    return _tariffs(_request(destination, pickup_point, item_count, declared_value, allowed), allowed, pickup_point)
 
 
 def find_tariff(
-    city_guid: str, pickup_point: bool, item_count: int, declared_value: Decimal, tariff_id: int,
+    destination: dict, pickup_point: bool, item_count: int, declared_value: Decimal, tariff_id: int,
     *, wholesale: bool = False, point_id: int | None = None,
 ) -> Tariff | None:
     """Тариф для заказа; с point_id — цена и сроки именно до этого пункта выдачи."""
     allowed = allowed_providers(to_point=pickup_point, wholesale=wholesale)
     if not allowed:
         return None
-    providers = _request(city_guid, pickup_point, item_count, declared_value, allowed)
+    providers = _request(destination, pickup_point, item_count, declared_value, allowed)
     for for_point in ((point_id, None) if point_id is not None else (None,)):
         found = next((tariff for tariff in _tariffs(providers, allowed, pickup_point, for_point)
                       if tariff["id"] == tariff_id), None)

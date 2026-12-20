@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
@@ -87,7 +88,7 @@ class SiteOrderTests(TestCase):
         # Покупатель платит только за товары; доставка — примерная, при получении.
         self.payload["expected_total"] = "2400.50"
 
-    def test_guest_order_saves_snapshot_clears_cart_and_sends_two_emails(self):
+    def test_guest_order_saves_snapshot_clears_cart_and_signs_the_buyer_up(self):
         fitment = link(self.product)
         self.add_item(applicability=fitment.pk)
         self.payload.update(total=1, goods_total=1, items=[])
@@ -99,7 +100,13 @@ class SiteOrderTests(TestCase):
             "number": order.number, "payment_method": "card",
             "payment_token": str(order.payment_token), "total": 2400.50,
         })
-        self.assertIsNone(order.user)
+        # Гость с новым e-mail сразу входит в созданный личный кабинет.
+        self.assertEqual(order.user.email, "buyer@example.com")
+        self.assertIsNone(order.guest_cart_token)
+        self.assertEqual(order.user.customer.phone, "+79001234567")
+        self.assertIsNotNone(order.user.customer.personal_data_consent_at)
+        self.assertEqual(self.client.get("/api/v1/account/me/").json()["email"], "buyer@example.com")
+        self.assertEqual([row["number"] for row in self.client.get(ORDERS_URL).json()], [order.number])
         self.assertIsNotNone(order.receipt_consent_at)
         self.assertEqual(order.address, "248008, Калуга, ул. Механизаторов, 40")
         item = order.items.get()
@@ -111,11 +118,26 @@ class SiteOrderTests(TestCase):
         item.refresh_from_db()
         self.assertEqual((item.quantity, item.price, item.line_total), (2, Decimal("1200.25"), Decimal("2400.50")))
         self.assertEqual(self.client.get(CART_URL).json(), {"items": [], "total": 0, "count": 0})
+        self.assertEqual(len(mail.outbox), 3)
+        buyer, manager, welcome = mail.outbox
+        self.assertEqual(welcome.to, ["buyer@example.com"])
+        password = re.search(r"Пароль: (\S+)", welcome.body).group(1)
+        self.assertTrue(order.user.check_password(password))
+        self.assertIn("При оформлении заказа", welcome.body)
+        self.assertEqual(buyer.to, ["buyer@example.com"])
+        self.assertEqual(buyer.subject, f"Заказ {order.number} принят")
+        self.assertIn(item.name, buyer.body)
+        self.assertEqual(manager.to, settings.SHOP_MANAGER_EMAILS)
+
+    def test_guest_with_registered_email_stays_a_guest(self):
+        User.objects.create_user(username="Buyer@Example.com", email="Buyer@Example.com", password="secret-1")
+        self.add_item()
+        response = self.post_order(execute_callbacks=True)
+        order = self.created_order(response)
+        self.assertIsNone(order.user)
+        self.assertIsNotNone(order.guest_cart_token)
+        self.assertEqual(self.client.get("/api/v1/account/me/").status_code, 401)
         self.assertEqual(len(mail.outbox), 2)
-        self.assertEqual(mail.outbox[0].to, ["buyer@example.com"])
-        self.assertEqual(mail.outbox[0].subject, f"Заказ {order.number} принят")
-        self.assertIn(item.name, mail.outbox[0].body)
-        self.assertEqual(mail.outbox[1].to, settings.SHOP_MANAGER_EMAILS)
 
     def test_price_changed_returns_current_cart_without_creating_order(self):
         self.add_item()
@@ -159,7 +181,7 @@ class SiteOrderTests(TestCase):
         self.assertEqual(retry.status_code, 200, retry.content)
         self.assertEqual(retry.json(), first.json())
         self.assertEqual(self.client.get(CART_URL).json()["count"], 1)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(len(mail.outbox), 3)
         from shop.models import SiteOrder
 
         self.assertEqual(SiteOrder.objects.count(), 1)
@@ -190,11 +212,35 @@ class SiteOrderTests(TestCase):
         self.set_delivery()
         with patch("shop.orders.find_tariff", return_value=TARIFF) as find_tariff:
             order = self.created_order(self.post_order())
-        find_tariff.assert_called_once_with(CITY_GUID, False, 1, Decimal("2400.50"), 12, wholesale=False, point_id=None)
+        find_tariff.assert_called_once_with({"countryCode": "RU", "cityGuid": CITY_GUID}, False, 1, Decimal("2400.50"), 12, wholesale=False, point_id=None)
         self.assertEqual((order.goods_total, order.delivery_price, order.total), (
             Decimal("2400.50"), Decimal("350.50"), Decimal("2400.50"),
         ))
         self.assertEqual((order.provider, order.tariff_name, order.address), ("cdek", "Посылка", "ул. Ленина, д. 5"))
+
+    def test_kazakh_order_is_priced_by_city_name_and_shows_the_country(self):
+        self.add_item()
+        self.set_delivery()
+        self.payload["phone"] = "+7 (701) 123-45-67"
+        self.payload["delivery"].update(country="KZ", city="Алматы", city_guid="relation:2465058")
+        with patch("shop.orders.find_tariff", return_value=TARIFF) as find_tariff:
+            order = self.created_order(self.post_order(execute_callbacks=True))
+        find_tariff.assert_called_once_with(
+            {"countryCode": "KZ", "city": "Алматы"}, False, 1, Decimal("2400.50"), 12, wholesale=False, point_id=None,
+        )
+        self.assertEqual((order.country, order.city, order.city_guid, order.phone),
+                         ("KZ", "Алматы", "relation:2465058", "+77011234567"))
+        self.assertEqual(order.city_label, "Казахстан, Алматы")
+        self.assertIn("Казахстан, Алматы, ул. Ленина, д. 5", OrderMarketplaceTo1C(order).prepare_order_data()["Комментарий"])
+        self.assertIn("Казахстан, Алматы", mail.outbox[1].body)
+
+    def test_foreign_order_needs_a_city_name_without_filter_syntax(self):
+        self.add_item()
+        self.set_delivery()
+        self.payload["delivery"].update(country="BY", city="Минск;x=1", city_guid="relation:59195")
+        response = self.post_order()
+        self.assertEqual(response.status_code, 400, response.content)
+        self.assertIn("city", response.json()["delivery"])
 
     def test_changed_delivery_estimate_does_not_block_the_order(self):
         # Стоимость доставки примерная и оплачивается при получении: сверяется только сумма товаров.
@@ -219,7 +265,7 @@ class SiteOrderTests(TestCase):
             self.add_item()
             invalid = self.post_order()
         # Цена — до выбранного пункта (id пункта в ApiShip); неверный пункт отклоняется до расчёта.
-        find_tariff.assert_called_once_with(CITY_GUID, True, 1, Decimal("2400.50"), 12, wholesale=False, point_id=7)
+        find_tariff.assert_called_once_with({"countryCode": "RU", "cityGuid": CITY_GUID}, True, 1, Decimal("2400.50"), 12, wholesale=False, point_id=7)
         self.assertEqual((order.point_code, order.point_address, order.delivery_price), (
             "TUL1", points[1]["address"], Decimal("350.50"),
         ))

@@ -686,13 +686,38 @@ paths:
       operationId: delivery_points_list
       parameters:
       - in: query
+        name: city
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 1
+        description: Название города; для Казахстана и Беларуси обязательно.
+      - in: query
         name: city_guid
         schema:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          pattern: ^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:relation|node|way):[0-9]{1,20})$
           minLength: 1
+        description: ФИАС-код города для России, идентификатор DaData для Казахстана
+          и Беларуси.
         required: true
+      - in: query
+        name: country
+        schema:
+          enum:
+          - RU
+          - KZ
+          - BY
+          type: string
+          default: RU
+          minLength: 1
+        description: |-
+          Страна доставки.
+
+          * `RU` - Россия
+          * `KZ` - Казахстан
+          * `BY` - Беларусь
       - in: query
         name: provider
         schema:
@@ -733,13 +758,38 @@ paths:
       operationId: delivery_suggest_address_list
       parameters:
       - in: query
+        name: city
+        schema:
+          type: string
+          maxLength: 255
+          minLength: 1
+        description: Название города; для Казахстана и Беларуси обязательно.
+      - in: query
         name: city_guid
         schema:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          pattern: ^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:relation|node|way):[0-9]{1,20})$
           minLength: 1
+        description: ФИАС-код города для России, идентификатор DaData для Казахстана
+          и Беларуси.
         required: true
+      - in: query
+        name: country
+        schema:
+          enum:
+          - RU
+          - KZ
+          - BY
+          type: string
+          default: RU
+          minLength: 1
+        description: |-
+          Страна доставки.
+
+          * `RU` - Россия
+          * `KZ` - Казахстан
+          * `BY` - Беларусь
       - in: query
         name: q
         schema:
@@ -770,6 +820,22 @@ paths:
     get:
       operationId: delivery_suggest_cities_list
       parameters:
+      - in: query
+        name: country
+        schema:
+          enum:
+          - RU
+          - KZ
+          - BY
+          type: string
+          default: RU
+          minLength: 1
+        description: |-
+          Страна доставки.
+
+          * `RU` - Россия
+          * `KZ` - Казахстан
+          * `BY` - Беларусь
       - in: query
         name: q
         schema:
@@ -1198,8 +1264,9 @@ paths:
     post:
       operationId: payments_cloudpayments_pay_create
       description: |-
-        Pay приходит после списания. CloudPayments принимает в ответ только {"code": 0},
-        на любой другой код повторяет уведомление до 100 раз. Отказ виден в логе и письме менеджеру.
+        Pay приходит после списания. На любой ответ, кроме {"code": 0}, CloudPayments повторяет
+        уведомление до 100 раз (через 1, 2, 5, 10, 30 минут). Отказ виден в логе и одном письме
+        менеджерам; пока письмо не ушло, отвечаем ненулевым кодом — повтор и есть очередь отправки.
       parameters:
       - in: header
         name: Content-HMAC
@@ -1465,11 +1532,29 @@ components:
       - title
     Calculate:
       type: object
+      description: Город доставки в запросах витрины. Без страны — Россия, как до
+        появления КЗ и РБ.
       properties:
+        country:
+          allOf:
+          - $ref: '#/components/schemas/CountryEnum'
+          default: RU
+          description: |-
+            Страна доставки.
+
+            * `RU` - Россия
+            * `KZ` - Казахстан
+            * `BY` - Беларусь
         city_guid:
           type: string
+          description: ФИАС-код города для России, идентификатор DaData для Казахстана
+            и Беларуси.
           maxLength: 64
-          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          pattern: ^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:relation|node|way):[0-9]{1,20})$
+        city:
+          type: string
+          description: Название города; для Казахстана и Беларуси обязательно.
+          maxLength: 255
         to_point:
           type: boolean
       required:
@@ -1718,6 +1803,8 @@ components:
     City:
       type: object
       properties:
+        country:
+          $ref: '#/components/schemas/CountryEnum'
         name:
           type: string
         region:
@@ -1732,6 +1819,7 @@ components:
           format: double
       required:
       - city_guid
+      - country
       - name
       - region
     CloudPaymentsNotification:
@@ -1776,6 +1864,16 @@ components:
       - prices_changed
       type: string
       description: '* `prices_changed` - prices_changed'
+    CountryEnum:
+      enum:
+      - RU
+      - KZ
+      - BY
+      type: string
+      description: |-
+        * `RU` - Россия
+        * `KZ` - Казахстан
+        * `BY` - Беларусь
     CreateSiteOrder:
       type: object
       properties:
@@ -1933,11 +2031,29 @@ components:
       - years
     Geolocate:
       type: object
+      description: Город доставки в запросах витрины. Без страны — Россия, как до
+        появления КЗ и РБ.
       properties:
+        country:
+          allOf:
+          - $ref: '#/components/schemas/CountryEnum'
+          default: RU
+          description: |-
+            Страна доставки.
+
+            * `RU` - Россия
+            * `KZ` - Казахстан
+            * `BY` - Беларусь
         city_guid:
           type: string
+          description: ФИАС-код города для России, идентификатор DaData для Казахстана
+            и Беларуси.
           maxLength: 64
-          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          pattern: ^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:relation|node|way):[0-9]{1,20})$
+        city:
+          type: string
+          description: Название города; для Казахстана и Беларуси обязательно.
+          maxLength: 255
         lat:
           type: number
           format: double
@@ -2311,10 +2427,20 @@ components:
       properties:
         method:
           $ref: '#/components/schemas/MethodEnum'
+        country:
+          allOf:
+          - $ref: '#/components/schemas/CountryEnum'
+          default: RU
+          description: |-
+            Страна доставки.
+
+            * `RU` - Россия
+            * `KZ` - Казахстан
+            * `BY` - Беларусь
         city_guid:
           type: string
           maxLength: 64
-          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          pattern: ^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|(?:relation|node|way):[0-9]{1,20})$
         city:
           type: string
           maxLength: 255
@@ -3111,6 +3237,11 @@ components:
           allOf:
           - $ref: '#/components/schemas/MethodEnum'
           readOnly: true
+        country:
+          allOf:
+          - $ref: '#/components/schemas/CountryEnum'
+          readOnly: true
+          title: Страна
         city:
           type: string
           readOnly: true
@@ -3119,6 +3250,7 @@ components:
           type: string
           readOnly: true
           title: ФИАС города
+          description: Для Казахстана и Беларуси — идентификатор города в DaData.
         address:
           type: string
           readOnly: true
@@ -3152,6 +3284,7 @@ components:
       - address
       - city
       - city_guid
+      - country
       - method
       - point_address
       - point_code

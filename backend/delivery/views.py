@@ -19,14 +19,16 @@ from shop.cart import cart_snapshot, get_cart
 from shop.pricing import is_wholesale
 
 from .clients import DeliveryUnavailable, apiship_request, dadata_geolocate, dadata_suggest, response_rows
+from .destination import (
+    COUNTRY_CHOICES, DOMESTIC, LocationSerializer, address_locations, apiship_destination, is_domestic,
+    points_cache_key, points_filter,
+)
 from .models import DeliverySettings, allowed_providers, buyer_providers
 from .tariffs import _nonnegative_int, calculate
 
 
 POINTS_CACHE_TTL = 3600
 POINTS_PAGE_SIZE = 1000
-# ФИАС-код города из DaData — UUID; произвольные строки не доходят до ApiShip и не засоряют кэш.
-CITY_GUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
 
 class DeliveryRateThrottle(SimpleRateThrottle):
@@ -38,35 +40,33 @@ class DeliveryRateThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
-class CityGuidSerializer(serializers.Serializer):
-    city_guid = serializers.RegexField(
-        CITY_GUID_PATTERN, max_length=64, error_messages={"invalid": "Некорректный идентификатор города."},
-    )
-
-
 class SuggestQuerySerializer(serializers.Serializer):
     q = serializers.CharField(required=False, allow_blank=True, max_length=300)
 
 
-class AddressQuerySerializer(CityGuidSerializer, SuggestQuerySerializer):
+class CityQuerySerializer(SuggestQuerySerializer):
+    country = serializers.ChoiceField(choices=COUNTRY_CHOICES, default=DOMESTIC, help_text="Страна доставки.")
+
+
+class AddressQuerySerializer(LocationSerializer, SuggestQuerySerializer):
     pass
 
 
-class PointsQuerySerializer(CityGuidSerializer):
+class PointsQuerySerializer(LocationSerializer):
     provider = serializers.SlugField(required=False, max_length=30, help_text="Ключ службы; без него — все включённые.")
 
 
-class GeolocateSerializer(CityGuidSerializer):
+class GeolocateSerializer(LocationSerializer):
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)
 
     def validate(self, attrs):
         if not (isfinite(attrs["lat"]) and isfinite(attrs["lon"])):
             raise serializers.ValidationError("Некорректные координаты.")
-        return attrs
+        return super().validate(attrs)
 
 
-class CalculateSerializer(CityGuidSerializer):
+class CalculateSerializer(LocationSerializer):
     to_point = serializers.BooleanField()
 
 
@@ -91,6 +91,7 @@ class DeliveryOptionsSerializer(serializers.Serializer):
 
 
 class CitySerializer(serializers.Serializer):
+    country = serializers.ChoiceField(choices=COUNTRY_CHOICES)
     name = serializers.CharField()
     region = serializers.CharField()
     city_guid = serializers.CharField()
@@ -165,33 +166,43 @@ class OptionsView(APIView):
 class SuggestCitiesView(APIView):
     throttle_classes = [DeliveryRateThrottle]
 
-    @extend_schema(parameters=[SuggestQuerySerializer], responses={
+    @extend_schema(parameters=[CityQuerySerializer], responses={
         200: CitySerializer(many=True), 400: FIELD_ERRORS, 503: UNAVAILABLE,
     })
     def get(self, request):
-        serializer = SuggestQuerySerializer(data=request.query_params)
+        serializer = CityQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
         query = serializer.validated_data.get("q", "")
+        country = serializer.validated_data["country"]
         if len(query) < 2:
             return Response([])
         try:
             suggestions = dadata_suggest({
                 "query": query, "count": 10,
                 "from_bound": {"value": "city"}, "to_bound": {"value": "settlement"},
-                "locations": [{"country_iso_code": "RU"}],
+                "locations": [{"country_iso_code": country}],
             })
         except DeliveryUnavailable as error:
             raise DeliveryServiceUnavailable from error
         cities = []
         for suggestion in suggestions:
             data = suggestion.get("data")
-            if not isinstance(data, dict):
+            if not isinstance(data, dict) or data.get("country_iso_code", country) != country:
                 continue
             guid = data.get("settlement_fias_id") or data.get("city_fias_id")
-            name = data.get("settlement_with_type") or data.get("city_with_type") or suggestion.get("value")
-            if guid and name:
+            if is_domestic(country):
+                name = data.get("settlement_with_type") or data.get("city_with_type") or suggestion.get("value")
+                region = data.get("region_with_type") or ""
+            else:
+                # ApiShip ищет зарубежный город по названию — «Алматы», а не «г Алматы».
+                name = data.get("settlement") or data.get("city")
+                region = "" if data.get("region") == name else data.get("region_with_type") or ""
+            # DaData может вернуть один город несколькими строками (разные районы) — показываем его один раз.
+            if any(city["city_guid"] == guid for city in cities):
+                continue
+            if isinstance(guid, str) and guid and isinstance(name, str) and name:
                 cities.append({
-                    "name": name, "region": data.get("region_with_type") or "", "city_guid": guid,
+                    "country": country, "name": name, "region": region, "city_guid": guid,
                     **_dadata_coordinates(data),
                 })
         return Response(CitySerializer(cities, many=True).data)
@@ -209,12 +220,11 @@ class SuggestAddressView(APIView):
             return Response([])
         serializer = AddressQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
-        city_guid = serializer.validated_data["city_guid"]
         try:
             suggestions = dadata_suggest({
                 "query": query, "count": 10,
                 "from_bound": {"value": "street"}, "to_bound": {"value": "house"},
-                "locations": [{"city_fias_id": city_guid}, {"settlement_fias_id": city_guid}],
+                "locations": address_locations(serializer.validated_data),
             })
         except DeliveryUnavailable:
             # Адрес можно ввести вручную: без подсказок оформление не останавливаем.
@@ -242,7 +252,7 @@ class GeolocateView(APIView):
         except DeliveryUnavailable as error:
             raise DeliveryServiceUnavailable from error
 
-        city_guid = data["city_guid"].lower()
+        city_guid = data["city_guid"]
         for suggestion in suggestions:
             address, location = suggestion.get("value"), suggestion.get("data")
             if not isinstance(location, dict) or not isinstance(address, str) or not address:
@@ -268,12 +278,12 @@ def _dadata_coordinates(data) -> dict:
     return {"lat": lat, "lon": lon} if lat is not None and lon is not None else {}
 
 
-def _get_points(city_guid: str) -> list[dict]:
+def _get_points(location: dict) -> list[dict]:
     points = []
     previous_page = None
     for offset in count(0, POINTS_PAGE_SIZE):
         data = apiship_request("get", "lists/points", params={
-            "filter": f"cityGuid={city_guid};availableOperation=[2,3]",
+            "filter": f"{points_filter(location)};availableOperation=[2,3]",
             "limit": POINTS_PAGE_SIZE, "offset": offset, "stateCheckOff": 0,
         })
         page = data.get("rows")
@@ -307,18 +317,18 @@ class PointsView(APIView):
     def get(self, request):
         serializer = PointsQuerySerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
-        city_guid = serializer.validated_data["city_guid"].lower()
-        provider = serializer.validated_data.get("provider")
+        location = serializer.validated_data
+        provider = location.get("provider")
         providers = allowed_providers(to_point=True, wholesale=is_wholesale(request.user))
         if provider and provider not in providers:
             return Response([])
         if not settings.APISHIP_API_TOKEN:
             raise DeliveryServiceUnavailable
-        cache_key = f"delivery:points:{city_guid}"
+        cache_key = points_cache_key(location)
         points = cache.get(cache_key)
         if points is None:
             try:
-                points = _get_points(city_guid)
+                points = _get_points(location)
             except DeliveryUnavailable as error:
                 raise DeliveryServiceUnavailable from error
             cache.set(cache_key, points, timeout=POINTS_CACHE_TTL)
@@ -348,7 +358,7 @@ class CalculateView(APIView):
         data = serializer.validated_data
         try:
             tariffs = calculate(
-                data["city_guid"], data["to_point"], item_count, snapshot["total"], wholesale=is_wholesale(request.user),
+                apiship_destination(data), data["to_point"], item_count, snapshot["total"], wholesale=is_wholesale(request.user),
             )
         except DeliveryUnavailable as error:
             raise DeliveryServiceUnavailable from error

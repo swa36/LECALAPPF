@@ -10,7 +10,7 @@
 Доставка: {% include "shop/email/_delivery_price.txt" %}
 К оплате: {{ order.total|money }} ₽
 
-Получение: {{ order.get_delivery_method_display }}{% if order.delivery_method != "pickup" and order.provider_name %}, {{ order.provider_name }}{% endif %}, {{ order.point_address|default:order.address }}
+Получение: {{ order.get_delivery_method_display }}{% if order.delivery_method != "pickup" and order.provider_name %}, {{ order.provider_name }}{% endif %}{% if order.delivery_method != "pickup" and order.city %}, {{ order.city_label }}{% endif %}, {{ order.point_address|default:order.address }}
 Оплата: {{ order.get_payment_method_display }}
 {% if order.payment_method == "card" and order.status == "new" and order.payment_url %}
 Оплатить заказ: {{ order.payment_url }}

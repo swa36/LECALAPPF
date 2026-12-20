@@ -19,3 +19,10 @@ test('заявка: нужен телефон или e-mail, имя, сообщ�
   assert.deepEqual(Object.keys(validateInquiry({ ...form, message: '' })), ['message'])
   assert.deepEqual(Object.keys(validateInquiry({ ...form, personal_data_consent: false })), ['personal_data_consent'])
 })
+
+test('validateInquiry treats a bare country code as no phone and rejects incomplete numbers', () => {
+  assert.deepEqual(validateInquiry({ ...form, phone: '+7', email: 'ivan@example.com' }), {})
+  assert.deepEqual(Object.keys(validateInquiry({ ...form, phone: '+375', email: '' })), ['phone'])
+  assert.deepEqual(Object.keys(validateInquiry({ ...form, phone: '+7 (900) 12', email: 'ivan@example.com' })), ['phone'])
+  assert.deepEqual(validateInquiry({ ...form, phone: '+375 (29) 123-45-67' }), {})
+})

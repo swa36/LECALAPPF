@@ -3,6 +3,7 @@ import { useAccountForm, useAuth } from '~/composables/useAuth'
 import type { components } from '~/types/api'
 import { formatCartPrice } from '~/utils/cart'
 import { orderStatusLabel, paymentMethodLabel } from '~/utils/orders'
+import { normalizePhone, PHONE_ERROR } from '~/utils/phone'
 
 definePageMeta({ middleware: 'account' })
 useSeoMeta({ title: 'Личный кабинет', robots: 'noindex, follow' })
@@ -35,6 +36,7 @@ watch(me, (user) => {
 
 function saveProfile() {
   profileSaved.value = false
+  const validation: Record<string, string> = normalizePhone(profile.phone) ? {} : { phone: PHONE_ERROR }
   return profileForm.submit(async () => {
     const data: components['schemas']['PatchedProfile'] = {
       ...profile,
@@ -43,7 +45,7 @@ function saveProfile() {
     }
     await updateProfile(data)
     profileSaved.value = true
-  })
+  }, validation)
 }
 
 function savePassword() {
@@ -138,10 +140,7 @@ function signOut() {
                   />
                 </v-col>
                 <v-col cols="12" sm="8">
-                  <v-text-field
-                    v-model.trim="profile.phone" label="Телефон" name="phone" type="tel" autocomplete="tel"
-                    placeholder="+7 900 123-45-67" maxlength="40" required :error-messages="profileForm.errors.value.phone"
-                  />
+                  <PhoneField v-model="profile.phone" required :error-messages="profileForm.errors.value.phone" />
                 </v-col>
               </v-row>
 

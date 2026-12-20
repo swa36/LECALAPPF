@@ -607,8 +607,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Pay приходит после списания. CloudPayments принимает в ответ только {"code": 0},
-         *     на любой другой код повторяет уведомление до 100 раз. Отказ виден в логе и письме менеджеру.
+         * @description Pay приходит после списания. На любой ответ, кроме {"code": 0}, CloudPayments повторяет
+         *     уведомление до 100 раз (через 1, 2, 5, 10, 30 минут). Отказ виден в логе и одном письме
+         *     менеджерам; пока письмо не ушло, отвечаем ненулевым кодом — повтор и есть очередь отправки.
          */
         post: operations["payments_cloudpayments_pay_create"];
         delete?: never;
@@ -714,8 +715,21 @@ export interface components {
             readonly image: string | null;
             readonly link: string | null;
         };
+        /** @description Город доставки в запросах витрины. Без страны — Россия, как до появления КЗ и РБ. */
         Calculate: {
+            /**
+             * @description Страна доставки.
+             *
+             *     * `RU` - Россия
+             *     * `KZ` - Казахстан
+             *     * `BY` - Беларусь
+             * @default RU
+             */
+            country: components["schemas"]["CountryEnum"];
+            /** @description ФИАС-код города для России, идентификатор DaData для Казахстана и Беларуси. */
             city_guid: string;
+            /** @description Название города; для Казахстана и Беларуси обязательно. */
+            city?: string;
             to_point: boolean;
         };
         CarModelDetail: {
@@ -798,6 +812,7 @@ export interface components {
             readonly children: components["schemas"]["CategoryTree"][];
         };
         City: {
+            country: components["schemas"]["CountryEnum"];
             name: string;
             region: string;
             city_guid: string;
@@ -825,6 +840,13 @@ export interface components {
          * @enum {string}
          */
         CodeEnum: "prices_changed";
+        /**
+         * @description * `RU` - Россия
+         *     * `KZ` - Казахстан
+         *     * `BY` - Беларусь
+         * @enum {string}
+         */
+        CountryEnum: "RU" | "KZ" | "BY";
         CreateSiteOrder: {
             first_name: string;
             last_name: string;
@@ -882,8 +904,21 @@ export interface components {
             image: string | null;
             count: number;
         };
+        /** @description Город доставки в запросах витрины. Без страны — Россия, как до появления КЗ и РБ. */
         Geolocate: {
+            /**
+             * @description Страна доставки.
+             *
+             *     * `RU` - Россия
+             *     * `KZ` - Казахстан
+             *     * `BY` - Беларусь
+             * @default RU
+             */
+            country: components["schemas"]["CountryEnum"];
+            /** @description ФИАС-код города для России, идентификатор DaData для Казахстана и Беларуси. */
             city_guid: string;
+            /** @description Название города; для Казахстана и Беларуси обязательно. */
+            city?: string;
             /** Format: double */
             lat: number;
             /** Format: double */
@@ -1009,6 +1044,15 @@ export interface components {
         MethodEnum: "pickup" | "courier" | "point";
         OrderDeliveryInput: {
             method: components["schemas"]["MethodEnum"];
+            /**
+             * @description Страна доставки.
+             *
+             *     * `RU` - Россия
+             *     * `KZ` - Казахстан
+             *     * `BY` - Беларусь
+             * @default RU
+             */
+            country: components["schemas"]["CountryEnum"];
             city_guid?: string;
             city?: string;
             address?: string;
@@ -1284,9 +1328,14 @@ export interface components {
         };
         SiteOrderDelivery: {
             readonly method: components["schemas"]["MethodEnum"];
+            /** Страна */
+            readonly country: components["schemas"]["CountryEnum"];
             /** Город */
             readonly city: string;
-            /** ФИАС города */
+            /**
+             * ФИАС города
+             * @description Для Казахстана и Беларуси — идентификатор города в DaData.
+             */
             readonly city_guid: string;
             /** Адрес */
             readonly address: string;
@@ -2201,7 +2250,18 @@ export interface operations {
     delivery_points_list: {
         parameters: {
             query: {
+                /** @description Название города; для Казахстана и Беларуси обязательно. */
+                city?: string;
+                /** @description ФИАС-код города для России, идентификатор DaData для Казахстана и Беларуси. */
                 city_guid: string;
+                /**
+                 * @description Страна доставки.
+                 *
+                 *     * `RU` - Россия
+                 *     * `KZ` - Казахстан
+                 *     * `BY` - Беларусь
+                 */
+                country?: "RU" | "KZ" | "BY";
                 /** @description Ключ службы; без него — все включённые. */
                 provider?: string;
             };
@@ -2244,7 +2304,18 @@ export interface operations {
     delivery_suggest_address_list: {
         parameters: {
             query: {
+                /** @description Название города; для Казахстана и Беларуси обязательно. */
+                city?: string;
+                /** @description ФИАС-код города для России, идентификатор DaData для Казахстана и Беларуси. */
                 city_guid: string;
+                /**
+                 * @description Страна доставки.
+                 *
+                 *     * `RU` - Россия
+                 *     * `KZ` - Казахстан
+                 *     * `BY` - Беларусь
+                 */
+                country?: "RU" | "KZ" | "BY";
                 q?: string;
             };
             header?: never;
@@ -2277,6 +2348,14 @@ export interface operations {
     delivery_suggest_cities_list: {
         parameters: {
             query?: {
+                /**
+                 * @description Страна доставки.
+                 *
+                 *     * `RU` - Россия
+                 *     * `KZ` - Казахстан
+                 *     * `BY` - Беларусь
+                 */
+                country?: "RU" | "KZ" | "BY";
                 q?: string;
             };
             header?: never;

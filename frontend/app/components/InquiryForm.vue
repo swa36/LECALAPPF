@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { apiResponseStatus } from '~/utils/apiError'
 import { fieldErrors } from '~/utils/authForm'
-import { validateInquiry, type InquiryKind } from '~/utils/inquiry'
+import { inquiryPhone, validateInquiry, type InquiryKind } from '~/utils/inquiry'
 
 const props = defineProps<{ kind: InquiryKind; title?: string; message?: string }>()
 
@@ -36,7 +36,7 @@ async function submit() {
     await api.get<void>('/api/v1/account/csrf/')
     await api.request<void>('/api/v1/inquiries/', {
       method: 'POST',
-      body: { kind: props.kind, ...form, personal_data_consent: consent.value, website: website.value },
+      body: { kind: props.kind, ...form, phone: inquiryPhone(form.phone), personal_data_consent: consent.value, website: website.value },
     })
     sent.value = true
   } catch (error) {
@@ -68,7 +68,7 @@ async function submit() {
             <v-text-field v-model="form.name" label="Имя" name="name" autocomplete="name" maxlength="150" :error-messages="errors.name" />
           </v-col>
           <v-col cols="12" sm="6">
-            <v-text-field v-model="form.phone" label="Телефон" name="phone" type="tel" autocomplete="tel" maxlength="32" :error-messages="errors.phone" />
+            <PhoneField v-model="form.phone" :error-messages="errors.phone" />
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field v-model="form.email" label="E-mail" name="email" type="email" autocomplete="email" maxlength="254" :error-messages="errors.email" />

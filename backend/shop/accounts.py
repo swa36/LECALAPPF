@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 from django.utils.decorators import method_decorator
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.views.decorators.cache import never_cache
@@ -34,6 +35,45 @@ from .pricing import price_field
 EMAIL_ALREADY_REGISTERED = "Этот e-mail уже зарегистрирован, войдите или восстановите пароль"
 INVALID_LOGIN = "Неверный e-mail или пароль"
 INVALID_RESET_LINK = "Ссылка для сброса пароля недействительна или устарела."
+# Россия и Казахстан — +7 и 10 цифр, Беларусь — +375 и 9 цифр (маска телефона на витрине).
+PHONE = re.compile(r"\+7[0-9]{10}|\+375[0-9]{9}")
+PHONE_ERROR = "Укажите телефон России, Казахстана или Беларуси, например +7 900 123-45-67 или +375 29 123-45-67."
+
+
+def email_registered(email):
+    return User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists()
+
+
+def create_customer_account(*, email, password, first_name, last_name, phone, inn=None, organization=None):
+    """Покупатель с профилем и согласием на обработку данных; IntegrityError — e-mail уже занят."""
+    with transaction.atomic():
+        user = User.objects.create_user(
+            username=email, email=email, password=password, first_name=first_name, last_name=last_name,
+        )
+        policy_updated_at = StaticPage.objects.filter(slug="policy", is_published=True).values_list(
+            "updated_at", flat=True,
+        ).first()
+        Customer.objects.create(
+            user=user, phone=phone, inn=inn, organization=organization,
+            personal_data_consent_at=timezone.now(),
+            policy_revision=policy_updated_at.isoformat() if policy_updated_at else "",
+        )
+    return user
+
+
+def generate_password():
+    """Пароль для аккаунта, созданного при заказе: без похожих символов (l/1, O/0), его переписывают из письма."""
+    return get_random_string(10, "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+
+
+def send_welcome_email(user, password, *, after_order=False):
+    # Логин и пароль — в приветственном письме (решение владельца магазина, 2026-12-20).
+    send_account_email("welcome", user, {
+        "site_url": settings.SITE_URL.rstrip("/"),
+        "login": user.email,
+        "password": password,
+        "after_order": after_order,
+    })
 
 
 def check_password_rules(password, user, field):
@@ -64,8 +104,8 @@ class ProfileSerializer(serializers.Serializer):
 
     def validate_phone(self, value):
         phone = re.sub(r"[\s().-]", "", value)
-        if not re.fullmatch(r"\+[0-9]{7,15}", phone):
-            raise serializers.ValidationError("Введите телефон в международном формате, например +79001234567.")
+        if not PHONE.fullmatch(phone):
+            raise serializers.ValidationError(PHONE_ERROR)
         return phone
 
     def validate_inn(self, value):
@@ -84,7 +124,7 @@ class RegisterSerializer(ProfileSerializer, AccountEmailSerializer):
         email = super().validate_email(value)
         if len(email) > 150:
             raise serializers.ValidationError("Укажите e-mail длиной не более 150 символов.")
-        if User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
+        if email_registered(email):
             raise serializers.ValidationError(EMAIL_ALREADY_REGISTERED)
         return email
 
@@ -104,20 +144,12 @@ class RegisterSerializer(ProfileSerializer, AccountEmailSerializer):
     def create(self, validated_data):
         email = validated_data["email"]
         try:
-            with transaction.atomic():
-                user = User.objects.create_user(
-                    username=email, email=email, password=validated_data["password"],
-                    first_name=validated_data["first_name"], last_name=validated_data["last_name"],
-                )
-                policy_updated_at = StaticPage.objects.filter(slug="policy", is_published=True).values_list(
-                    "updated_at", flat=True,
-                ).first()
-                Customer.objects.create(
-                    user=user, phone=validated_data["phone"],
-                    inn=validated_data.get("inn"), organization=validated_data.get("organization"),
-                    personal_data_consent_at=timezone.now(),
-                    policy_revision=policy_updated_at.isoformat() if policy_updated_at else "",
-                )
+            user = create_customer_account(
+                email=email, password=validated_data["password"],
+                first_name=validated_data["first_name"], last_name=validated_data["last_name"],
+                phone=validated_data["phone"],
+                inn=validated_data.get("inn"), organization=validated_data.get("organization"),
+            )
         except IntegrityError:
             if User.objects.filter(username=email).exists():
                 raise serializers.ValidationError({"email": [EMAIL_ALREADY_REGISTERED]}) from None
@@ -196,9 +228,7 @@ class RegisterView(AccountView):
             user = serializer.save()
             merge_guest_cart(request, user)
         login(request, user)
-        send_account_email("welcome", user, {
-            "site_url": settings.SITE_URL.rstrip("/"),
-        })
+        send_welcome_email(user, serializer.validated_data["password"])
         return Response(MeSerializer(user).data, status=status.HTTP_201_CREATED)
 
 

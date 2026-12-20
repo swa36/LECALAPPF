@@ -10,11 +10,12 @@ type Schemas = components['schemas']
 const props = defineProps<{ goodsTotal: number }>()
 
 const api = useStorefrontApi()
-const { me } = useAuth()
+const { me, refresh: refreshMe } = useAuth()
 const { cart } = useCart()
 const payment = useOrderPayment()
 const reportPayment = usePaymentGoal()
 const paymentToken = useCheckoutPaymentToken()
+const accountCreated = useCheckoutAccountCreated()
 
 const options = ref<Schemas['DeliveryOptions'] | null>(null)
 const publicId = ref<string | null>(null)
@@ -92,6 +93,7 @@ function requestBody(paymentMethod: 'card' | 'invoice'): Schemas['CreateSiteOrde
     comment: comment.value.trim(),
     delivery: {
       ...delivery.value,
+      country: delivery.value.country ?? 'RU',
       address: delivery.value.address?.trim() || undefined,
       point_address: delivery.value.point_address?.trim() || undefined,
     },
@@ -130,6 +132,8 @@ async function submit(paymentMethod: 'card' | 'invoice') {
     await api.get<void>('/api/v1/account/csrf/')
     const order = await api.request<Schemas['SiteOrderCreated']>('/api/v1/orders/', { method: 'POST', body: requestBody(paymentMethod) })
     orderKeys.rotate()
+    // Гостя с новым e-mail сервер регистрирует и сразу авторизует: перечитываем профиль для шапки.
+    if (!me.value) accountCreated.value = !!(await refreshMe().catch(() => null))
     // Покупка уходит здесь, а не на странице результата: её обновление не должно задвоить событие.
     pushEcommerce('purchase', (cart.value?.items ?? []).map(i => ymProductFromCartItem(i)), { id: order.number, revenue: props.goodsTotal })
     if (order.payment_method === 'card') {
@@ -173,7 +177,7 @@ async function submit(paymentMethod: 'card' | 'invoice') {
             <v-text-field v-model="recipient.email" label="E-mail" name="email" type="email" autocomplete="email" maxlength="254" :error-messages="errors.email" />
           </v-col>
           <v-col cols="12" sm="6">
-            <v-text-field v-model="recipient.phone" label="Телефон" name="phone" type="tel" autocomplete="tel" placeholder="+7 900 123-45-67" :error-messages="errors.phone" />
+            <PhoneField v-model="recipient.phone" :error-messages="errors.phone" />
           </v-col>
           <v-col cols="12" sm="6">
             <v-text-field v-model="recipient.organization" label="Организация" name="organization" autocomplete="organization" maxlength="255" hint="Нужна для счёта" persistent-hint :error-messages="errors.organization" />

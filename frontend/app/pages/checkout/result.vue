@@ -24,6 +24,7 @@ const number = computed(() => ORDER_NUMBER.test(single(route.query.number)) ? si
 // Токен оплаты приходит из оформления заказа через состояние приложения. Старые ссылки с ?token=
 // ещё работают: токен забираем и сразу убираем из адреса, чтобы его не увидели Метрика и история браузера.
 const paymentToken = useCheckoutPaymentToken()
+const accountCreated = useCheckoutAccountCreated()
 const token = computed(() => UUID.test(paymentToken.value) ? paymentToken.value : '')
 
 const title = computed(() => ({
@@ -56,6 +57,9 @@ function downloadInvoice() {
   <v-card tag="section" aria-labelledby="result-title" max-width="640" class="mx-auto pa-5 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="result-title" class="text-h5 font-weight-bold mb-3">{{ title }}</h1>
     <p v-if="number" class="mb-3">Номер заказа: <strong>{{ number }}</strong></p>
+    <v-alert v-if="accountCreated && me" type="info" variant="tonal" class="mb-4" role="status">
+      Мы создали для вас личный кабинет и выполнили вход. Логин и пароль отправили на {{ me.email }}.
+    </v-alert>
 
     <template v-if="status === 'paid'">
       <p class="mb-4">Мы получили оплату и отправили подтверждение на e-mail. Менеджер свяжется с вами, когда заказ будет готов к отправке.</p>

@@ -6,6 +6,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.utils import timezone
 
+from delivery.destination import COUNTRY_CHOICES, DOMESTIC
+
 
 PRICE_TYPES = ("retail_price", "wholesale_price", "wholesale_price_2", "wholesale_price_3")
 PRICE_TYPE_CHOICES = tuple(zip(PRICE_TYPES, ("Розничный", "Оптовый", "Оптовый 2", "Оптовый 3"), strict=True))
@@ -104,8 +106,12 @@ class SiteOrder(models.Model):
     inn = models.CharField("ИНН", max_length=12, null=True, blank=True)
     organization = models.CharField("Организация", max_length=255, null=True, blank=True)
     delivery_method = models.CharField("Способ получения", max_length=7, choices=DeliveryMethod.choices)
+    country = models.CharField("Страна", max_length=2, choices=COUNTRY_CHOICES, default=DOMESTIC)
     city = models.CharField("Город", max_length=255, blank=True)
-    city_guid = models.CharField("ФИАС города", max_length=64, blank=True)
+    city_guid = models.CharField(
+        "ФИАС города", max_length=64, blank=True,
+        help_text="Для Казахстана и Беларуси — идентификатор города в DaData.",
+    )
     address = models.TextField("Адрес", blank=True)
     point_code = models.CharField("Код пункта выдачи", max_length=255, blank=True)
     point_address = models.TextField("Адрес пункта выдачи", blank=True)
@@ -140,6 +146,13 @@ class SiteOrder(models.Model):
         from delivery.models import provider_name
 
         return provider_name(self.provider)
+
+    @property
+    def city_label(self):
+        """Город для писем и 1С; у заказа в Казахстан или Беларусь — вместе со страной."""
+        if not self.city or self.country == DOMESTIC:
+            return self.city
+        return f"{self.get_country_display()}, {self.city}"
 
     @property
     def ready_for_1c(self):

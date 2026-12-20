@@ -17,7 +17,7 @@ def _site_order_comment(order):
     if order.payment_method == "card" and order.status == "paid":
         payment += ", оплачен"
 
-    destination = ", ".join(part for part in (order.city, order.point_address or order.address) if part)
+    destination = ", ".join(part for part in (order.city_label, order.point_address or order.address) if part)
     if order.point_code:
         destination += f" (ПВЗ {order.point_code})"
     delivery = ", ".join(part for part in (

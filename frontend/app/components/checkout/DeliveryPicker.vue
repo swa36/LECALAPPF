@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import type { CheckoutDelivery } from '~/utils/checkout'
+import { DELIVERY_COUNTRIES, type CheckoutDelivery, type DeliveryCountry } from '~/utils/checkout'
 import {
   carriersFor, cheapestTariffs, courierAddress, mappablePoints, pickCarrier, pointsCount, tariffLabel,
   type DeliveryMode, type LatLon,
@@ -28,6 +28,7 @@ const modeCarriers = computed(() => carriersFor(props.carriers, mode.value))
 const carrierKey = ref(pickCarrier(modeCarriers.value))
 const carrier = computed(() => props.carriers.find(item => item.key === carrierKey.value))
 
+const country = ref<DeliveryCountry>('RU')
 const city = ref<City | null>(null)
 const cityQuery = ref('')
 const cities = ref<City[]>([])
@@ -84,6 +85,7 @@ watch(modeCarriers, (list) => { carrierKey.value = pickCarrier(list, carrierKey.
 watchEffect(() => {
   delivery.value = {
     method: mode.value,
+    country: country.value,
     city: city.value?.name,
     city_guid: city.value?.city_guid,
     provider: carrierKey.value,
@@ -97,6 +99,11 @@ watchEffect(() => {
 
 function cityTitle(item: City) {
   return item.region ? `${item.name}, ${item.region}` : item.name
+}
+
+/** Город в запросах к API доставки: зарубежный ApiShip ищет по стране и названию. */
+function location(item: City) {
+  return { country: item.country, city_guid: item.city_guid, city: item.name }
 }
 
 function carrierHint(item: Carrier) {
@@ -118,15 +125,16 @@ function debounce(action: () => void) {
 
 watch(cityQuery, debounce(async () => {
   const q = cityQuery.value?.trim() ?? ''
+  const forCountry = country.value
   if (q.length < 2 || (city.value && q === cityTitle(city.value))) return
   citiesStatus.value = 'loading'
   try {
-    const found = await api.get<City[]>(`${base}suggest-cities/`, { q })
-    if (q !== cityQuery.value?.trim()) return
+    const found = await api.get<City[]>(`${base}suggest-cities/`, { q, country: forCountry })
+    if (q !== cityQuery.value?.trim() || forCountry !== country.value) return
     cities.value = found
     citiesStatus.value = 'idle'
   } catch {
-    if (q !== cityQuery.value?.trim()) return
+    if (q !== cityQuery.value?.trim() || forCountry !== country.value) return
     cities.value = []
     citiesStatus.value = 'failed'
   }
@@ -134,24 +142,25 @@ watch(cityQuery, debounce(async () => {
 
 watch(address, debounce(async () => {
   const q = address.value.trim()
-  const cityGuid = city.value?.city_guid
+  const forCity = city.value
+  const cityGuid = forCity?.city_guid
   const currentMode = mode.value
   suggestions.value = []
-  if (q.length < 3 || !cityGuid || usesPointList.value || q === confirmedAddress) return
-  const found = await api.get<Address[]>(`${base}suggest-address/`, { city_guid: cityGuid, q }).catch(() => [])
+  if (q.length < 3 || !forCity || usesPointList.value || q === confirmedAddress) return
+  const found = await api.get<Address[]>(`${base}suggest-address/`, { ...location(forCity), q }).catch(() => [])
   if (cityGuid === city.value?.city_guid && q === address.value.trim() && currentMode === mode.value) {
     suggestions.value = found
   }
 }))
 
 let pointRequest = 0
-async function loadPoints(cityGuid: string) {
+async function loadPoints(forCity: City) {
   const request = ++pointRequest
   pointsStatus.value = 'loading'
   try {
     // Все пункты включённых в админке ТК: переключение ТК не ходит в ApiShip ещё раз.
     // Сервер сам ждал ApiShip; при отказе сразу показываем ввод адреса и карту, без повтора.
-    const found = await api.request<Point[]>(`${base}points/`, { query: { city_guid: cityGuid }, noRetry: true })
+    const found = await api.request<Point[]>(`${base}points/`, { query: location(forCity), noRetry: true })
     if (request !== pointRequest) return
     points.value = found
     pointsStatus.value = 'idle'
@@ -161,14 +170,14 @@ async function loadPoints(cityGuid: string) {
 }
 
 let quoteRequest = 0
-async function loadQuote(cityGuid: string, forMode: DeliveryMode) {
+async function loadQuote(forCity: City, forMode: DeliveryMode) {
   if (quotes.value[forMode]) return
   const request = quoteRequest
   quotes.value[forMode] = { status: 'loading', best: {} }
   try {
     await api.get<void>('/api/v1/account/csrf/')
     const found = await api.request<Tariff[]>(`${base}calculate/`, {
-      method: 'POST', body: { city_guid: cityGuid, to_point: forMode === 'point' },
+      method: 'POST', body: { ...location(forCity), to_point: forMode === 'point' },
     })
     if (request === quoteRequest) quotes.value[forMode] = { status: 'ready', best: cheapestTariffs(found) }
   } catch {
@@ -178,7 +187,7 @@ async function loadQuote(cityGuid: string, forMode: DeliveryMode) {
 }
 
 watch([city, mode], ([value, forMode]) => {
-  if (value) void loadQuote(value.city_guid, forMode)
+  if (value) void loadQuote(value, forMode)
 })
 
 let addressRequest = 0
@@ -205,7 +214,15 @@ function chooseCity(value: City | null) {
   suggestions.value = []
   confirmedAddress = ''
   resetAddressStatus()
-  if (value) void loadPoints(value.city_guid)
+  if (value) void loadPoints(value)
+}
+
+function chooseCountry(value: DeliveryCountry) {
+  if (value === country.value) return
+  country.value = value
+  cityQuery.value = ''
+  cities.value = []
+  chooseCity(null)
 }
 
 function chooseCarrier(key: string) {
@@ -226,7 +243,7 @@ function toggleManualPoint() {
 function retryPoints() {
   if (!city.value) return
   resetAddressStatus()
-  void loadPoints(city.value.city_guid)
+  void loadPoints(city.value)
 }
 
 watch(mode, resetAddressStatus)
@@ -253,14 +270,14 @@ function selectAddress(value: string | null) {
 async function pickAddress([lat, lon]: LatLon) {
   if (!city.value) return
   const request = ++addressRequest
-  const cityGuid = city.value.city_guid
+  const forCity = city.value
   const forMode = mode.value
   addressStatus.value = 'loading'
   try {
     await api.get<void>('/api/v1/account/csrf/')
     if (request !== addressRequest) return
     const [found] = await api.request<Address[]>(`${base}geolocate/`, {
-      method: 'POST', body: { city_guid: cityGuid, lat, lon },
+      method: 'POST', body: { ...location(forCity), lat, lon },
     })
     if (request !== addressRequest || forMode !== mode.value) return
     if (found) {
@@ -277,6 +294,19 @@ async function pickAddress([lat, lon]: LatLon) {
 
 <template>
   <div class="delivery-picker">
+    <div :id="`${uid}-country-label`" class="delivery-label">Страна доставки</div>
+    <v-btn-toggle
+      :model-value="country"
+      mandatory
+      divided
+      variant="outlined"
+      color="primary"
+      class="delivery-modes mb-4"
+      :aria-labelledby="`${uid}-country-label`"
+      @update:model-value="chooseCountry"
+    >
+      <v-btn v-for="item in DELIVERY_COUNTRIES" :key="item.code" :value="item.code">{{ item.name }}</v-btn>
+    </v-btn-toggle>
     <v-autocomplete
       v-model:search="cityQuery"
       :model-value="city"

@@ -1,11 +1,22 @@
 import type { components } from '~/types/api'
 import { formatCartPrice } from './cart.ts'
+import { normalizePhone, PHONE_ERROR } from './phone.ts'
 
 type DeliveryMethod = components['schemas']['MethodEnum']
 type PaymentMethod = components['schemas']['PaymentMethodEnum']
 
+export type DeliveryCountry = components['schemas']['CountryEnum']
+
+export const DELIVERY_COUNTRIES: { code: DeliveryCountry, name: string }[] = [
+  { code: 'RU', name: 'Россия' },
+  { code: 'KZ', name: 'Казахстан' },
+  { code: 'BY', name: 'Беларусь' },
+]
+
 export type CheckoutDelivery = {
   method: DeliveryMethod
+  /** Страна доставки; без неё — Россия. */
+  country?: DeliveryCountry
   city_guid?: string
   city?: string
   /** Ключ ТК из админки. */
@@ -37,15 +48,8 @@ function blank(value: string | undefined) {
   return !value?.trim()
 }
 
-/** Российский номер в виде +7XXXXXXXXXX или '' для непонятного ввода. */
-export function phoneDigits(value: string): string {
-  const compact = value.replace(/[\s()-]/g, '')
-  if (!/^\+?\d+$/.test(compact)) return ''
-  const digits = compact.replace('+', '')
-  if (digits.length === 11 && (digits.startsWith('7') || digits.startsWith('8'))) return `+7${digits.slice(1)}`
-  if (digits.length === 10 && digits.startsWith('9')) return `+7${digits}`
-  return ''
-}
+/** Номер России, Казахстана или Беларуси для сервера или '' для неполного ввода. */
+export const phoneDigits = normalizePhone
 
 /** Ошибки формы оформления: ключ — поле (у доставки `delivery.<поле>`), значение — текст. */
 export function validateCheckout(form: CheckoutFields): Record<string, string> {
@@ -54,7 +58,7 @@ export function validateCheckout(form: CheckoutFields): Record<string, string> {
   if (blank(form.first_name)) errors.first_name = 'Укажите имя.'
   if (blank(form.email)) errors.email = 'Укажите e-mail.'
   else if (!EMAIL.test(form.email.trim())) errors.email = 'Проверьте e-mail.'
-  if (!phoneDigits(form.phone)) errors.phone = 'Укажите телефон в формате +7 900 123-45-67.'
+  if (!phoneDigits(form.phone)) errors.phone = PHONE_ERROR
   if (form.payment_method === 'invoice') {
     if (!INN.test(form.inn.trim())) errors.inn = 'ИНН — 10 или 12 цифр.'
     if (blank(form.organization)) errors.organization = 'Укажите название организации.'

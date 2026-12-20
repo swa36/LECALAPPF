@@ -39,3 +39,8 @@ export function useOrderPayment() {
 export function useCheckoutPaymentToken() {
   return useState<string>('checkout-payment-token', () => '')
 }
+
+/** Гостю при заказе создан личный кабинет и выполнен вход — показать это на странице «Заказ оформлен». */
+export function useCheckoutAccountCreated() {
+  return useState<boolean>('checkout-account-created', () => false)
+}

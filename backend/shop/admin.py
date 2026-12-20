@@ -43,7 +43,7 @@ class SiteOrderAdmin(admin.ModelAdmin):
         "number", "created_at", "status", "payment_method", "paid_at", "payment_transaction_id", "payment_link",
         "exchange_1c", "payment_link_issued_at",
         "user", "last_name", "first_name", "email", "phone", "inn", "organization",
-        "goods_total", "delivery_price", "total", "delivery_method", "city", "city_guid", "address",
+        "goods_total", "delivery_price", "total", "delivery_method", "country", "city", "city_guid", "address",
         "point_code", "point_address", "tariff_id", "tariff_name", "provider", "comment",
         "personal_data_consent_at", "receipt_consent_at",
     )

@@ -2,7 +2,8 @@ import logging
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db import transaction
+from django.contrib.auth import login
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -14,12 +15,18 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from delivery.clients import DeliveryUnavailable
+from delivery.destination import (
+    CITY_GUID_PATTERN, COUNTRY_CHOICES, DOMESTIC, LocationSerializer, apiship_destination, points_cache_key,
+)
 from delivery.models import CDEK_PROVIDER, DeliverySettings, allowed_providers
 from delivery.tariffs import find_tariff
-from delivery.views import CITY_GUID_PATTERN, POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAILABLE, _get_points
+from delivery.views import POINTS_CACHE_TTL, DeliveryServiceUnavailable, UNAVAILABLE, _get_points
 
-from .accounts import AccountEmailSerializer, AccountErrorSerializer, AccountRateThrottle, AccountView, LOGIN_REQUIRED, ProfileSerializer
-from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart
+from .accounts import (
+    AccountEmailSerializer, AccountErrorSerializer, AccountRateThrottle, AccountView, LOGIN_REQUIRED, ProfileSerializer,
+    create_customer_account, email_registered, generate_password, send_welcome_email,
+)
+from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart, merge_guest_cart
 from .emails import send_order_created_emails
 from .models import Customer, SiteOrder, SiteOrderItem
 from .pricing import is_wholesale
@@ -31,6 +38,7 @@ logger = logging.getLogger(__name__)
 
 class OrderDeliveryInputSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=SiteOrder.DeliveryMethod.choices)
+    country = serializers.ChoiceField(choices=COUNTRY_CHOICES, default=DOMESTIC, help_text="Страна доставки.")
     city_guid = serializers.RegexField(
         CITY_GUID_PATTERN, required=False, max_length=64,
         error_messages={"invalid": "Некорректный идентификатор города."},
@@ -57,7 +65,9 @@ class OrderDeliveryInputSerializer(serializers.Serializer):
         errors = {field: "Заполните это поле." for field in required if field not in attrs}
         if errors:
             raise serializers.ValidationError(errors)
-        return attrs
+        location = LocationSerializer(data={field: attrs[field] for field in ("country", "city_guid", "city")})
+        location.is_valid(raise_exception=True)
+        return {**attrs, **location.validated_data}
 
 
 class CreateSiteOrderSerializer(ProfileSerializer, AccountEmailSerializer):
@@ -109,7 +119,7 @@ class SiteOrderDeliverySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = SiteOrder
-        fields = ("method", "city", "city_guid", "address", "point_code", "point_address", "tariff_id",
+        fields = ("method", "country", "city", "city_guid", "address", "point_code", "point_address", "tariff_id",
                   "tariff_name", "provider", "provider_name")
         read_only_fields = fields
 
@@ -150,7 +160,6 @@ def _order_delivery(delivery, item_count, goods_total, *, wholesale=False):
             raise serializers.ValidationError({"delivery": {"method": ["Самовывоз недоступен."]}})
         return {"delivery_method": method, "address": delivery_settings.pickup_address, "delivery_price": ZERO}
 
-    city_guid = delivery["city_guid"]
     to_point = method == SiteOrder.DeliveryMethod.POINT
     provider = delivery.get("provider") or CDEK_PROVIDER
     if provider not in allowed_providers(to_point=to_point, wholesale=wholesale):
@@ -158,7 +167,8 @@ def _order_delivery(delivery, item_count, goods_total, *, wholesale=False):
             "Эта транспортная компания недоступна для выбранного способа доставки.",
         ]}})
     fields = {
-        "delivery_method": method, "city": delivery["city"], "city_guid": city_guid,
+        "delivery_method": method, "country": delivery["country"], "city": delivery["city"],
+        "city_guid": delivery["city_guid"],
         "provider": provider, "delivery_price": None,
     }
     point = None
@@ -166,7 +176,7 @@ def _order_delivery(delivery, item_count, goods_total, *, wholesale=False):
         if to_point and delivery.get("point_code") is not None:
             point_code = delivery["point_code"]
             # Используем тот же список пунктов, который получил покупатель.
-            points = cache.get_or_set(f"delivery:points:{city_guid}", lambda: _get_points(city_guid), POINTS_CACHE_TTL)
+            points = cache.get_or_set(points_cache_key(delivery), lambda: _get_points(delivery), POINTS_CACHE_TTL)
             point = next((point for point in points
                           if point["code"] == point_code and point["provider"] == fields["provider"]), None)
             if point is None:
@@ -180,7 +190,7 @@ def _order_delivery(delivery, item_count, goods_total, *, wholesale=False):
         # или ApiShip не ответил, заказ сохраняем без цены — её уточнит менеджер.
         # С пунктом выдачи — цена именно до него (у СДЭК она немного разная по пунктам).
         try:
-            tariff = find_tariff(city_guid, to_point, item_count, goods_total, tariff_id, wholesale=wholesale,
+            tariff = find_tariff(apiship_destination(delivery), to_point, item_count, goods_total, tariff_id, wholesale=wholesale,
                                  point_id=point.get("id") if point else None)
         except DeliveryUnavailable:
             tariff = None
@@ -213,6 +223,30 @@ def _fill_missing_company(order):
             changed.append(field)
     if changed:
         customer.save(update_fields=changed)
+
+
+def _sign_up_guest(request, order):
+    """Гость с новым e-mail получает личный кабинет и сразу входит в него; пароль — письмом
+    после писем о заказе. Витрина узнаёт о входе, перечитав профиль.
+
+    Если e-mail уже зарегистрирован, заказ остаётся гостевым: войти за владельца без пароля нельзя.
+    """
+    if email_registered(order.email):
+        return
+    password = generate_password()
+    try:
+        user = create_customer_account(
+            email=order.email, password=password, first_name=order.first_name, last_name=order.last_name,
+            phone=order.phone, inn=order.inn, organization=order.organization,
+        )
+    except IntegrityError:
+        return
+    order.user = user
+    order.guest_cart_token = None
+    order.save(update_fields=["user", "guest_cart_token"])
+    merge_guest_cart(request, user)
+    login(request, user)
+    transaction.on_commit(lambda: send_welcome_email(user, password, after_order=True), robust=True)
 
 
 def _queue_invoice_exchange(order_id):
@@ -301,6 +335,8 @@ class SiteOrdersView(SiteOrderView):
                 _fill_missing_company(order)
             transaction.on_commit(lambda: _queue_invoice_exchange(order.pk), robust=True)
         transaction.on_commit(lambda: send_order_created_emails(order), robust=True)
+        if user is None:
+            _sign_up_guest(request, order)
         return Response(SiteOrderCreatedSerializer(order).data, status=status.HTTP_201_CREATED)
 
 

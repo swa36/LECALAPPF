@@ -257,6 +257,9 @@ class MeView(AccountView):
 
 
 class PasswordChangeView(AccountView):
+    throttle_classes = [AccountRateThrottle]
+    throttle_scope = "password_change"
+
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
@@ -297,6 +300,9 @@ class PasswordResetView(AccountView):
 
 
 class PasswordResetConfirmView(AccountView):
+    throttle_classes = [AccountRateThrottle]
+    throttle_scope = "reset_confirm"
+
     @extend_schema(request=PasswordResetConfirmSerializer, responses={204: None, 400: FIELD_ERRORS})
     @transaction.atomic
     def post(self, request):

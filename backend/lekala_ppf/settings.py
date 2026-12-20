@@ -38,6 +38,15 @@ SECRET_KEY = env('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG')
+# Вход в админку по паролю и одноразовому коду. Устройства выдаёт `manage.py otp_enroll`.
+ADMIN_REQUIRE_OTP = env.bool('ADMIN_REQUIRE_OTP', default=False)
+# Ключи TOTP, QR и резервные коды в админке скрыты всегда, в том числе пока проверка
+# не включена: их показывает только otp_enroll в терминале сервера.
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True
+OTP_TOTP_ISSUER = 'LEKALA PPF'
+# HSTS и перенаправление на HTTPS выполняет nginx, Django за ним работает по HTTP на loopback.
+# Остальные предупреждения `check --deploy` останавливают выкладку (deploy.sh).
+SILENCED_SYSTEM_CHECKS = ['security.W004', 'security.W008']
 
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=[
     'localhost', '127.0.0.1', '[::1]', 'lpff.ru', 'www.lpff.ru', 'lekalappf.ru', 'www.lekalappf.ru',
@@ -74,6 +83,8 @@ CLOUDPAYMENTS_PUBLIC_ID = env('CLOUDPAYMENTS_PUBLIC_ID', default='').strip()
 CLOUDPAYMENTS_API_SECRET = env('CLOUDPAYMENTS_API_SECRET', default='').strip()
 CLOUDPAYMENTS_TAXATION_SYSTEM = env.int('CLOUDPAYMENTS_TAXATION_SYSTEM', default=1)
 CLOUDPAYMENTS_VAT = env('CLOUDPAYMENTS_VAT', cast=lambda value: int(value) if value.strip() else None, default=None)
+# Тестовые платежи (TestMode=1) оплачивают заказы только на время приёмки или локально.
+CLOUDPAYMENTS_ALLOW_TEST_MODE = env.bool('CLOUDPAYMENTS_ALLOW_TEST_MODE', default=DEBUG)
 
 APISHIP_BASE_URL = env('APISHIP_BASE_URL', default='https://api.dev.apiship.ru/v1')
 APISHIP_API_TOKEN = env('APISHIP_API_TOKEN', default='').strip()
@@ -86,7 +97,10 @@ YANDEX_MAPS_API_KEY = env('YANDEX_MAPS_API_KEY', default='').strip()
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'lekala_ppf.admin_config.VerifiedAdminConfig' if ADMIN_REQUIRE_OTP else 'django.contrib.admin',
+    'django_otp',
+    'django_otp.plugins.otp_totp',
+    'django_otp.plugins.otp_static',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -123,6 +137,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'login': '10/min', 'password_reset': '10/min', 'register': '10/hour', 'inquiry': '5/hour',
         'delivery': '60/min', 'create_order': '10/min',
+        'payment_access': '60/min', 'password_change': '10/min', 'reset_confirm': '10/min',
     },
     # При выкладке перед Django один доверенный nginx, который передаёт адрес клиента в X-Forwarded-For.
     'NUM_PROXIES': env.int('DRF_NUM_PROXIES', default=0 if DEBUG else 1),
@@ -147,6 +162,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'django_otp.middleware.OTPMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

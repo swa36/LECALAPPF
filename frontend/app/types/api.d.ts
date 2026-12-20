@@ -564,6 +564,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/cloudpayments/check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Check приходит до списания: отказ отклоняет платёж, деньги не уходят. */
+        post: operations["payments_cloudpayments_check_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/cloudpayments/options/": {
         parameters: {
             query?: never;
@@ -589,6 +606,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /**
+         * @description Pay приходит после списания. CloudPayments принимает в ответ только {"code": 0},
+         *     на любой другой код повторяет уведомление до 100 раз. Отказ виден в логе и письме менеджеру.
+         */
         post: operations["payments_cloudpayments_pay_create"];
         delete?: never;
         options?: never;
@@ -754,6 +775,8 @@ export interface components {
             name: string;
             path: string;
             count: number;
+            /** @description Заголовок раздела: назначение и машина, без обрезки */
+            h1: string;
             breadcrumbs: components["schemas"]["Crumb"][];
             children: components["schemas"]["CategorySummary"][];
             seo: components["schemas"]["Seo"];
@@ -2698,6 +2721,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    payments_cloudpayments_check_create: {
+        parameters: {
+            query?: never;
+            header: {
+                "Content-HMAC": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloudPaymentsNotification"];
+                "application/x-www-form-urlencoded": components["schemas"]["CloudPaymentsNotification"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloudPaymentsResponse"];
                 };
             };
         };

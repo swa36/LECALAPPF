@@ -29,7 +29,7 @@ watch(() => page.value?.path, () => { subcategoriesExpanded.value = false })
 <template>
   <div v-if="page">
     <Breadcrumbs :items="crumbs" />
-    <h1 class="text-h5 font-weight-bold text-break mt-3">{{ page.name }}</h1>
+    <h1 class="text-h5 font-weight-bold text-break mt-3">{{ page.h1 }}</h1>
 
     <nav v-if="subcategories.length" class="subcategories mt-4" aria-label="Подкатегории">
       <div id="subcategories-list" class="subcategories-grid">

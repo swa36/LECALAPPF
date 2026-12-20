@@ -7,7 +7,9 @@ from rest_framework.renderers import JSONRenderer
 from shop.inquiries import InquiryView
 from shop.orders import SiteOrderDetailView, SiteOrdersView
 from shop.urls import cart_patterns
-from shop.views_payments import CloudPaymentsWebhookView, InvoiceView, PaymentDataView, PaymentOptionsView, PublicOrderView
+from shop.views_payments import (
+    CloudPaymentsCheckView, CloudPaymentsWebhookView, InvoiceView, PaymentDataView, PaymentOptionsView, PublicOrderView,
+)
 
 from .views_cars import generation_detail, make_detail, make_list, model_detail
 from .views_categories import category_detail, category_tree
@@ -44,6 +46,7 @@ urlpatterns = [
     path("pay/<uuid:token>/payment-data/", PaymentDataView.as_view(authentication_classes=()), name="public-payment-data"),
     path("pay/<uuid:token>/invoice/", InvoiceView.as_view(authentication_classes=()), name="public-invoice"),
     path("payments/cloudpayments/options/", PaymentOptionsView.as_view(), name="cloudpayments-options"),
+    path("payments/cloudpayments/check/", CloudPaymentsCheckView.as_view(), name="cloudpayments-check"),
     path("payments/cloudpayments/pay/", CloudPaymentsWebhookView.as_view(), name="cloudpayments-webhook"),
     path("categories/", category_tree, name="category-tree"),
     path("categories/<path:slug_path>/", category_detail, name="category-detail"),

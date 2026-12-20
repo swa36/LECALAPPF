@@ -94,6 +94,7 @@ class CategoryTests(TestCase):
             "name": "Toyota",
             "path": "/catalog/gotovye-lekala/fary/toyota/",
             "count": 2,
+            "h1": "Готовые лекала Фары Toyota",
             "breadcrumbs": [
                 {"name": "Готовые лекала", "path": "/catalog/gotovye-lekala/"},
                 {"name": "Фары", "path": "/catalog/gotovye-lekala/fary/"},
@@ -109,6 +110,21 @@ class CategoryTests(TestCase):
                 "canonical": "/catalog/gotovye-lekala/fary/toyota/", "noindex": False, "image": None,
             },
         })
+
+    def test_same_make_in_different_sections_gets_distinct_h1(self):
+        lekala = category("Готовые лекала для оклейки")
+        sensors = category("Лекала для датчиков парковки", parent=lekala)
+        glass = category("Защитное стекло экранов мультимедиа, приборных панелей, климат-контроля")
+        for parent in (sensors, glass):
+            product(f"Товар {parent.pk}", category=category("AUDI", parent=parent))
+
+        sensors_audi = self.api.get("/api/v1/categories/gotovye-lekala-dlya-okleyki/lekala-dlya-datchikov-parkovki/audi/")
+        glass_audi = self.api.get(
+            "/api/v1/categories/zashchitnoe-steklo-ekranov-multimedia-pribornykh-paneley-klimat-kontrolya/audi/",
+        )
+
+        self.assertEqual(sensors_audi.json()["h1"], "Лекала для датчиков парковки AUDI")
+        self.assertEqual(glass_audi.json()["h1"], "Защитное стекло экранов мультимедиа AUDI")
 
     def test_unknown_path_404(self):
         response = self.api.get("/api/v1/categories/net-takoy/kategorii/")

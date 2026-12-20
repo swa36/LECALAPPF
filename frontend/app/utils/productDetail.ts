@@ -4,6 +4,11 @@ import { absoluteSiteUrl } from './seo.ts'
 
 type Detail = components['schemas']['ProductDetail'] | components['schemas']['LinkDetail']
 
+/** Текст ссылки с карточки на страницу поколения: все лекала этой машины. */
+export function generationLinkLabel(vehicle: components['schemas']['ProductVehicle']): string {
+  return `Все лекала для ${vehicle.make.name} ${vehicle.model.name} ${vehicle.generation.title}`.replace(/\s+/g, ' ').trim()
+}
+
 export function productBreadcrumbs(detail: Detail) {
   return [...detail.breadcrumbs, { name: detail.name, path: detail.path }]
 }

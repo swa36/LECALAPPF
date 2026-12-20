@@ -104,6 +104,31 @@ class ProductDetailTests(MediaMixin, TestCase):
             for image in (main_photo, other_photo)
         ])
 
+    def test_vehicle_meta_includes_name_before_shared_description(self):
+        film = product("Film")
+        film.description = "Shared description"
+        film.save(update_fields=["description"])
+        fitment = link(film)
+        data = self.detail(f"/api/v1/cars/aito/m5/i/{film.slug}/")
+        self.assertEqual(data["seo"]["description"], f"{fitment.site_name}. Shared description")
+
+    def test_vehicle_meta_does_not_repeat_name_already_in_description(self):
+        film = product("Film")
+        fitment = link(film)
+        film.description = f"{fitment.site_name.upper()} — комплект для двух фар"
+        film.save(update_fields=["description"])
+        data = self.detail(f"/api/v1/cars/aito/m5/i/{film.slug}/")
+        self.assertEqual(data["seo"]["description"], film.description)
+
+    def test_vehicle_meta_with_long_copy_is_cut_to_160_after_name(self):
+        film = product("Film")
+        film.description = " ".join(["Слово"] * 60)
+        film.save(update_fields=["description"])
+        fitment = link(film)
+        description = self.detail(f"/api/v1/cars/aito/m5/i/{film.slug}/")["seo"]["description"]
+        self.assertTrue(description.startswith(f"{fitment.site_name}. Слово"))
+        self.assertLessEqual(len(description), 160)
+
     def test_product_with_links_general_card_noindex(self):
         film = product("Плёнка")
         link(film)

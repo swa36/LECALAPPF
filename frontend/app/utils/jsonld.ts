@@ -21,13 +21,13 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
     name: detail.name,
     sku: detail.article,
     image: detail.images.map(image => absoluteSiteUrl(image.url, siteUrl)),
-    description: detail.description,
+    description: detail.description.trim() || detail.seo.description,
     url,
     brand: { '@type': 'Brand', name: SITE.name },
     ...(detail.attributes.length && {
       additionalProperty: detail.attributes.map(({ name, value }) => ({ '@type': 'PropertyValue', name, value })),
     }),
-    ...(detail.price !== null && {
+    ...(detail.price !== null && detail.price > 0 && {
       offers: {
         '@type': 'Offer',
         price: detail.price,

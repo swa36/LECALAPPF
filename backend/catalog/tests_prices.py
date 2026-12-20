@@ -5,6 +5,7 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from catalog.models import Category, Prices, Product, TypePrices
+from lekala_ppf.testing import force_admin_login
 from src.lekala_class.class_1C.GetData1C import GetData1C
 
 RETAIL = "e57af511-4c46-11ec-a9c8-f8cab8387a55"
@@ -102,7 +103,7 @@ class TypePricesAdminTest(TestCase):
         from django.contrib.auth.models import User
 
         TypePrices.objects.create(uuid_1C=UNKNOWN, type_price="Мелкий опт", suffix="")
-        self.client.force_login(User.objects.create_superuser("admin-prices", "a@example.test", "x"))
+        force_admin_login(self.client, User.objects.create_superuser("admin-prices", "a@example.test", "x"))
         response = self.client.get(f"/admin/catalog/typeprices/{TypePrices.objects.get().pk}/change/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'value="wholesale_price_2"')

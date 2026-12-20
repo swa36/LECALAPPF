@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from lekala_ppf.testing import force_admin_login
 from pages.models import Banner, SiteSettings, StaticPage
 from storefront.paths import page_path
 from storefront.tests.factories import category, link, product
@@ -350,7 +351,7 @@ class SiteSettingsTests(TestCase):
 
     def test_site_settings_admin_allows_first_add_and_forbids_second_add_and_delete(self):
         admin = get_user_model().objects.create_superuser(username="admin", password="test-password")
-        self.client.force_login(admin)
+        force_admin_login(self.client, admin)
         add_url = reverse("admin:pages_sitesettings_add")
         delete_url = reverse("admin:pages_sitesettings_delete", args=[1])
 

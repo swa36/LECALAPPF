@@ -164,6 +164,9 @@ backup_database() {
 build_backend() {
     printf '%b=== Сборка backend ===%b\n' "$GREEN" "$NC"
     compose build --pull backend
+    # Предупреждения тоже останавливают выкладку до миграций и перезапуска: работает прежняя версия.
+    # W004/W008 (HSTS, редирект на HTTPS) выполняет nginx — они отключены в SILENCED_SYSTEM_CHECKS.
+    compose run --rm --no-deps backend python manage.py check --deploy --fail-level WARNING
 }
 
 build_frontend() {
@@ -181,11 +184,14 @@ collect_static() {
     compose run --rm --no-deps backend python manage.py collectstatic --noinput
 }
 
+# backend.env подключён файлом и читается при запуске процесса: Compose его изменений не видит,
+# а образ из кеша может не поменяться. --force-recreate гарантирует, что выкладка применяет
+# текущий backend.env. frontend.env подключён через env_file — его изменения Compose видит сам.
 restart_backend() {
     # celery дорабатывает текущие задачи до 10 минут (stop_grace_period).
     printf '%b=== Перезапуск backend, celery, celerybeat ===%b\n' "$GREEN" "$NC"
-    compose up --detach --no-deps --no-build backend celerybeat
-    compose up --detach --no-deps --no-build celery
+    compose up --detach --no-deps --no-build --force-recreate backend celerybeat
+    compose up --detach --no-deps --no-build --force-recreate celery
 }
 
 restart_frontend() {
@@ -197,8 +203,18 @@ start_all() {
     printf '%b=== Запуск всех контейнеров ===%b\n' "$GREEN" "$NC"
     # Остановка Celery ждёт текущего обмена до 10 минут. Запускаем веб-сервисы
     # отдельной командой, иначе Compose держит их в состоянии Created всё это время.
-    compose up --detach --no-build backend frontend imgproxy celerybeat
-    compose up --detach --no-build --remove-orphans celery
+    compose up --detach --no-build --force-recreate backend celerybeat
+    compose up --detach --no-build frontend imgproxy
+    compose up --detach --no-build --force-recreate --remove-orphans celery
+}
+
+# Сводка действующих настроек без секретов и сверка с работающим gunicorn (manage.py check_runtime).
+# Расхождение — повод разобраться, а не откатывать код: печатаем предупреждение.
+report_runtime_settings() {
+    printf '%b=== Действующие настройки ===%b\n' "$GREEN" "$NC"
+    if ! compose exec -T backend python manage.py check_runtime; then
+        printf '%bВНИМАНИЕ: настройки не применены или небезопасны — см. выше%b\n' "$RED" "$NC" >&2
+    fi
 }
 
 # Конфигурации nginx и logrotate живут в репозитории, применяются на сервере.
@@ -320,6 +336,10 @@ if [[ "$health_ok" != true ]]; then
     fi
     printf '%bСхема БД автоматически не откатывалась. Дамп — в %s.%b\n' "$YELLOW" "$BACKUP_DIR" "$NC" >&2
     exit 1
+fi
+
+if [[ "$DO_FULL" == true || "$DO_BACKEND" == true ]]; then
+    report_runtime_settings
 fi
 
 # Проверки идут напрямую в 127.0.0.1, минуя nginx, поэтому его конфигурация —

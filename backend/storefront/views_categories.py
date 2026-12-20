@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from catalog.models import Category
 from storefront.legacy import legacy_target
 from storefront.paths import category_path
-from storefront.seo_text import category_seo
+from storefront.seo_text import category_heading, category_seo
 from storefront.serializers import CategoryDetailSerializer, CategoryNotFoundSerializer, CategoryTreeSerializer
 from storefront.visibility import visible_products
 
@@ -87,11 +87,13 @@ def category_detail(request, slug_path):
         parent_id = parent["parent_id"]
     breadcrumbs.reverse()
 
+    names = [crumb["name"] for crumb in breadcrumbs]
     data = {
         **category,
+        "h1": category_heading(names),
         "breadcrumbs": breadcrumbs,
         "seo": {
-            **category_seo([crumb["name"] for crumb in breadcrumbs], category["count"]),
+            **category_seo(names, category["count"]),
             "canonical": category["path"],
         },
     }

@@ -3,12 +3,13 @@ from unittest.mock import patch
 
 from django.contrib.auth.models import User
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from reportlab.pdfbase.pdfdoc import PDFError
 
 from .test_payments import create_order
 
 
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
 class InvoiceTests(TestCase):
     def setUp(self):
         self.owner = User.objects.create_user(username="owner")

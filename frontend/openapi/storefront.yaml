@@ -1149,6 +1149,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/AccountError'
           description: ''
+  /api/v1/payments/cloudpayments/check/:
+    post:
+      operationId: payments_cloudpayments_check_create
+      description: 'Check приходит до списания: отказ отклоняет платёж, деньги не
+        уходят.'
+      parameters:
+      - in: header
+        name: Content-HMAC
+        schema:
+          type: string
+        required: true
+      tags:
+      - payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloudPaymentsNotification'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CloudPaymentsNotification'
+        required: true
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CloudPaymentsResponse'
+          description: ''
   /api/v1/payments/cloudpayments/options/:
     get:
       operationId: payments_cloudpayments_options_retrieve
@@ -1166,6 +1197,9 @@ paths:
   /api/v1/payments/cloudpayments/pay/:
     post:
       operationId: payments_cloudpayments_pay_create
+      description: |-
+        Pay приходит после списания. CloudPayments принимает в ответ только {"code": 0},
+        на любой другой код повторяет уведомление до 100 раз. Отказ виден в логе и письме менеджеру.
       parameters:
       - in: header
         name: Content-HMAC
@@ -1615,6 +1649,9 @@ components:
           type: string
         count:
           type: integer
+        h1:
+          type: string
+          description: 'Заголовок раздела: назначение и машина, без обрезки'
         breadcrumbs:
           type: array
           items:
@@ -1629,6 +1666,7 @@ components:
       - breadcrumbs
       - children
       - count
+      - h1
       - name
       - path
       - seo

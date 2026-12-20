@@ -3,8 +3,8 @@ import type { components } from '~/types/api'
 import { pushEcommerce, ymProductFromDetail } from '~/utils/ecommerce'
 import { formatProductionTime } from '~/utils/format'
 import {
-  FITS_LIST_LIMIT, fitsToggleLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs,
-  safeDocuments,
+  FITS_LIST_LIMIT, fitsToggleLabel, generationLinkLabel, playableVideos, priceRequestMessage, productBreadcrumbs,
+  productPageHead, productSpecs, safeDocuments,
 } from '~/utils/productDetail'
 
 const props = defineProps<{
@@ -174,6 +174,13 @@ useHead(() => productPageHead(props.detail, siteUrl))
         </ul>
       </section>
     </div>
+
+    <nav v-if="detail.vehicle" class="product-generation" aria-label="Другие лекала для этого автомобиля">
+      <NuxtLink :to="detail.vehicle.generation.path" class="product-generation-link">
+        {{ generationLinkLabel(detail.vehicle) }}
+        <v-icon icon="mdi-arrow-right" size="18" aria-hidden="true" />
+      </NuxtLink>
+    </nav>
 
     <section v-if="detail.description" class="product-about" aria-labelledby="product-about-title">
       <h2 id="product-about-title">Описание</h2>
@@ -403,6 +410,23 @@ useHead(() => productPageHead(props.detail, siteUrl))
   flex-shrink: 0;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.product-generation {
+  margin-top: clamp(20px, 3vw, 28px);
+}
+
+.product-generation-link {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 700;
+  color: rgb(var(--v-theme-primary-darken));
+  text-decoration: none;
+}
+
+.product-generation-link:hover {
+  text-decoration: underline;
 }
 
 .product-about {

@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from django.utils import timezone
 from drf_spectacular.generators import SchemaGenerator
 
+from lekala_ppf.testing import force_admin_login
 from shop.emails import send_order_created_emails
 from shop.models import SiteOrder
 from storefront.tests.factories import product
@@ -19,6 +20,7 @@ from storefront.tests.factories import product
 
 SECRET = "test-cloudpayments-secret"
 WEBHOOK_URL = "/api/v1/payments/cloudpayments/pay/"
+CHECK_URL = "/api/v1/payments/cloudpayments/check/"
 OPTIONS_URL = "/api/v1/payments/cloudpayments/options/"
 
 
@@ -42,6 +44,7 @@ def create_order(**overrides):
 
 
 @override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
     CLOUDPAYMENTS_PUBLIC_ID="pk_test", CLOUDPAYMENTS_API_SECRET=SECRET,
     CLOUDPAYMENTS_TAXATION_SYSTEM=1, CLOUDPAYMENTS_VAT=20,
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
@@ -54,7 +57,7 @@ class PaymentTests(TestCase):
         self.public_url = f"/api/v1/pay/{self.order.payment_token}/"
         self.owner_url = f"/api/v1/orders/{self.order.number}/payment-data/"
 
-    def post_webhook(self, *, secret=SECRET, form=True, omit_status=False, **overrides):
+    def post_webhook(self, *, secret=SECRET, form=True, omit_status=False, url=WEBHOOK_URL, **overrides):
         data = {
             "InvoiceId": self.order.number, "Amount": str(self.order.total),
             "TransactionId": 123456, "AccountId": self.order.email,
@@ -65,7 +68,7 @@ class PaymentTests(TestCase):
         raw = (urlencode(data) if form else json.dumps(data)).encode()
         signature = base64.b64encode(hmac.digest(secret.encode(), raw, "sha256")).decode()
         content_type = "application/x-www-form-urlencoded" if form else "application/json"
-        return self.client.post(WEBHOOK_URL, raw, content_type=content_type, HTTP_CONTENT_HMAC=signature)
+        return self.client.post(url, raw, content_type=content_type, HTTP_CONTENT_HMAC=signature)
 
     def assert_order_unpaid(self):
         self.order.refresh_from_db()
@@ -110,6 +113,54 @@ class PaymentTests(TestCase):
         self.assertEqual(order.invoice_url, f"https://shop.example.com/api/v1/pay/{order.payment_token}/invoice/")
         self.assertIn(order.invoice_url, model_admin.payment_link(order))
 
+    @override_settings(CLOUDPAYMENTS_ALLOW_TEST_MODE=False)
+    def test_sandbox_payment_cannot_pay_production_order(self):
+        for flag in (True, 1, "1", "true"):
+            with self.subTest(flag=flag):
+                self.assertEqual(self.post_webhook(TestMode=flag, url=CHECK_URL, form=False).json(), {"code": 13})
+                # Pay: деньги тестовые и уже «списаны» — подтверждаем приём, заказ не оплачиваем.
+                self.assertEqual(self.post_webhook(TestMode=flag, form=False).json(), {"code": 0})
+                self.assert_order_unpaid()
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("тестовый платёж", mail.outbox[0].body)
+
+    @override_settings(CLOUDPAYMENTS_ALLOW_TEST_MODE=True)
+    def test_sandbox_payment_pays_order_during_acceptance(self):
+        self.assertEqual(self.post_webhook(TestMode=1, url=CHECK_URL).json(), {"code": 0})
+        self.assertEqual(self.post_webhook(TestMode=1).json(), {"code": 0})
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, SiteOrder.Status.PAID)
+
+    @override_settings(CLOUDPAYMENTS_ALLOW_TEST_MODE=False)
+    def test_live_payment_flags_are_not_test_mode(self):
+        for flag in (0, "0", False, "False"):
+            with self.subTest(flag=flag):
+                self.assertEqual(self.post_webhook(TestMode=flag, url=CHECK_URL, form=False).json(), {"code": 0})
+        self.assertEqual(self.post_webhook(TestMode="0").json(), {"code": 0})
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, SiteOrder.Status.PAID)
+
+    def test_check_accepts_payable_order_without_paying_it(self):
+        self.assertEqual(self.post_webhook(url=CHECK_URL, Status="Authorized").json(), {"code": 0})
+        self.assert_order_unpaid()
+        self.assertEqual(mail.outbox, [])
+        SiteOrder.objects.filter(pk=self.order.pk).update(status=SiteOrder.Status.PAID)
+        self.assertEqual(self.post_webhook(url=CHECK_URL).json(), {"code": 13})
+
+    def test_payment_throttle_is_per_buyer_and_skips_ssr_summary(self):
+        rates = {"payment_access": "1/min"}
+        with patch("shop.views_payments.AccountRateThrottle.THROTTLE_RATES", rates):
+            # Сводку заказа запрашивает SSR Nuxt с одного адреса для всех покупателей.
+            for _ in range(3):
+                self.assertEqual(self.client.get(self.public_url, REMOTE_ADDR="192.0.2.10").status_code, 200)
+            data_url = self.public_url + "payment-data/"
+            self.assertEqual(self.client.get(data_url, REMOTE_ADDR="192.0.2.10").status_code, 200)
+            self.assertEqual(self.client.get(data_url, REMOTE_ADDR="192.0.2.10").status_code, 429)
+            self.assertEqual(self.client.get(data_url, REMOTE_ADDR="192.0.2.11").status_code, 200)
+            invoice_url = self.public_url + "invoice/"
+            self.client.get(invoice_url, REMOTE_ADDR="192.0.2.12")
+            self.assertEqual(self.client.get(invoice_url, REMOTE_ADDR="192.0.2.12").status_code, 429)
+
     def test_signed_webhook_marks_paid_and_repeat_has_no_side_effects(self):
         self.client.force_login(self.owner)
         self.client.handler.enforce_csrf_checks = True
@@ -128,7 +179,9 @@ class PaymentTests(TestCase):
             paid_at = self.order.paid_at
             with self.captureOnCommitCallbacks(execute=True):
                 self.assertEqual(self.post_webhook(form=False).json(), {"code": 0})
-                self.assertEqual(self.post_webhook(TransactionId=123457).json(), {"code": 13})
+                # Повторы уведомления о второй транзакции не множат письма.
+                for _ in range(3):
+                    self.assertEqual(self.post_webhook(TransactionId=123457).json(), {"code": 0})
             enqueue.assert_called_once_with(args=[self.order.pk], retry=False)
         self.order.refresh_from_db()
         self.assertEqual(self.order.paid_at, paid_at)
@@ -141,17 +194,20 @@ class PaymentTests(TestCase):
             self.assertIn(self.order.number, message.body)
 
     def test_webhook_rejects_bad_signature_amount_number_and_payment_details(self):
-        for overrides, code in (
+        # Check отказом отклоняет платёж. Pay принимает только {"code": 0}, иначе повторы до 100 раз:
+        # отказ по подписанному Pay виден в логе и письме, ответ всё равно 0.
+        for overrides, check_code in (
             ({"secret": "wrong"}, 13), ({"InvoiceId": "LP-999999"}, 10),
             ({"Amount": "2751.00"}, 12), ({"Amount": "2400.51"}, 12), ({"Amount": "sNaN"}, 12),
             ({"Amount": "Infinity"}, 12), ({"Currency": "USD"}, 12),
             ({"AccountId": "other@example.com"}, 11), ({"TransactionId": ""}, 13),
-            ({"Status": "Authorized"}, 13), ({"omit_status": True}, 13), ({"OperationType": "Refund"}, 13),
+            ({"Status": "Authorized"}, 0), ({"omit_status": True}, 0), ({"OperationType": "Refund"}, 13),
         ):
             with self.subTest(overrides=overrides):
+                self.assertEqual(self.post_webhook(url=CHECK_URL, **overrides).json(), {"code": check_code})
                 with self.captureOnCommitCallbacks() as callbacks:
                     response = self.post_webhook(**overrides)
-                self.assertEqual(response.json(), {"code": code})
+                self.assertEqual(response.json(), {"code": 13 if "secret" in overrides else 0})
                 self.assert_order_unpaid()
                 self.assertEqual(callbacks, [])
 
@@ -161,14 +217,16 @@ class PaymentTests(TestCase):
                 SiteOrder.objects.filter(pk=self.order.pk).update(
                     **({"status": "new", "payment_method": "card", "receipt_consent_at": timezone.now()} | changes),
                 )
-                self.assertEqual(self.post_webhook().json(), {"code": 13})
+                self.assertEqual(self.post_webhook(url=CHECK_URL).json(), {"code": 13})
+                self.assertEqual(self.post_webhook().json(), {"code": 0})
                 self.order.refresh_from_db()
                 self.assertIsNone(self.order.paid_at)
 
     def test_rejected_payment_for_a_real_order_is_logged_and_reported_to_managers(self):
         # Уведомление Pay приходит после списания: отказ не возвращает деньги, менеджер должен узнать.
         with self.assertLogs("shop.views_payments", level="ERROR") as logs:
-            self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=777).json(), {"code": 12})
+            for _ in range(3):  # CloudPayments может повторить уведомление: письмо одно.
+                self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=777).json(), {"code": 0})
         self.assertIn(self.order.number, logs.output[0])
         self.assertIn("777", logs.output[0])
         self.assertEqual([message.to for message in mail.outbox], [["manager@example.com"]])
@@ -176,18 +234,62 @@ class PaymentTests(TestCase):
         self.assertIn("777", mail.outbox[0].body)
         self.assertIn("12", mail.outbox[0].body)
 
-    def test_unknown_order_is_logged_and_forged_signature_only_warned(self):
+    def test_payment_without_order_is_reported_and_forged_signature_only_warned(self):
         with self.assertLogs("shop.views_payments", level="WARNING") as logs:
-            self.assertEqual(self.post_webhook(InvoiceId="LP-999999").json(), {"code": 10})
+            self.assertEqual(self.post_webhook(InvoiceId="LP-999999", TransactionId=555).json(), {"code": 0})
             self.assertEqual(self.post_webhook(secret="wrong").json(), {"code": 13})
         self.assertIn("LP-999999", logs.output[0])
         self.assertTrue(logs.output[1].startswith("WARNING"))
+        # Подпись верная — деньги настоящие: менеджер должен найти заказ или вернуть платёж.
+        self.assertEqual([message.to for message in mail.outbox], [["manager@example.com"]])
+        self.assertIn("Платёж без заказа LP-999999", mail.outbox[0].subject)
+        self.assertIn("555", mail.outbox[0].body)
+
+    def test_mail_failure_asks_cloudpayments_to_repeat_until_sent(self):
+        with patch("shop.emails.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")):
+            for _ in range(2):
+                self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=901).json(), {"code": 13})
         self.assertEqual(mail.outbox, [])
+        # Почта восстановилась: очередной повтор CloudPayments доставляет письмо и получает 0.
+        self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=901).json(), {"code": 0})
+        self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=901).json(), {"code": 0})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assert_order_unpaid()
+
+    def test_mail_failure_for_payment_without_order_is_repeated_too(self):
+        with patch("shop.emails.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")):
+            self.assertEqual(self.post_webhook(InvoiceId="LP-999999").json(), {"code": 13})
+        self.assertEqual(self.post_webhook(InvoiceId="LP-999999").json(), {"code": 0})
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_cache_failure_still_sends_letter(self):
+        from redis.exceptions import ConnectionError as RedisConnectionError
+
+        with (
+            patch("shop.views_payments.cache.get", side_effect=RedisConnectionError),
+            patch("shop.views_payments.cache.set", side_effect=RedisConnectionError),
+        ):
+            self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=902).json(), {"code": 0})
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_each_rejected_transaction_of_one_order_gets_own_letter(self):
+        for transaction_id in (911, 912, 911):
+            self.assertEqual(self.post_webhook(Amount="2400.51", TransactionId=transaction_id).json(), {"code": 0})
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("911", mail.outbox[0].body)
+        self.assertIn("912", mail.outbox[1].body)
+
+    def test_mail_failure_does_not_affect_successful_payment(self):
+        with patch("shop.emails.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")):
+            with self.captureOnCommitCallbacks(execute=True):
+                self.assertEqual(self.post_webhook().json(), {"code": 0})
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, SiteOrder.Status.PAID)
 
     def test_transaction_cannot_pay_two_orders(self):
         self.assertEqual(self.post_webhook().json(), {"code": 0})
         other = create_order()
-        self.assertEqual(self.post_webhook(InvoiceId=other.number).json(), {"code": 13})
+        self.assertEqual(self.post_webhook(InvoiceId=other.number).json(), {"code": 0})
         other.refresh_from_db()
         self.assertEqual(other.status, SiteOrder.Status.NEW)
         self.assertIsNone(other.paid_at)
@@ -267,7 +369,7 @@ class PaymentTests(TestCase):
         self.assertIn(url, mail.outbox[0].body)
         self.assertIn(url, mail.outbox[0].alternatives[0].content)
         self.assertNotIn(url, mail.outbox[1].body)
-        self.client.force_login(User.objects.create_superuser(username="admin"))
+        force_admin_login(self.client, User.objects.create_superuser(username="admin"))
         self.assertContains(self.client.get(f"/admin/shop/siteorder/{self.order.pk}/change/"), url)
 
     def test_schema_includes_payment_and_invoice_routes(self):
@@ -277,4 +379,5 @@ class PaymentTests(TestCase):
             self.assertEqual(paths[f"/api/v1/pay/{{token}}/{action}/"]["get"]["security"], [{}])
         invoice = paths["/api/v1/orders/{number}/invoice/"]["get"]["responses"]["200"]
         self.assertEqual(invoice["content"]["application/pdf"]["schema"], {"type": "string", "format": "binary"})
-        self.assertIn("200", paths[WEBHOOK_URL]["post"]["responses"])
+        for url in (WEBHOOK_URL, CHECK_URL):
+            self.assertIn("200", paths[url]["post"]["responses"])

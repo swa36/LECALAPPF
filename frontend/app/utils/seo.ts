@@ -14,6 +14,17 @@ export function paginatedCanonical(path: string, page: number): string {
   return path.split('?', 1)[0] + '?page=' + page
 }
 
+/** Страницы 2+ списка: свой canonical, title и description, иначе у поисковика дубли. */
+export function paginatedSeo<T extends SeoFields>(seo: T, page: number): T {
+  if (page === 1) return seo
+  return {
+    ...seo,
+    canonical: paginatedCanonical(seo.canonical, page),
+    title: `${seo.title} — страница ${page}`,
+    description: `Страница ${page}. ${seo.description}`,
+  }
+}
+
 export const DEFAULT_OG_IMAGE = '/og-default.jpg'
 
 export function pageSeo(

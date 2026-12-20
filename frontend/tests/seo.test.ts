@@ -19,6 +19,15 @@ test('Canonical страницы 2 и далее включает только �
   assert.equal(seoUtils.paginatedCanonical(`${path}?zone=fary&ordering=price`, 3), `${path}?page=3`)
 })
 
+test('Страницы 2 и далее получают свои title, description и canonical', () => {
+  assert.equal(seoUtils.paginatedSeo(seo, 1), seo)
+  assert.deepEqual(seoUtils.paginatedSeo(seo, 3), {
+    title: 'Лекала для фар AITO M5 — страница 3',
+    description: 'Страница 3. Готовые лекала PPF',
+    canonical: '/product/aito-m5/?page=3',
+  })
+})
+
 test('Canonical и og:url совпадают при адресе сайта с конечным слэшем и без него', () => {
   const expected = {
     title: seo.title,

@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 
 from delivery.models import DeliveryProvider, DeliverySettings
 from delivery.tests.test_delivery import CITY_GUID, DELIVERY_URL, http_response
+from lekala_ppf.testing import force_admin_login
 from shop.models import Customer
 from storefront.tests.factories import product
 
@@ -158,7 +159,7 @@ class DeliverySettingsTests(TestCase):
 
     def test_admin_lists_providers_and_edits_the_single_settings_row(self):
         admin = User.objects.create_superuser("admin", "admin@example.com", "pass")
-        self.client.force_login(admin)
+        force_admin_login(self.client, admin)
         self.assertEqual(self.client.get("/admin/delivery/deliveryprovider/").status_code, 200)
         self.assertEqual(self.client.get("/admin/delivery/deliveryprovider/add/").status_code, 200)
         DeliverySettings.load()
@@ -180,7 +181,7 @@ class DeliveryProviderAdminTests(TestCase):
             if url.endswith("/connections") else
             {"rows": [{"key": "cdek", "name": "СДЭК"}, {"key": "boxberry", "name": "Boxberry"}, {"key": "pecom", "name": "ПЭК"}]}
         )
-        self.client.force_login(User.objects.create_superuser("admin", "admin@example.com", "pass"))
+        force_admin_login(self.client, User.objects.create_superuser("admin", "admin@example.com", "pass"))
 
     def form(self, instance=None, data=None):
         from delivery.admin import DeliveryProviderForm

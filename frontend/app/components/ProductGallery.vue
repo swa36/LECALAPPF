@@ -107,6 +107,7 @@ function onImageError(url: string, preset: ImagePreset) {
       <img
         v-if="!unavailableImages.has(current.image.url)"
         :key="current.image.url"
+        fetchpriority="high"
         :src="variants.src(current.image.url, 'large')"
         :alt="current.image.alt"
         @error="onImageError(current.image.url, 'large')"

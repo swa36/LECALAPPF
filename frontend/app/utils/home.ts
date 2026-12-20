@@ -30,7 +30,7 @@ function decodeEntity(entity: string, value: string): string {
 
   const hex = value[1]?.toLowerCase() === 'x'
   const point = Number.parseInt(value.slice(hex ? 2 : 1), hex ? 16 : 10)
-  if (point === 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return '�'
+  if (point === 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return '\uFFFD'
   return String.fromCodePoint(point)
 }
 

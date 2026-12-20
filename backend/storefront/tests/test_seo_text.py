@@ -1,6 +1,6 @@
 from django.test import SimpleTestCase
 
-from storefront.seo_text import category_seo, category_title, plural, truncate_words, vehicle_seo
+from storefront.seo_text import category_heading, category_seo, category_title, plural, truncate_words, vehicle_seo
 
 
 class PluralTests(SimpleTestCase):
@@ -93,6 +93,36 @@ class CategoryTests(SimpleTestCase):
         title = category_title([" ".join(["Тойота"] * 10)])
 
         self.assertEqual(title, " ".join(["Тойота"] * 8))
+
+    def test_section_purpose_replaces_generic_root(self):
+        names = ["Готовые лекала для оклейки", "Лекала для датчиков парковки", "AUDI"]
+        self.assertEqual(category_title(names), "Лекала для датчиков парковки AUDI")
+        self.assertEqual(category_heading(names), "Лекала для датчиков парковки AUDI")
+
+    def test_model_keeps_section_purpose_and_make(self):
+        names = ["Готовые лекала для оклейки", "Лекала для экранов мультимедиа, приборных панелей, климат-контроля ",
+                 "BMW", "X5"]
+        self.assertEqual(category_title(names), "Лекала для экранов мультимедиа BMW X5")
+        self.assertEqual(category_heading(names), "Лекала для экранов мультимедиа BMW X5")
+
+    def test_heading_of_section_is_its_full_name(self):
+        section = "Лекала для экранов мультимедиа, приборных панелей, климат-контроля"
+        names = ["Готовые лекала для оклейки", section]
+        self.assertEqual(category_heading(names), section)
+        self.assertEqual(category_heading(["Готовые лекала для оклейки", "Антигравийные защитные пленки"]),
+                         "Антигравийные защитные пленки")
+        self.assertLessEqual(len(category_title(names)), 60)
+
+    def test_heading_is_never_cut(self):
+        long_tail = " ".join(["Длинная"] * 10)
+        heading = category_heading(["Лекала для фар", long_tail])
+        self.assertEqual(heading, f"Лекала для фар {long_tail}")
+        self.assertLessEqual(len(category_title(["Лекала для фар", long_tail])), 60)
+
+    def test_make_names_are_not_a_section_purpose(self):
+        for make in ("LADA (ВАЗ)", "Универсальные", "GREAT WALL", "2-series"):
+            with self.subTest(make=make):
+                self.assertEqual(category_heading(["Лекала для фар", make]), f"Лекала для фар {make}")
 
     def test_seo_description(self):
         seo = category_seo(["Готовые лекала", "Фары", "Toyota"], 22)

@@ -37,6 +37,7 @@ class SeoSerializer(serializers.Serializer):
 
 
 class CategoryDetailSerializer(CategorySummarySerializer):
+    h1 = serializers.CharField(help_text="Заголовок раздела: назначение и машина, без обрезки")
     breadcrumbs = CrumbSerializer(many=True)
     children = CategorySummarySerializer(many=True)
     seo = SeoSerializer()

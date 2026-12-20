@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from catalog.models import Category
+from lekala_ppf.testing import force_admin_login
 
 
 def _probe_output(video, audio):
@@ -175,7 +176,7 @@ class CategoryAdminVideoUploadTests(TestCase):
         self.enterContext(override_settings(MEDIA_ROOT=str(self.media)))
         self.delay = self.enterContext(mock.patch("catalog.tasks.prepare_category_videos.delay"))
         admin_user = get_user_model().objects.create_superuser("admin", "a@example.com", "pass")
-        self.client.force_login(admin_user)
+        force_admin_login(self.client, admin_user)
         self.category = Category.objects.create(uuid_1C=uuid4(), name="Лекала салона")
 
     def post(self, upload):
@@ -241,7 +242,7 @@ class CategoryAdminVideoChoiceTests(CategoryAdminVideoUploadTests.__base__):
         cwd = os.getcwd()
         os.chdir(elsewhere)
         self.addCleanup(os.chdir, cwd)
-        self.client.force_login(get_user_model().objects.create_superuser("admin", "a@example.com", "pass"))
+        force_admin_login(self.client, get_user_model().objects.create_superuser("admin", "a@example.com", "pass"))
         self.category = Category.objects.create(uuid_1C=uuid4(), name="Лекала салона", file="media/video/old.mov")
 
     def form(self):

@@ -270,6 +270,8 @@ def _detail_response(request, product, links, link=None):
             variant = vehicle_title(generation)
         name = f"{name} — {variant}"
         description = f"{vehicle_title(generation)}. {description}"
+    elif link and product.description.strip() and not description.casefold().startswith(name.casefold()):
+        description = f"{name}. {description}"
 
     product_images = list(product.images.exclude(image="").order_by("-main", "pk"))
     images.extend(product_images)

@@ -8,6 +8,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase
 from PIL import Image
 
+from lekala_ppf.testing import force_admin_login
 from storefront.tests.factories import MediaMixin
 from vehicles.models import CarModel, Make
 from vehicles.sync import sync_applicability
@@ -114,7 +115,7 @@ class VehiclePhotoAdminTests(MediaMixin, TestCase):
     def setUp(self):
         super().setUp()
         self.admin = get_user_model().objects.create_superuser("boss", "boss@example.com", "pass")
-        self.client.force_login(self.admin)
+        force_admin_login(self.client, self.admin)
         make = Make.objects.create(name="AITO", slug="aito")
         self.model = CarModel.objects.create(make=make, name="M5", slug="m5")
 

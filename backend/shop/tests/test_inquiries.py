@@ -4,6 +4,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from lekala_ppf.testing import force_admin_login
 from shop.models import Inquiry
 
 
@@ -85,7 +86,7 @@ class InquiryTests(TestCase):
     def test_admin_lists_inquiries_read_only(self):
         self.post()
         admin = User.objects.create_superuser("admin", "admin@example.com", "pass")
-        self.client.force_login(admin)
+        force_admin_login(self.client, admin)
         self.assertEqual(self.client.get("/admin/shop/inquiry/").status_code, 200)
         inquiry = Inquiry.objects.get()
         self.assertEqual(self.client.get(f"/admin/shop/inquiry/{inquiry.pk}/change/").status_code, 200)

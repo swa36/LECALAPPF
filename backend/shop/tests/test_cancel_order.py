@@ -1,6 +1,7 @@
 from django.contrib.auth.models import User
 from django.test import TestCase, override_settings
 
+from lekala_ppf.testing import force_admin_login
 from shop.models import SiteOrder
 
 from .test_payments import create_order
@@ -9,7 +10,7 @@ from .test_payments import create_order
 @override_settings(CLOUDPAYMENTS_PUBLIC_ID="pk_test", CLOUDPAYMENTS_API_SECRET="secret")
 class CancelOrderTests(TestCase):
     def setUp(self):
-        self.client.force_login(User.objects.create_superuser("admin", "admin@example.com", "pass"))
+        force_admin_login(self.client, User.objects.create_superuser("admin", "admin@example.com", "pass"))
 
     def cancel(self, *orders):
         return self.client.post("/admin/shop/siteorder/", {

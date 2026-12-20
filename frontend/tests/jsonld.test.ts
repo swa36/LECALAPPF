@@ -61,6 +61,7 @@ test('Не обещает наличие, если вместо него нас�
 })
 
 test('Пропускает offers для товара без цены', () => {
+  assert.equal(Object.hasOwn(productJsonLd({ ...product, price: 0 }, siteUrl), 'offers'), false)
   assert.equal(Object.hasOwn(productJsonLd({ ...product, price: null }, siteUrl), 'offers'), false)
 })
 
@@ -133,4 +134,9 @@ test('Экранирует закрывающий тег script в данных 
   assert.equal(tag.type, 'application/ld+json')
   assert.equal(tag.innerHTML.includes('<'), false)
   assert.equal(JSON.parse(tag.innerHTML).name, '</script><b>')
+})
+
+test('Без описания товара берёт description из SEO, пробелы описанием не считает', () => {
+  assert.equal(productJsonLd({ ...product, description: '' }, siteUrl).description, product.seo.description)
+  assert.equal(productJsonLd({ ...product, description: ' \n ' }, siteUrl).description, product.seo.description)
 })

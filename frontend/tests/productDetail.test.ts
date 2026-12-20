@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import type { components } from '../app/types/api.d.ts'
-import { FITS_LIST_LIMIT, documentIcon, fitsToggleLabel, formatFileSize, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs, safeDocuments } from '../app/utils/productDetail.ts'
+import { FITS_LIST_LIMIT, documentIcon, fitsToggleLabel, formatFileSize, generationLinkLabel, playableVideos, priceRequestMessage, productBreadcrumbs, productPageHead, productSpecs, safeDocuments } from '../app/utils/productDetail.ts'
 
 const siteUrl = 'https://lekalappf.ru/'
 const detail: components['schemas']['LinkDetail'] = {
@@ -41,6 +41,14 @@ const detail: components['schemas']['LinkDetail'] = {
     noindex: false,
   },
 }
+
+test('Ссылка на поколение называет марку, модель и поколение', () => {
+  assert.equal(generationLinkLabel(detail.vehicle), 'Все лекала для AITO M5 I 2023-')
+  assert.equal(
+    generationLinkLabel({ ...detail.vehicle, generation: { ...detail.vehicle.generation, title: ' I  ' } }),
+    'Все лекала для AITO M5 I',
+  )
+})
 
 test('Оставляет поколение ссылкой и завершает крошки текущим товаром', () => {
   assert.deepEqual(productBreadcrumbs(detail).slice(-2), [

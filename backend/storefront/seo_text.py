@@ -1,5 +1,6 @@
 """Шаблоны title и description для страниц машин и разделов."""
 
+import re
 from typing import Literal
 
 TITLE_LIMIT = 60
@@ -45,34 +46,71 @@ def vehicle_seo(kind: Literal["make", "model", "generation"], name: str, count: 
     return {"title": title, "description": truncate_words(description, DESCRIPTION_LIMIT)}
 
 
-def category_title(names: list[str], limit: int = TITLE_LIMIT) -> str:
-    parts: list[str] = []
-    for raw in names:
+# Назначение раздела пишут фразой со строчными русскими словами («Лекала для фар»),
+# марки и модели из 1С — нет («AUDI», «LADA (ВАЗ)», «X5», «Универсальные»).
+_PURPOSE_WORD = re.compile(r"(?<!\w)[а-яё]{2,}(?!\w)")
+# Назначение задают корень и его прямые разделы, глубже в дереве 1С только машины.
+_PURPOSE_DEPTH = 1
+
+
+def _category_chain(names: list[str]) -> tuple[str, list[str]]:
+    """Назначение раздела и звенья под ним (марка, модель) по пути от корня."""
+    parts: list[tuple[int, str]] = []
+    for depth, raw in enumerate(names):
         name = " ".join(str(raw or "").split())
         if not name:
             continue
         lower = name.lower()
         # Дерево 1С дублирует родителя в имени ребёнка («Toyota» → «Toyota Camry»)
         # или сокращает ребёнка до части родителя: оставляем длинное звено.
-        while parts and parts[-1].lower() in lower:
+        while parts and parts[-1][1].lower() in lower:
             parts.pop()
-        if any(lower in part.lower() for part in parts):
+        if any(lower in part.lower() for _, part in parts):
             continue
-        parts.append(name)
+        parts.append((depth, name))
+    if not parts:
+        return "", []
+    # Самое точное назначение — самое глубокое: «Лекала для фар» точнее корня «Готовые лекала для оклейки».
+    purpose = max(
+        (i for i, (depth, name) in enumerate(parts) if depth <= _PURPOSE_DEPTH and _PURPOSE_WORD.search(name)),
+        default=0,
+    )
+    return parts[purpose][1], [name for _, name in parts[purpose + 1:]]
+
+
+def _short_purpose(purpose: str) -> str:
+    # «Защитное стекло экранов мультимедиа, приборных панелей, …» → до первой запятой.
+    return purpose.split(",")[0].rstrip(" ,.-") or purpose
+
+
+def category_heading(names: list[str]) -> str:
+    """H1 раздела: назначение и машина целиком, без обрезки."""
+    purpose, tail = _category_chain(names)
+    if not tail:
+        return purpose
+    return " ".join([_short_purpose(purpose), *tail])
+
+
+def category_title(names: list[str], limit: int = TITLE_LIMIT) -> str:
+    purpose, tail = _category_chain(names)
+    if not tail:
+        # Одно звено может быть длиннее лимита само по себе.
+        return truncate_words(purpose, limit).rstrip(" ,")
+    full = " ".join([purpose, *tail])
+    if len(full) <= limit:
+        return full
+    short = _short_purpose(purpose)
+    tail_text = " ".join(tail)
+    # Сохраняем назначение раздела, иначе и стекло, и плёнка получат title «AUDI».
+    budget = limit - len(tail_text) - 1
+    if budget >= 12:
+        cut = truncate_words(short, budget).rstrip(" ,.-")
+        if cut:
+            return f"{cut} {tail_text}"
     # Последнее звено самое точное, по нему и ищут: длинный путь режем с головы.
-    while len(parts) > 2 and len(" ".join(parts)) > limit:
-        parts.pop(0)
-    if len(parts) == 2 and len(" ".join(parts)) > limit:
-        parent, leaf = parts
-        # Сохраняем назначение раздела, иначе и стекло, и плёнка получат title «AUDI».
-        budget = limit - len(leaf) - 1
-        if budget >= 12:
-            short = truncate_words(parent.split(",")[0], budget).rstrip(" ,.-")
-            if short and len(short) <= budget:
-                return f"{short} {leaf}"
-        parts = [leaf]
-    # Одно оставшееся звено может быть длиннее лимита само по себе.
-    return truncate_words(" ".join(parts), limit).rstrip(" ,")
+    while len(tail) > 1 and len(" ".join(tail)) > limit:
+        tail = tail[1:]
+    return truncate_words(" ".join(tail), limit).rstrip(" ,")
 
 
 def category_seo(names: list[str], count: int) -> dict:

@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { toPageError } from '~/utils/apiError'
 import { apiDataKey } from '~/utils/apiPage'
 import { listQueryFromRoute } from '~/utils/listQuery'
-import { pageSeo, paginatedCanonical, type SeoFields } from '~/utils/seo'
+import { pageSeo, paginatedSeo, type SeoFields } from '~/utils/seo'
 import { usePageSeo } from '~/composables/usePageSeo'
 
 export async function useApiPage<T>(
@@ -28,10 +28,8 @@ export async function useApiPage<T>(
     const rawSeo = (request.data.value as { seo?: SeoFields & { image?: string | null } } | undefined)?.seo
     if (!rawSeo) return
 
-    const canonical = paginated
-      ? paginatedCanonical(rawSeo.canonical, listQueryFromRoute(route.query).page)
-      : rawSeo.canonical
-    return pageSeo({ ...rawSeo, canonical }, siteUrl, ogType)
+    const pageSeoFields = paginated ? paginatedSeo(rawSeo, listQueryFromRoute(route.query).page) : rawSeo
+    return pageSeo(pageSeoFields, siteUrl, ogType)
   })
   usePageSeo(() => seo.value)
 

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { createHitTracker, isSecretUrl, removeHydrationPayload, sanitizeHitUrl, withoutSecretQuery } from '../app/utils/metrika.ts'
+import {
+  createHitTracker, isSecretUrl, PAYMENT_GOAL, paymentGoalParams, removeHydrationPayload, sanitizeHitUrl, withoutSecretQuery,
+} from '../app/utils/metrika.ts'
 
 const TOKEN = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'
 
@@ -67,9 +69,35 @@ function trackerSpy() {
   const tracker = createHitTracker({
     init: () => calls.push(['init']),
     hit: (url, options) => calls.push(['hit', url, options]),
+    goal: (name, params) => calls.push(['goal', name, params]),
   })
   return { calls, tracker }
 }
+
+test('Цель на работающем счётчике уходит сразу (оплата при оформлении заказа)', () => {
+  const { calls, tracker } = trackerSpy()
+  tracker.track('https://lekalappf.ru/checkout/', 'Оформление')
+  tracker.reachGoal(PAYMENT_GOAL, paymentGoalParams('LP-000123', 2190))
+  assert.deepEqual(calls.at(-1), [
+    'goal', 'payment_success', { order_id: 'LP-000123', order_price: 2190, currency: 'RUB' },
+  ])
+})
+
+test('Оплата по ссылке: цель ждёт счётчик и уходит один раз после хита страницы без токена', () => {
+  const { calls, tracker } = trackerSpy()
+  tracker.track(`https://lekalappf.ru/pay/${TOKEN}/`, 'Оплата заказа')
+  tracker.reachGoal(PAYMENT_GOAL, paymentGoalParams('LP-000123', 990))
+  assert.deepEqual(calls, [])
+
+  tracker.track('https://lekalappf.ru/checkout/result/?status=paid&number=LP-000123', 'Спасибо, заказ оплачен')
+  assert.deepEqual(calls.map(call => call[0]), ['init', 'hit', 'goal'])
+  assert.deepEqual(calls[1], ['hit', 'https://lekalappf.ru/checkout/result/?status=paid&number=LP-000123', {
+    title: 'Спасибо, заказ оплачен', referer: 'https://lekalappf.ru/pay/hidden/',
+  }])
+
+  tracker.track('https://lekalappf.ru/catalog/', 'Каталог')
+  assert.equal(calls.filter(call => call[0] === 'goal').length, 1)
+})
 
 test('Холодный заход на чистую страницу: init, затем хит с заголовком', () => {
   const { calls, tracker } = trackerSpy()

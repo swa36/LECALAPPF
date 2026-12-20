@@ -15,7 +15,7 @@ if (import.meta.server) {
   useResponseHeader('X-Robots-Tag').value = 'noindex, nofollow'
 }
 
-const { data: order, error, refresh } = await useAsyncData(
+const { data: order, error } = await useAsyncData(
   () => `pay-${token.value}`,
   () => api.get<PublicOrder>(`/api/v1/pay/${encodeURIComponent(token.value)}/`),
 )
@@ -28,16 +28,18 @@ if (error.value) {
 
 const consent = ref(false)
 const consentError = ref('')
-const paid = ref(false)
 const payment = useOrderPayment()
+const reportPayment = usePaymentGoal()
 
 async function pay() {
   consentError.value = consent.value ? '' : 'Подтвердите согласие на получение чека.'
   if (consentError.value || !order.value) return
   const result = await payment.pay(`/api/v1/pay/${encodeURIComponent(token.value)}/payment-data/`)
   if (result === 'success') {
-    paid.value = true
-    await refresh()
+    reportPayment(order.value.number, order.value.total)
+    // Та же страница «Спасибо, заказ оплачен», что после оформления. Её адрес без токена: там подключится
+    // Метрика и уйдёт цель оплаты. replace убирает адрес с токеном из истории браузера.
+    await navigateTo({ path: '/checkout/result/', query: { status: 'paid', number: order.value.number } }, { replace: true })
   }
 }
 
@@ -57,7 +59,7 @@ const statusLabel = computed(() => ({ new: 'Ожидает оплаты', paid: 
     </ul>
     <p class="pay-total mb-4"><span>К оплате</span><strong>{{ formatCartPrice(order.total) }}</strong></p>
 
-    <v-alert v-if="paid || order.status === 'paid'" type="success" variant="tonal" role="status">
+    <v-alert v-if="order.status === 'paid'" type="success" variant="tonal" role="status">
       Заказ оплачен. Спасибо!
     </v-alert>
     <v-alert v-else-if="order.status === 'canceled'" type="info" variant="tonal" role="status">

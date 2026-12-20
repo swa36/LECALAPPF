@@ -1,4 +1,4 @@
-import { createHitTracker, isSecretUrl, removeHydrationPayload } from '~/utils/metrika'
+import { createHitTracker, isSecretUrl, removeHydrationPayload, type GoalParams } from '~/utils/metrika'
 
 // Яндекс Метрика. Без номера счётчика (NUXT_PUBLIC_YANDEX_METRIKA_ID) на странице нет никакого кода счётчика.
 // Ссылки с секретами (/pay/<токен>/, сброс пароля) в Метрику не попадают: на таком адресе счётчик не подключается,
@@ -41,6 +41,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const tracker = createHitTracker({
     init: initTag,
     hit: (url, options) => win.ym(ymId, 'hit', url, options),
+    goal: (name, params) => win.ym(ymId, 'reachGoal', name, params),
   })
   const track = () => tracker.track(window.location.href, document.title)
   // page:finish вызывается после того, как Nuxt обновил заголовок; setTimeout — запас на отрисовку head.
@@ -57,6 +58,9 @@ export default defineNuxtPlugin((nuxtApp) => {
     // Навигация роутера не завершается: страница всё равно уходит на загрузку.
     return new Promise<false>(() => {})
   })
+
+  // Цели — через reachMetrikaGoal (utils/ecommerce.ts): без счётчика вызов ничего не делает.
+  nuxtApp.provide('metrikaGoal', (name: string, params: GoalParams) => tracker.reachGoal(name, params))
 
   nuxtApp.hook('app:mounted', track)
   nuxtApp.hook('page:finish', trackSoon)

@@ -13,6 +13,7 @@ const api = useStorefrontApi()
 const { me } = useAuth()
 const { cart } = useCart()
 const payment = useOrderPayment()
+const reportPayment = usePaymentGoal()
 const paymentToken = useCheckoutPaymentToken()
 
 const options = ref<Schemas['DeliveryOptions'] | null>(null)
@@ -110,6 +111,7 @@ function showResult(order: Schemas['SiteOrderCreated'], status: 'paid' | 'fail' 
 
 async function payByCard(order: Schemas['SiteOrderCreated']) {
   const result = await payment.pay(`/api/v1/pay/${order.payment_token}/payment-data/`)
+  if (result === 'success') reportPayment(order.number, props.goodsTotal)
   await showResult(order, result === 'success' ? 'paid' : 'fail')
 }
 

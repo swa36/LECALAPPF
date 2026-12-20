@@ -56,20 +56,43 @@ export function removeHydrationPayload(doc: { getElementById(id: string): { remo
 }
 
 export type HitOptions ={ title: string, referer?: string }
+export type GoalParams = Record<string, string | number>
+
+/** Цель «оплата прошла» (JavaScript-событие в Метрике): и при оформлении заказа, и по ссылке /pay/. */
+export const PAYMENT_GOAL = 'payment_success'
+
+/** Параметры цели оплаты: order_price — доход по цели в отчётах Метрики. */
+export function paymentGoalParams(orderNumber: string, amount: number): GoalParams {
+  return { order_id: orderNumber, order_price: amount, currency: 'RUB' }
+}
 
 /**
  * Решает, когда подключать счётчик и какой адрес отправлять в хит.
  * Пока адрес страницы содержит секрет, счётчик не подключается: тег Метрики (Вебвизор, карта кликов)
  * сам читает location, поэтому очистки хита мало. Подключение — на первой странице без секрета.
+ * Цель, достигнутая до подключения (оплата на /pay/), ждёт его и уходит сразу после первого хита.
  */
-export function createHitTracker(deps: { init: () => void, hit: (url: string, options: HitOptions) => void }) {
+export function createHitTracker(deps: {
+  init: () => void
+  hit: (url: string, options: HitOptions) => void
+  goal?: (name: string, params: GoalParams) => void
+}) {
   let initialised = false
   let lastHitUrl = ''
   let previousUrl = ''
+  const pendingGoals: [string, GoalParams][] = []
+
+  function flushGoals() {
+    for (const [name, params] of pendingGoals.splice(0)) deps.goal?.(name, params)
+  }
 
   return {
     get initialised() {
       return initialised
+    },
+    reachGoal(name: string, params: GoalParams) {
+      pendingGoals.push([name, params])
+      if (initialised) flushGoals()
     },
     track(href: string, title: string) {
       const url = sanitizeHitUrl(href)
@@ -85,6 +108,7 @@ export function createHitTracker(deps: { init: () => void, hit: (url: string, op
       deps.hit(url, previousUrl ? { title, referer: previousUrl } : { title })
       lastHitUrl = url
       previousUrl = url
+      flushGoals()
     },
   }
 }

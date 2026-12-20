@@ -18,3 +18,9 @@ html .v-btn {
 html .v-input:has(.v-field--variant-outlined) > .v-input__details {
   margin-bottom: 12px;
 }
+
+/* --v-border-opacity в теме — 1 (рамки цвета border-color), а Vuetify той же переменной красит заглушки
+   загрузки: они становились сплошь белыми в тёмной теме и чёрными в светлой. Возвращаем им прозрачность Vuetify. */
+html .v-skeleton-loader {
+  --v-border-opacity: 0.12;
+}

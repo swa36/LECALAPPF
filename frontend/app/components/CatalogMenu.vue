@@ -578,6 +578,24 @@ async function backToMakes() {
   gap: 12px;
 }
 
+/* Модели марки обычно приходят быстрее 0,2 с: заглушка появляется только при долгой загрузке,
+   иначе при переключении марок наведением она мелькает. */
+.model-grid[role="status"] {
+  animation: catalog-skeleton-in 0.2s ease-out 0.2s both;
+}
+
+@keyframes catalog-skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model-grid[role="status"] {
+    animation-duration: 0.01s;
+  }
+}
+
 .model-tile {
   display: block;
   height: 100%;

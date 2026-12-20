@@ -117,7 +117,7 @@ await Promise.all([
             aria-haspopup="dialog"
             aria-controls="storefront-catalog"
             :aria-expanded="catalogOpen"
-            @click="catalogOpen = true"
+            @click="catalogOpen = !catalogOpen"
           >
             <v-icon icon="mdi-menu" size="20" aria-hidden="true" />
             Каталог

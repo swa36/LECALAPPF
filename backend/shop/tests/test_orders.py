@@ -413,6 +413,22 @@ class SiteOrderTests(TestCase):
         ))
         self.assertIsNone(order.receipt_consent_at)
 
+    def test_order_fills_empty_account_fields_but_keeps_filled_ones(self):
+        user = User.objects.create_user(username="admin@example.ru", is_staff=True)
+        self.client.force_login(user)
+        self.add_item()
+        self.created_order(self.post_order())
+        user.refresh_from_db()
+        self.assertEqual((user.first_name, user.last_name, user.customer.phone), ("Иван", "Иванов", "+79001234567"))
+        self.assertTrue(self.client.get("/api/v1/account/me/").json()["phone"])
+
+        self.add_item()
+        self.created_order(self.post_order({
+            **self.payload, "idempotency_key": str(uuid4()), "first_name": "Пётр", "phone": "+7 (900) 765-43-21",
+        }))
+        user.refresh_from_db()
+        self.assertEqual((user.first_name, user.customer.phone), ("Иван", "+79001234567"))
+
     def test_personal_data_consent_is_asked_once_per_policy_revision(self):
         from django.utils import timezone
 

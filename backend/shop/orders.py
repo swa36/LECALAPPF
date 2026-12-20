@@ -218,13 +218,18 @@ def _retry_order(order, request):
     return Response(SiteOrderCreatedSerializer(order).data, status=status.HTTP_200_OK)
 
 
-def _fill_missing_company(order):
-    customer, _ = Customer.objects.select_for_update().get_or_create(user_id=order.user_id)
-    changed = []
-    for field in ("inn", "organization"):
-        if not getattr(customer, field):
-            setattr(customer, field, getattr(order, field))
-            changed.append(field)
+def _fill_missing_profile(order, user):
+    """Пустые поля учётки берём из заказа: следующий заказ подставит имя, телефон и реквизиты сам.
+    Заполненное покупателем в профиле не перезаписываем."""
+    user_changed = [field for field in ("first_name", "last_name") if not getattr(user, field) and getattr(order, field)]
+    for field in user_changed:
+        setattr(user, field, getattr(order, field))
+    if user_changed:
+        user.save(update_fields=user_changed)
+    customer, _ = Customer.objects.select_for_update().get_or_create(user=user)
+    changed = [field for field in ("phone", "inn", "organization") if not getattr(customer, field) and getattr(order, field)]
+    for field in changed:
+        setattr(customer, field, getattr(order, field))
     if changed:
         customer.save(update_fields=changed)
 
@@ -351,9 +356,9 @@ class SiteOrdersView(SiteOrderView):
         cart.save(update_fields=["updated_at"])
         if user is not None and data.get("personal_data_consent") and not has_personal_data_consent(user):
             record_personal_data_consent(user, now)
+        if user is not None:
+            _fill_missing_profile(order, user)
         if order.payment_method == SiteOrder.PaymentMethod.INVOICE:
-            if user is not None:
-                _fill_missing_company(order)
             transaction.on_commit(lambda: _queue_invoice_exchange(order.pk), robust=True)
         transaction.on_commit(lambda: send_order_created_emails(order), robust=True)
         if user is None and is_allowed_email_domain(order.email):

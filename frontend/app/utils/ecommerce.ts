@@ -11,26 +11,30 @@ export function ecommerceEvent(action: YmAction, products: YmProduct[], actionFi
   }
 }
 
+// analytics_category — раздел каталога, который сервер уже собрал для Метрики: «Раздел/Подраздел/Марка».
 export function ymProductFromDetail(
-  detail: { article: string, name: string, price: number | null, category?: { name: string } | null },
+  detail: { article: string, name: string, price: number | null, analytics_category: string },
 ): YmProduct {
   return {
     id: detail.article,
     name: detail.name,
     price: detail.price ?? 0,
     quantity: 1,
-    category: detail.category?.name,
+    category: detail.analytics_category || undefined,
   }
 }
 
-export function ymProductFromCartItem(
-  item: { article: string, name: string, unit_price: number, quantity: number },
-  quantity = item.quantity,
-): YmProduct {
-  return { id: item.article, name: item.name, price: item.unit_price, quantity }
-}
+type CartLine = { article: string, name: string, unit_price: number, quantity: number, analytics_category: string }
 
-type CartLine = { article: string, name: string, unit_price: number, quantity: number }
+export function ymProductFromCartItem(item: CartLine, quantity = item.quantity): YmProduct {
+  return {
+    id: item.article,
+    name: item.name,
+    price: item.unit_price,
+    quantity,
+    category: item.analytics_category || undefined,
+  }
+}
 
 /** Событие по фактическому изменению позиции: сравниваются количества до запроса и в ответе сервера. */
 export function cartChangeEvent(

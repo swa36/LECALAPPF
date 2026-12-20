@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from catalog.models import Product
+from storefront.analytics import analytics_categories
 from storefront.serializers import (
     LinkCardSerializer,
     ProductCardSerializer,
@@ -85,6 +86,7 @@ def cart_snapshot(cart: Cart | None, user) -> dict:
     visible_product_ids = set(products.filter(pk__in=product_ids).values_list("pk", flat=True))
     visible_link_ids = set(visible_links(products).filter(pk__in=link_ids).values_list("pk", flat=True))
     context = {"price_field": price_field(user)}
+    categories = analytics_categories(item.product.category_id for item in items)
     rows = []
     for item in items:
         applicability = item.applicability
@@ -104,6 +106,7 @@ def cart_snapshot(cart: Cart | None, user) -> dict:
             "article": card["article"],
             "image": card["image"],
             "path": card["path"],
+            "analytics_category": categories.get(item.product.category_id, ""),
             "unit_price": price,
             "quantity": item.quantity,
             "line_total": price * item.quantity if available else ZERO,
@@ -124,6 +127,9 @@ class CartItemSerializer(serializers.Serializer):
     article = serializers.CharField()
     image = serializers.CharField(allow_null=True)
     path = serializers.CharField()
+    analytics_category = serializers.CharField(
+        allow_blank=True, help_text="Раздел каталога для Яндекс Метрики: путь через «/», не больше 5 уровней.",
+    )
     unit_price = serializers.DecimalField(max_digits=10, decimal_places=2)
     quantity = serializers.IntegerField(min_value=MIN_CART_QUANTITY, max_value=MAX_CART_QUANTITY)
     line_total = serializers.DecimalField(max_digits=12, decimal_places=2)

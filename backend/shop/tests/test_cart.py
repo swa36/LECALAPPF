@@ -1,7 +1,9 @@
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
@@ -62,6 +64,7 @@ class CartApiTests(MediaMixin, TestCase):
                 "article": self.product.article_1C,
                 "image": None,
                 "path": f"/product/{self.product.slug}/",
+                "analytics_category": "",
                 "unit_price": 1200.25,
                 "quantity": 1,
                 "line_total": 1200.25,
@@ -71,6 +74,28 @@ class CartApiTests(MediaMixin, TestCase):
             "count": 1,
         })
         self.assertEqual(self.client.get(CART_URL).json(), cart)
+
+    def test_items_carry_catalog_path_for_metrika_in_one_query(self):
+        root = category("Готовые лекала")
+        optics = category("Лекала оптики", parent=root)
+        films = [
+            product("Фары", category=category("Фары", parent=optics)),
+            product("Пороги", category=category("Пороги", parent=root)),
+            product("Пороги 2", category=root),
+        ]
+        self.add_item(films[0])
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(CART_URL)
+        for film in films[1:]:
+            self.add_item(film)
+
+        with CaptureQueriesContext(connection) as three:
+            cart = self.client.get(CART_URL).json()
+
+        self.assertEqual([item["analytics_category"] for item in cart["items"]], [
+            "Готовые лекала/Лекала оптики/Фары", "Готовые лекала/Пороги", "Готовые лекала",
+        ])
+        self.assertEqual(len(three), len(one))
 
     def test_repeated_add_increments_quantity_in_the_same_row(self):
         item = self.added_item()

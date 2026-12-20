@@ -296,6 +296,9 @@ class ProductDetailSerializer(serializers.Serializer):
     images = ProductImageSerializer(many=True)
     category = CrumbSerializer(allow_null=True)
     breadcrumbs = CrumbSerializer(many=True)
+    analytics_category = serializers.CharField(
+        allow_blank=True, help_text="Раздел каталога для Яндекс Метрики: путь через «/», не больше 5 уровней.",
+    )
     zones = ProductZoneSerializer(many=True)
     attributes = ProductAttributeSerializer(many=True)
     videos = ProductVideoSerializer(many=True)

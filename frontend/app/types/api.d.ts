@@ -785,6 +785,8 @@ export interface components {
             article: string;
             image: string | null;
             path: string;
+            /** @description Раздел каталога для Яндекс Метрики: путь через «/», не больше 5 уровней. */
+            analytics_category: string;
             /** Format: double */
             unit_price: number;
             quantity: number;
@@ -1017,6 +1019,8 @@ export interface components {
             images: components["schemas"]["ProductImage"][];
             category: components["schemas"]["Crumb"] | null;
             breadcrumbs: components["schemas"]["Crumb"][];
+            /** @description Раздел каталога для Яндекс Метрики: путь через «/», не больше 5 уровней. */
+            analytics_category: string;
             zones: components["schemas"]["ProductZone"][];
             attributes: components["schemas"]["ProductAttribute"][];
             videos: components["schemas"]["ProductVideo"][];
@@ -1226,6 +1230,8 @@ export interface components {
             images: components["schemas"]["ProductImage"][];
             category: components["schemas"]["Crumb"] | null;
             breadcrumbs: components["schemas"]["Crumb"][];
+            /** @description Раздел каталога для Яндекс Метрики: путь через «/», не больше 5 уровней. */
+            analytics_category: string;
             zones: components["schemas"]["ProductZone"][];
             attributes: components["schemas"]["ProductAttribute"][];
             videos: components["schemas"]["ProductVideo"][];

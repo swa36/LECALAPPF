@@ -53,6 +53,7 @@ class ProductDetailTests(MediaMixin, TestCase):
                 {"name": root.name, "path": f"/catalog/{root.slug_path}/"},
                 {"name": leaf.name, "path": f"/catalog/{leaf.slug_path}/"},
             ],
+            "analytics_category": "Готовые лекала/Фары",
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
             "attributes": [], "videos": [], "documents": [], "vehicles": [], "vehicle": None,
             "cart_item": {"product": film.slug, "applicability": None},
@@ -80,6 +81,7 @@ class ProductDetailTests(MediaMixin, TestCase):
         self.assertEqual(data["name"], fitment.site_name)
         self.assertIsNone(data["price"])
         self.assertIsNone(data["category"])
+        self.assertEqual(data["analytics_category"], "")
         self.assertEqual(data["images"], [
             {"url": image.image.url, "alt": fitment.site_name}
             for image in (second, first, main_photo, other_photo)
@@ -165,6 +167,27 @@ class ProductDetailTests(MediaMixin, TestCase):
                     self.detail(f"/api/v1{path}")["cart_item"],
                     {"product": film.slug, "applicability": applicability},
                 )
+
+    def test_analytics_category_is_catalog_path_for_product_and_link(self):
+        root = category("Готовые лекала")
+        leaf = category("Фары/фонари", parent=category("Лекала оптики", parent=root))
+        film = product("Плёнка", category=leaf)
+        link(film)
+
+        for path in (f"/products/{film.slug}/", f"/cars/aito/m5/i/{film.slug}/"):
+            with self.subTest(path=path):
+                data = self.detail(f"/api/v1{path}")
+                self.assertEqual(data["analytics_category"], "Готовые лекала/Лекала оптики/Фары-фонари")
+
+    def test_analytics_category_keeps_five_top_levels(self):
+        leaf = None
+        for index in range(7):
+            leaf = category(f"Раздел {index}", parent=leaf)
+        film = product("Плёнка", category=leaf)
+
+        data = self.detail(f"/api/v1/products/{film.slug}/")
+
+        self.assertEqual(data["analytics_category"], "Раздел 0/Раздел 1/Раздел 2/Раздел 3/Раздел 4")
 
     def test_product_without_links_indexable(self):
         film = product("Плёнка")

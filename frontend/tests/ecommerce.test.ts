@@ -25,20 +25,25 @@ test('Событие purchase несёт номер заказа и выручк
   })
 })
 
-test('Товар из карточки: артикул, цена и категория', () => {
-  const detail = { article: 'LP-1', name: 'Плёнка', price: 1500, category: { name: 'Капот' } }
-  assert.deepEqual(ymProductFromDetail(detail), { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 1, category: 'Капот' })
+test('Товар из карточки: артикул, цена и раздел каталога', () => {
+  const detail = { article: 'LP-1', name: 'Плёнка', price: 1500, analytics_category: 'Лекала/Пороги/AUDI' }
+  assert.deepEqual(ymProductFromDetail(detail), {
+    id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 1, category: 'Лекала/Пороги/AUDI',
+  })
 })
 
-test('Товар из карточки без цены и категории', () => {
-  const detail = { article: 'LP-2', name: 'Набор', price: null, category: null }
+test('Товар из карточки без цены и раздела', () => {
+  const detail = { article: 'LP-2', name: 'Набор', price: null, analytics_category: '' }
   assert.deepEqual(ymProductFromDetail(detail), { id: 'LP-2', name: 'Набор', price: 0, quantity: 1, category: undefined })
 })
 
-test('Товар из корзины: количество по умолчанию из позиции', () => {
-  const item = { article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity: 3 }
-  assert.deepEqual(ymProductFromCartItem(item), { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 3 })
+test('Товар из корзины: количество по умолчанию из позиции и раздел каталога', () => {
+  const item = { article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity: 3, analytics_category: 'Лекала/Капот' }
+  assert.deepEqual(ymProductFromCartItem(item), {
+    id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 3, category: 'Лекала/Капот',
+  })
   assert.equal(ymProductFromCartItem(item, 1).quantity, 1)
+  assert.equal(ymProductFromCartItem({ ...item, analytics_category: '' }).category, undefined)
 })
 
 test('Без номера счётчика dataLayer не трогается', () => {
@@ -59,11 +64,11 @@ test('Сбой push не выходит наружу: метрика не лом
   assert.doesNotThrow(() => pushEcommerceTo(target, '123', ecommerceEvent('add', [product])))
 })
 
-const line = (quantity: number) => ({ article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity })
+const line = (quantity: number) => ({ article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity, analytics_category: 'Лекала' })
 
 test('Количество выросло: add на разницу', () => {
   assert.deepEqual(cartChangeEvent(line(1), line(4)), {
-    action: 'add', product: { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 3 },
+    action: 'add', product: { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 3, category: 'Лекала' },
   })
 })
 

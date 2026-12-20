@@ -1703,6 +1703,10 @@ components:
           nullable: true
         path:
           type: string
+        analytics_category:
+          type: string
+          description: 'Раздел каталога для Яндекс Метрики: путь через «/», не больше
+            5 уровней.'
         unit_price:
           type: number
           format: double
@@ -1724,6 +1728,7 @@ components:
         available:
           type: boolean
       required:
+      - analytics_category
       - applicability_id
       - article
       - available
@@ -2306,6 +2311,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Crumb'
+        analytics_category:
+          type: string
+          description: 'Раздел каталога для Яндекс Метрики: путь через «/», не больше
+            5 уровней.'
         zones:
           type: array
           items:
@@ -2335,6 +2344,7 @@ components:
         seo:
           $ref: '#/components/schemas/Seo'
       required:
+      - analytics_category
       - article
       - attributes
       - breadcrumbs
@@ -2887,6 +2897,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Crumb'
+        analytics_category:
+          type: string
+          description: 'Раздел каталога для Яндекс Метрики: путь через «/», не больше
+            5 уровней.'
         zones:
           type: array
           items:
@@ -2921,6 +2935,7 @@ components:
         seo:
           $ref: '#/components/schemas/Seo'
       required:
+      - analytics_category
       - article
       - attributes
       - breadcrumbs

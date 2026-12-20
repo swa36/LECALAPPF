@@ -12,6 +12,7 @@ from catalog.models import Category, Product, Zone
 from pages.models import SiteSettings
 from shop.pricing import price_field
 from storefront.pagination import StorefrontPagination
+from storefront.analytics import analytics_category
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, product_path
 from storefront.seo_text import truncate_words
 from storefront.serializers import (
@@ -300,6 +301,7 @@ def _detail_response(request, product, links, link=None):
         "images": [{"url": image.image.url, "alt": name} for image in images],
         "category": {"name": category.name, "path": section_path} if section_path else None,
         "breadcrumbs": breadcrumbs,
+        "analytics_category": analytics_category(ancestors),
         "zones": product.zones.order_by("order", "pk"),
         "attributes": attributes,
         "videos": videos,

@@ -14,7 +14,7 @@
 - Режим — `NUXT_CSP_MODE` в `/etc/lekala/frontend.env`: `report` (по умолчанию,
   `Content-Security-Policy-Report-Only`) или `enforce`. Смена — `dc up -d --no-deps frontend`.
 - Браузеры шлют отчёты на `/csp-report/` (`report-uri` и `Reporting-Endpoints`). Nuxt пишет
-  по строке на нарушение в журнал витрины: `dc logs frontend | grep CSP`. Адреса без запроса,
+  по строке на нарушение в журнал витрины: `grep CSP /opt/lekala-data/logs/nuxt/nuxt.log`. Адреса без запроса,
   токен оплаты в пути скрыт. nginx ограничивает 30 отчётов в минуту с адреса.
 
 ## Проверка совместимости (20.12.2026)
@@ -54,7 +54,7 @@ Headless Chrome, событие `securitypolicyviolation`, политика Repo
 ## Переход на строгую CSP
 
 1. **Выложено (Report-Only с nonce).** Политика из Nuxt, nginx оставляет базовые запреты.
-2. **Наблюдение 1–2 недели.** Раз в несколько дней `dc logs frontend --since 72h | grep CSP | sort | uniq -c | sort -rn`.
+2. **Наблюдение 1–2 недели.** Раз в несколько дней `grep CSP /opt/lekala-data/logs/nuxt/nuxt.log | cut -d" " -f3- | sort | uniq -c | sort -rn`.
    Отчёты от расширений браузера (`chrome-extension:`, `moz-extension:`) и чужих вставок — шум.
    Нарушения с наших `source=` — исправлять. Пройти вручную: оформление с доставкой и самовывозом,
    оплата по ссылке и из кабинета, счёт PDF, вход/выход, сброс пароля по письму.

@@ -104,7 +104,7 @@
 | Страницы оплаты и сброса пароля | `curl -sI https://lekalappf.ru/password-reset/confirm/?uid=x&token=y` | `Cache-Control: private, no-store`, `Referrer-Policy: no-referrer` | ✅ |
 | Личные данные не кешируются | корзина, кабинет, заказ, оплата, API заказов и корзины | `no-store` (тесты: test_cart, test_orders, test_payments, test_invoice) | ✅ |
 | CSP с nonce в пробном режиме | `curl -sI https://lekalappf.ru/ \| grep -i report-only` | `script-src … 'nonce-…'` | ⏳ после выкладки |
-| Отчёты CSP | `dc logs frontend --since 24h \| grep CSP` | нет нарушений с наших страниц | ⏳ 1–2 недели |
+| Отчёты CSP | `grep CSP /opt/lekala-data/logs/nuxt/nuxt.log` | нет нарушений с наших страниц | ⏳ 1–2 недели |
 | Строгая CSP | см. [csp.md](csp.md) | — | ⏳ не включать до проверки |
 | HSTS на год | `add_header Strict-Transport-Security "max-age=31536000"` в обоих HTTPS-блоках nginx | после 2 недель без проблем с HTTPS и продлением сертификата | ⏳ |
 | Пароль nginx | сайт открыт 20.12.2026 по решению владельца; пароль остался только у `/admin/` | ✅ 👤 |

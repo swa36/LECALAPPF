@@ -2,7 +2,7 @@ import { cspReportLines } from '../utils/csp'
 
 const MAX_BODY = 16 * 1024
 
-// Отчёты браузеров о нарушениях CSP — в журнал витрины (docker logs frontend), по строке
+// Отчёты браузеров о нарушениях CSP — в журнал витрины (/opt/lekala-data/logs/nuxt/nuxt.log), по строке
 // на нарушение. Частоту ограничивает nginx. Ответ всегда 204: браузеру результат не нужен.
 export default defineEventHandler(async (event) => {
   setResponseStatus(event, 204)

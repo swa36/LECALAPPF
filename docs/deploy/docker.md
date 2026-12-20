@@ -127,7 +127,7 @@ Compose изменений этого файла не видит: `dc up -d back
 - Полный SEO-аудит витрины: `docs/deploy/seo-deploy.md`, раздел 6. Запуск с рабочей машины.
   После завершения `collect_bitrix` повторите запуск с прежним отчётом для оставшихся старых ссылок.
 - Выполните `nginx -t` перед перезагрузкой конфигурации.
-- CSP витрины с nonce ставит Nuxt, режим — `NUXT_CSP_MODE`; отчёты — `dc logs frontend | grep CSP`.
+- CSP витрины с nonce ставит Nuxt, режим — `NUXT_CSP_MODE`; отчёты — `grep CSP /opt/lekala-data/logs/nuxt/nuxt.log`.
   Переход на строгий режим — [csp.md](csp.md).
 - Единый чек-лист запуска — [production-checklist.md](production-checklist.md).
 - После запуска и проверки продления сертификата увеличьте max-age HSTS

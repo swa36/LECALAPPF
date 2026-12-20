@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.utils.html import format_html
 from django.utils import timezone
 
-from shop.models import Customer, Inquiry, InvoiceSettings, SiteOrder, SiteOrderItem
+from shop.models import AllowedEmailDomain, Customer, Inquiry, InvoiceSettings, SiteOrder, SiteOrderItem
 from shop.tasks import send_site_order_to_1c
 
 
@@ -123,3 +123,18 @@ class InquiryAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return request.user.is_superuser
+
+
+@admin.register(AllowedEmailDomain)
+class AllowedEmailDomainAdmin(admin.ModelAdmin):
+    """Почта, с которой можно зарегистрироваться на сайте (406-ФЗ)."""
+
+    list_display = ("domain", "match_type", "punycode", "is_idn", "is_active")
+    list_editable = ("is_active",)
+    list_filter = ("is_active", "is_idn")
+    search_fields = ("domain", "punycode")
+    readonly_fields = ("punycode", "is_idn")
+
+    @admin.display(description="Тип")
+    def match_type(self, obj):
+        return obj.match_type

@@ -27,6 +27,7 @@ from rest_framework.views import APIView
 from pages.models import StaticPage
 
 from .cart import merge_guest_cart
+from .email_domains import EMAIL_ZONE_REGISTRATION_ERROR, is_allowed_email_domain
 from .emails import send_account_email
 from .models import PRICE_TYPE_CHOICES, Customer
 from .pricing import price_field
@@ -130,6 +131,8 @@ class RegisterSerializer(ProfileSerializer, AccountEmailSerializer):
             raise serializers.ValidationError("Укажите e-mail длиной не более 150 символов.")
         if email_registered(email):
             raise serializers.ValidationError(EMAIL_ALREADY_REGISTERED)
+        if not is_allowed_email_domain(email):
+            raise serializers.ValidationError(EMAIL_ZONE_REGISTRATION_ERROR)
         return email
 
     def validate_personal_data_consent(self, value):

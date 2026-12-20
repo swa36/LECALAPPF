@@ -33,7 +33,7 @@ TARIFF = {
 @override_settings(
     CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
     EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-    SHOP_MANAGER_EMAILS=["manager@example.com"],
+    SHOP_MANAGER_EMAILS=["manager@example.ru"],
 )
 class SiteOrderTests(TestCase):
     client_class = APIClient
@@ -46,7 +46,7 @@ class SiteOrderTests(TestCase):
         self.payload = {
             "idempotency_key": str(uuid4()),
             "first_name": "Иван", "last_name": "Иванов",
-            "email": "buyer@example.com", "phone": "+7 (900) 123-45-67",
+            "email": "buyer@example.ru", "phone": "+7 (900) 123-45-67",
             "delivery": {"method": "pickup"}, "comment": "Позвоните заранее",
             "payment_method": "card", "expected_total": "2400.50",
             "receipt_consent": True, "personal_data_consent": True,
@@ -101,11 +101,11 @@ class SiteOrderTests(TestCase):
             "payment_token": str(order.payment_token), "total": 2400.50,
         })
         # Гость с новым e-mail сразу входит в созданный личный кабинет.
-        self.assertEqual(order.user.email, "buyer@example.com")
+        self.assertEqual(order.user.email, "buyer@example.ru")
         self.assertIsNone(order.guest_cart_token)
         self.assertEqual(order.user.customer.phone, "+79001234567")
         self.assertIsNotNone(order.user.customer.personal_data_consent_at)
-        self.assertEqual(self.client.get("/api/v1/account/me/").json()["email"], "buyer@example.com")
+        self.assertEqual(self.client.get("/api/v1/account/me/").json()["email"], "buyer@example.ru")
         self.assertEqual([row["number"] for row in self.client.get(ORDERS_URL).json()], [order.number])
         self.assertIsNotNone(order.receipt_consent_at)
         self.assertEqual(order.address, "248008, Калуга, ул. Механизаторов, 40")
@@ -120,19 +120,33 @@ class SiteOrderTests(TestCase):
         self.assertEqual(self.client.get(CART_URL).json(), {"items": [], "total": 0, "count": 0})
         self.assertEqual(len(mail.outbox), 3)
         buyer, manager, welcome = mail.outbox
-        self.assertEqual(welcome.to, ["buyer@example.com"])
+        self.assertEqual(welcome.to, ["buyer@example.ru"])
         password = re.search(r"Пароль: (\S+)", welcome.body).group(1)
         self.assertTrue(order.user.check_password(password))
         self.assertIn("При оформлении заказа", welcome.body)
-        self.assertEqual(buyer.to, ["buyer@example.com"])
+        self.assertEqual(buyer.to, ["buyer@example.ru"])
         self.assertEqual(buyer.subject, f"Заказ {order.number} принят")
         self.assertIn(item.name, buyer.body)
+        self.assertEqual(manager.to, settings.SHOP_MANAGER_EMAILS)
+
+    def test_guest_with_foreign_mailbox_orders_without_account(self):
+        # 406-ФЗ запрещает регистрацию с иностранной почтой, но не покупку: заказ остаётся гостевым.
+        self.add_item()
+        self.payload["email"] = "buyer@gmail.com"
+        order = self.created_order(self.post_order(execute_callbacks=True))
+        self.assertIsNone(order.user)
+        self.assertIsNotNone(order.guest_cart_token)
+        self.assertFalse(User.objects.exists())
+        self.assertEqual(self.client.get("/api/v1/account/me/").status_code, 401)
+        # Письма о заказе покупателю и менеджеру, приветственного письма с паролем нет.
+        buyer, manager = mail.outbox
+        self.assertEqual((buyer.to, buyer.subject), (["buyer@gmail.com"], f"Заказ {order.number} принят"))
         self.assertEqual(manager.to, settings.SHOP_MANAGER_EMAILS)
 
     def test_guest_with_registered_email_is_asked_to_log_in(self):
         from shop.models import SiteOrder
 
-        owner = User.objects.create_user(username="buyer@example.com", email="Buyer@Example.com", password="secret-1")
+        owner = User.objects.create_user(username="buyer@example.ru", email="Buyer@Example.ru", password="secret-1")
         self.add_item()
         response = self.post_order(execute_callbacks=True)
         self.assertEqual(response.status_code, 409, response.content)
@@ -145,7 +159,7 @@ class SiteOrderTests(TestCase):
         self.assertEqual(self.client.get(CART_URL).json()["count"], 2)
         self.assertEqual(len(mail.outbox), 0)
         # После входа тот же e-mail оформляет заказ, и он виден в профиле.
-        login = self.client.post("/api/v1/account/login/", {"email": "buyer@example.com", "password": "secret-1"}, format="json")
+        login = self.client.post("/api/v1/account/login/", {"email": "buyer@example.ru", "password": "secret-1"}, format="json")
         self.assertEqual(login.status_code, 200, login.content)
         order = self.created_order(self.post_order())
         self.assertEqual(order.user, owner)
@@ -382,7 +396,7 @@ class SiteOrderTests(TestCase):
                 self.assertIn(field, response.json())
 
     def test_invoice_uses_customer_price_and_fills_only_missing_profile_fields(self):
-        user = User.objects.create_user(username="customer@example.com")
+        user = User.objects.create_user(username="customer@example.ru")
         customer = Customer.objects.create(user=user, type_price="wholesale_price", organization="ООО Профиль")
         self.product.prices.wholesale_price = Decimal("800.75")
         self.product.prices.save()
@@ -414,7 +428,7 @@ class SiteOrderTests(TestCase):
     def test_order_list_and_detail_are_private_and_use_saved_items(self):
         self.add_item()
         guest_order = self.created_order(self.post_order())
-        user = User.objects.create_user(username="customer@example.com")
+        user = User.objects.create_user(username="customer@example.ru")
         self.client.force_login(user)
         self.payload["idempotency_key"] = str(uuid4())
         self.add_item()
@@ -430,7 +444,7 @@ class SiteOrderTests(TestCase):
         self.assertEqual(self.client.get(f"{ORDERS_URL}{guest_order.number}/").status_code, 404)
         other = APIClient()
         self.assertEqual(other.get(detail_url).status_code, 401)
-        other.force_login(User.objects.create_user(username="other@example.com"))
+        other.force_login(User.objects.create_user(username="other@example.ru"))
         self.assertEqual(other.get(detail_url).status_code, 404)
 
     def test_guest_order_creation_requires_csrf(self):
@@ -452,7 +466,7 @@ class SiteOrderTests(TestCase):
             "Номенклатура_Key": str(self.product.uuid_1C), "Количество": 2, "Цена": 1200.25,
         }])
         for text in (
-            "+79001234567", "buyer@example.com", "7707083893", "Счёт", "Посылка",
+            "+79001234567", "buyer@example.ru", "7707083893", "Счёт", "Посылка",
             "Тула", "ул. Ленина, д. 5", "≈ 350.50 ₽ при получении", "Позвоните заранее",
         ):
             self.assertIn(text, data["Комментарий"])

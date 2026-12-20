@@ -49,7 +49,7 @@ class RegisterLimitTests(TestCase):
     def test_registration_is_limited_per_ip(self):
         def register(n, ip="192.0.2.7"):
             return self.client.post("/api/v1/account/register/", {
-                "email": f"buyer{n}@example.com", "password": "Ve7y-strong-pass", "first_name": "Иван", "last_name": "Иванов",
+                "email": f"buyer{n}@example.ru", "password": "Ve7y-strong-pass", "first_name": "Иван", "last_name": "Иванов",
                 "phone": "+79001234567", "personal_data_consent": True,
             }, format="json", REMOTE_ADDR=ip)
 

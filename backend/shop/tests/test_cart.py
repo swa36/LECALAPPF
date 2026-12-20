@@ -169,7 +169,7 @@ class CartApiTests(MediaMixin, TestCase):
         self.assertNotIn(settings.SESSION_COOKIE_NAME, self.client.cookies)
 
     def test_price_follows_customer_type_and_falls_back_to_retail(self):
-        user = User.objects.create_user(username="buyer@example.com")
+        user = User.objects.create_user(username="buyer@example.ru")
         customer = Customer.objects.create(user=user, type_price="wholesale_price")
         self.product.prices.wholesale_price = "750.05"
         self.product.prices.save()
@@ -242,7 +242,7 @@ class CartApiTests(MediaMixin, TestCase):
         self.assertEqual(self.client.get(CART_URL).json()["count"], 1)
 
     def test_login_merges_guest_and_account_carts_and_caps_duplicate_quantity(self):
-        email = "buyer@example.com"
+        email = "buyer@example.ru"
         user = User.objects.create_user(username=email, email=email, password=PASSWORD)
         account_client = APIClient()
         account_client.force_login(user)
@@ -268,14 +268,14 @@ class CartApiTests(MediaMixin, TestCase):
     def test_registration_merges_guest_cart(self):
         self.assertEqual(self.add_item(quantity=2).status_code, 200)
         response = self.client.post(ACCOUNT_URL + "register/", {
-            "email": "new-buyer@example.com", "password": PASSWORD,
+            "email": "new-buyer@example.ru", "password": PASSWORD,
             "first_name": "Иван", "last_name": "Иванов", "phone": "+79001234567",
             "personal_data_consent": True,
         }, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertNotIn("cart_token", self.client.session)
         account_client = APIClient()
-        account_client.force_login(User.objects.get(username="new-buyer@example.com"))
+        account_client.force_login(User.objects.get(username="new-buyer@example.ru"))
         self.assertEqual(account_client.get(CART_URL).json()["count"], 2)
 
     def test_guest_cart_changes_require_csrf(self):

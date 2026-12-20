@@ -255,3 +255,55 @@ class Inquiry(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.name}"
+
+
+class AllowedEmailDomain(models.Model):
+    """Почтовый домен, с которым можно зарегистрироваться (406-ФЗ), — как в VDF.
+
+    Без точки в domain хранится зона (ru, рф): разрешены все адреса в ней и в её поддоменах.
+    С точкой — конкретный домен (yandex.com), совпадение точное.
+    """
+
+    domain = models.CharField(
+        "Домен", max_length=255, unique=True,
+        help_text="Зона без точки (ru, рф) или конкретный домен (yandex.com).",
+    )
+    is_idn = models.BooleanField("Кириллический (IDN)", default=False)
+    punycode = models.CharField("Punycode-форма", max_length=255, blank=True)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        verbose_name = "Разрешённый e-mail-домен"
+        verbose_name_plural = "Разрешённые e-mail-домены"
+        ordering = ["domain"]
+
+    def __str__(self):
+        return self.domain
+
+    @staticmethod
+    def to_punycode(domain):
+        """ASCII/punycode-форма домена; при ошибке кодирования — исходная строка."""
+        if not domain:
+            return ""
+        try:
+            return domain.encode("idna").decode("ascii")
+        except UnicodeError:
+            return domain
+
+    @property
+    def match_type(self):
+        return "Конкретный домен" if "." in self.domain else "Зона"
+
+    def _normalize(self):
+        self.domain = (self.domain or "").strip().lower().lstrip("@.").rstrip(".")
+        self.punycode = self.to_punycode(self.domain)
+        self.is_idn = self.punycode != self.domain
+
+    def clean(self):
+        # Нормализуем до validate_unique, иначе «RU» и «ru.» обходят проверку уникальности.
+        self._normalize()
+        super().clean()
+
+    def save(self, *args, **kwargs):
+        self._normalize()
+        super().save(*args, **kwargs)

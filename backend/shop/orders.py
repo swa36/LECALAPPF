@@ -28,6 +28,7 @@ from .accounts import (
     generate_password, send_welcome_email,
 )
 from .cart import CART_TOKEN, FIELD_ERRORS, ZERO, CartViewSerializer, cart_snapshot, get_cart, merge_guest_cart
+from .email_domains import is_allowed_email_domain
 from .emails import send_order_created_emails
 from .models import Customer, SiteOrder, SiteOrderItem
 from .pricing import is_wholesale
@@ -232,6 +233,7 @@ def _sign_up_guest(request, order):
 
     Гостя с зарегистрированным e-mail заказ не пропускает раньше (просим войти, как в jootoon);
     если адрес заняли параллельно, заказ остаётся гостевым — войти за владельца без пароля нельзя.
+    С иностранной почтой (406-ФЗ, shop.email_domains) сюда не попадаем: заказ остаётся гостевым.
     """
     password = generate_password()
     try:
@@ -348,7 +350,7 @@ class SiteOrdersView(SiteOrderView):
                 _fill_missing_company(order)
             transaction.on_commit(lambda: _queue_invoice_exchange(order.pk), robust=True)
         transaction.on_commit(lambda: send_order_created_emails(order), robust=True)
-        if user is None:
+        if user is None and is_allowed_email_domain(order.email):
             _sign_up_guest(request, order)
         return Response(SiteOrderCreatedSerializer(order).data, status=status.HTTP_201_CREATED)
 

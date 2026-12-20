@@ -34,7 +34,7 @@ class AccountApiTests(TestCase):
 
     def registration(self, **fields):
         return {
-            "email": "Buyer@EXAMPLE.com",
+            "email": "Buyer@EXAMPLE.ru",
             "password": PASSWORD,
             "first_name": "Иван",
             "last_name": "Иванов",
@@ -45,7 +45,7 @@ class AccountApiTests(TestCase):
 
     def buyer(self, **fields):
         return User.objects.create_user(
-            username="buyer@example.com", email="buyer@example.com", password=PASSWORD, **fields,
+            username="buyer@example.ru", email="buyer@example.ru", password=PASSWORD, **fields,
         )
 
     def test_registration_creates_customer_and_logs_in(self):
@@ -53,7 +53,7 @@ class AccountApiTests(TestCase):
             ACCOUNT_API + "register/", self.registration(inn=" ", organization=" "), format="json",
         )
         self.assertEqual(response.status_code, 201)
-        user = User.objects.get(username="buyer@example.com")
+        user = User.objects.get(username="buyer@example.ru")
         self.assertEqual(user.email, user.username)
         self.assertTrue(user.check_password(PASSWORD))
         customer = user.customer
@@ -80,7 +80,31 @@ class AccountApiTests(TestCase):
         # Владелец магазина решил присылать логин и пароль в приветственном письме.
         for content in (message.body, unescape(message.alternatives[0].content)):
             self.assertIn(PASSWORD, content)
-            self.assertIn("buyer@example.com", content)
+            self.assertIn("buyer@example.ru", content)
+
+    def test_registration_needs_russian_mailbox_but_login_accepts_any(self):
+        # 406-ФЗ: регистрация только с почтой .ru, .рф или из списка разрешённых доменов.
+        for email in ("buyer@gmail.com", "buyer@mail.kz", "buyer@ru.example.com"):
+            with self.subTest(email=email):
+                response = self.client.post(
+                    ACCOUNT_API + "register/", self.registration(email=email), format="json",
+                )
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("406-ФЗ", response.json()["email"][0])
+        self.assertFalse(User.objects.exists())
+        for email in ("buyer@почта.рф", "buyer@yandex.com", "buyer@list.ru"):
+            with self.subTest(email=email):
+                response = self.client.post(
+                    ACCOUNT_API + "register/", self.registration(email=email), format="json",
+                )
+                self.assertEqual(response.status_code, 201, response.content)
+                self.client.post(ACCOUNT_API + "logout/")
+        # Кабинет, заведённый раньше с иностранной почтой, остаётся доступен.
+        User.objects.create_user(username="old@gmail.com", email="old@gmail.com", password=PASSWORD)
+        response = self.client.post(
+            ACCOUNT_API + "login/", {"email": "old@gmail.com", "password": PASSWORD}, format="json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
 
     def test_registration_accepts_russian_kazakh_and_belarusian_phones(self):
         cases = (
@@ -91,7 +115,7 @@ class AccountApiTests(TestCase):
         for index, (phone, stored) in enumerate(cases):
             with self.subTest(phone=phone):
                 response = self.client.post(
-                    ACCOUNT_API + "register/", self.registration(email=f"buyer{index}@example.com", phone=phone),
+                    ACCOUNT_API + "register/", self.registration(email=f"buyer{index}@example.ru", phone=phone),
                     format="json",
                 )
                 self.assertEqual(response.status_code, 201, response.content)
@@ -108,13 +132,13 @@ class AccountApiTests(TestCase):
     def test_checkout_email_status_tells_guest_to_log_in(self):
         self.buyer()
         url = ACCOUNT_API + "checkout-email-status/"
-        self.assertEqual(self.client.post(url, {"email": " BUYER@example.com "}, format="json").json(), {"registered": True})
-        self.assertEqual(self.client.post(url, {"email": "new@example.com"}, format="json").json(), {"registered": False})
+        self.assertEqual(self.client.post(url, {"email": " BUYER@example.ru "}, format="json").json(), {"registered": True})
+        self.assertEqual(self.client.post(url, {"email": "new@example.ru"}, format="json").json(), {"registered": False})
         self.assertEqual(self.client.post(url, {"email": "не почта"}, format="json").status_code, 400)
 
     def test_checkout_email_status_requires_csrf(self):
         client = APIClient(enforce_csrf_checks=True)
-        response = client.post(ACCOUNT_API + "checkout-email-status/", {"email": "new@example.com"}, format="json")
+        response = client.post(ACCOUNT_API + "checkout-email-status/", {"email": "new@example.ru"}, format="json")
         self.assertEqual(response.status_code, 403)
 
     def test_registration_rejects_missing_or_denied_consent(self):
@@ -125,10 +149,10 @@ class AccountApiTests(TestCase):
                 response = self.client.post(ACCOUNT_API + "register/", data, format="json")
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("personal_data_consent", response.json())
-        self.assertFalse(User.objects.filter(username="buyer@example.com").exists())
+        self.assertFalse(User.objects.filter(username="buyer@example.ru").exists())
 
     def test_registration_rejects_existing_email_case_insensitively(self):
-        User.objects.create_user(username="legacy", email="BUYER@example.com")
+        User.objects.create_user(username="legacy", email="BUYER@example.ru")
         response = self.client.post(ACCOUNT_API + "register/", self.registration(), format="json")
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {
@@ -136,7 +160,7 @@ class AccountApiTests(TestCase):
         })
 
     def test_registration_uses_django_password_validators(self):
-        for password in ("12345678", "Buyer@EXAMPLE.com"):
+        for password in ("12345678", "Buyer@EXAMPLE.ru"):
             with self.subTest(password=password):
                 response = self.client.post(
                     ACCOUNT_API + "register/", self.registration(password=password), format="json",
@@ -170,7 +194,7 @@ class AccountApiTests(TestCase):
 
     def test_login_returns_same_error_for_unknown_email_and_bad_password(self):
         self.buyer()
-        for email in ("buyer@example.com", "absent@example.com", "invalid-email"):
+        for email in ("buyer@example.ru", "absent@example.ru", "invalid-email"):
             with self.subTest(email=email):
                 response = self.client.post(
                     ACCOUNT_API + "login/", {"email": email, "password": "ошибка"}, format="json",
@@ -182,7 +206,7 @@ class AccountApiTests(TestCase):
         self.buyer()
         self.assertEqual(self.client.get(ACCOUNT_API + "me/").status_code, 401)
         response = self.client.post(
-            ACCOUNT_API + "login/", {"email": " BUYER@example.COM ", "password": PASSWORD}, format="json",
+            ACCOUNT_API + "login/", {"email": " BUYER@example.ru ", "password": PASSWORD}, format="json",
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.cookies["sessionid"]["httponly"])
@@ -198,7 +222,7 @@ class AccountApiTests(TestCase):
         response = self.client.patch(ACCOUNT_API + "me/", {
             "first_name": "Мария", "last_name": "Петрова", "phone": "+79001230000",
             "price_type": "retail_price", "type_price": "wholesale_price",
-            "email": "other@example.com",
+            "email": "other@example.ru",
         }, format="json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {
@@ -239,13 +263,13 @@ class AccountApiTests(TestCase):
 
     def test_password_reset_sends_one_message_with_single_use_link(self):
         user = self.buyer()
-        User.objects.create_user("inactive@example.com", "inactive@example.com", PASSWORD, is_active=False)
+        User.objects.create_user("inactive@example.ru", "inactive@example.ru", PASSWORD, is_active=False)
         url = ACCOUNT_API + "password/reset/"
-        for email in ("absent@example.com", "inactive@example.com"):
+        for email in ("absent@example.ru", "inactive@example.ru"):
             response = self.client.post(url, {"email": email}, format="json")
             self.assertEqual((response.status_code, response.content), (204, b""))
             self.assertEqual(len(mail.outbox), 0)
-        response = self.client.post(url, {"email": "BUYER@example.com"}, format="json")
+        response = self.client.post(url, {"email": "BUYER@example.ru"}, format="json")
         self.assertEqual((response.status_code, response.content), (204, b""))
         self.assertEqual(len(mail.outbox), 1)
         message = mail.outbox[0]
@@ -281,8 +305,8 @@ class AccountApiTests(TestCase):
 
     def test_login_and_password_reset_have_separate_rate_limits_per_ip(self):
         for endpoint, data, status_code in (
-            ("login/", {"email": "absent@example.com", "password": PASSWORD}, 400),
-            ("password/reset/", {"email": "absent@example.com"}, 204),
+            ("login/", {"email": "absent@example.ru", "password": PASSWORD}, 400),
+            ("password/reset/", {"email": "absent@example.ru"}, 204),
         ):
             with self.subTest(endpoint=endpoint):
                 url = ACCOUNT_API + endpoint

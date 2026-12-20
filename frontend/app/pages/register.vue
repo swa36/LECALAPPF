@@ -47,6 +47,7 @@ function createAccount() {
             <v-text-field
               v-model.trim="data.email" label="E-mail" name="email" type="email" autocomplete="email"
               maxlength="150" required :error-messages="errors.email"
+              hint="Почта в зоне .ru или .рф (406-ФЗ)" persistent-hint
             />
           </v-col>
           <v-col cols="12" sm="6">

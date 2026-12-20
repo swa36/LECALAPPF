@@ -28,10 +28,16 @@ useHead({
       </div>
     </v-main>
     <AppFooter :load-navigation="loadNavigation" />
+    <PdnAgreementBar />
   </v-app>
 </template>
 
 <style>
+/* Полоса согласия (PdnAgreementBar) не закрывает низ подвала. */
+.v-application.storefront {
+  padding-bottom: var(--pdn-bar-height, 0px);
+}
+
 .storefront-container {
   max-width: 1200px;
   margin-inline: auto;

@@ -121,6 +121,7 @@ function openLightbox() {
     <v-btn
       v-else
       :to="card.path"
+      class="product-request"
       color="primary"
       variant="tonal"
       block
@@ -278,6 +279,17 @@ function openLightbox() {
 .product-meta {
   color: rgb(var(--v-theme-muted));
   font-size: 0.75rem;
+}
+
+/* Кнопка block в Vuetify растягивается по flex (flex: 1 0 auto): в колонке карточки она забирала
+   свободную высоту. Размер — как у «В корзину» (AddToCartButton). */
+.product-request {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding-inline: 8px;
+  font-weight: 700;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .product-price {

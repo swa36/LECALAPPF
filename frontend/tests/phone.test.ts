@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { detectPhoneCountry, formatPhone, nationalDigits, normalizePhone } from '../app/utils/phone.ts'
+import { detectPhoneCountry, formatPhone, nationalDigits, normalizePhone, phoneCountryFor } from '../app/utils/phone.ts'
 
 test('formatPhone masks Russian, Kazakh and Belarusian numbers as they are typed', () => {
   assert.equal(formatPhone('RU', ''), '')
@@ -47,4 +47,53 @@ test('normalizePhone returns only complete numbers of the three countries', () =
   assert.equal(normalizePhone('+375 (29) 123-45-6'), '')
   assert.equal(normalizePhone('+380501234567'), '')
   assert.equal(normalizePhone('8 (900) abc-572-92-29'), '')
+})
+
+/** Набор по одной клавише: поле каждый раз переформатирует то, что получилось. */
+function typed(country: 'RU' | 'KZ' | 'BY', keys: string) {
+  let value = ''
+  for (const key of keys) value = formatPhone(country, value + key)
+  return value
+}
+
+test('typing digit by digit with a leading 8 or country code gives the right number', () => {
+  assert.equal(typed('RU', '89001234567'), '+7 (900) 123-45-67')
+  assert.equal(typed('RU', '79001234567'), '+7 (900) 123-45-67')
+  assert.equal(typed('RU', '9001234567'), '+7 (900) 123-45-67')
+  assert.equal(typed('RU', '88001234567'), '+7 (800) 123-45-67')
+  assert.equal(typed('KZ', '87011234567'), '+7 (701) 123-45-67')
+  assert.equal(typed('KZ', '7011234567'), '+7 (701) 123-45-67')
+  assert.equal(typed('BY', '80291234567'), '+375 (29) 123-45-67')
+  assert.equal(typed('BY', '291234567'), '+375 (29) 123-45-67')
+  assert.equal(typed('RU', '+79001234567'), '+7 (900) 123-45-67')
+  assert.equal(typed('BY', '+375291234567'), '+375 (29) 123-45-67')
+})
+
+test('phoneCountryFor follows the dialled country code', () => {
+  assert.equal(phoneCountryFor('BY', '+7'), 'RU')
+  assert.equal(phoneCountryFor('BY', '+77'), 'KZ')
+  assert.equal(phoneCountryFor('RU', '+375'), 'BY')
+  assert.equal(phoneCountryFor('RU', '+37'), 'RU')
+  assert.equal(phoneCountryFor('KZ', '+7'), 'KZ')
+  assert.equal(phoneCountryFor('KZ', '+7 (9'), 'RU')
+  assert.equal(phoneCountryFor('RU', '9001234567'), 'RU')
+})
+
+test('typing an international number switches the country as the code is dialled', () => {
+  let country: 'RU' | 'KZ' | 'BY' = 'BY'
+  let value = ''
+  for (const key of '+77011234567') {
+    value += key
+    country = phoneCountryFor(country, value)
+    value = formatPhone(country, value)
+  }
+  assert.deepEqual([country, value], ['KZ', '+7 (701) 123-45-67'])
+  country = 'RU'
+  value = ''
+  for (const key of '+375291234567') {
+    value += key
+    country = phoneCountryFor(country, value)
+    value = formatPhone(country, value)
+  }
+  assert.deepEqual([country, value], ['BY', '+375 (29) 123-45-67'])
 })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
-  detectPhoneCountry, formatNationalPhone, formatPhone, nationalDigits, PHONE_COUNTRIES, phoneDial, phonePlaceholder,
-  phoneSpec, type PhoneCountry,
+  detectPhoneCountry, formatNationalPhone, formatPhone, nationalDigits, PHONE_COUNTRIES, phoneCountryFor,
+  phonePlaceholder, phoneSpec, type PhoneCountry,
 } from '~/utils/phone'
 
 /** Телефон с выбором страны (Россия, Казахстан, Беларусь) и маской; в модели — номер по маске. */
@@ -12,11 +12,14 @@ const model = defineModel<string>({ default: '' })
 const country = ref<PhoneCountry>(detectPhoneCountry(model.value) ?? 'RU')
 const spec = computed(() => phoneSpec(country.value))
 
-watch(model, (value, previous) => {
+// После ручного выбора страны номер не должен тут же вернуть прежнюю страну.
+let keepChosenCountry = false
+
+watch(model, (value) => {
   const text = value ?? ''
-  // Номер из профиля или вставленный целиком: страну берём из него.
-  const detected = detectPhoneCountry(text)
-  if (detected && (!previous || phoneDial(text) !== spec.value.dial)) country.value = detected
+  // Страну решает набранный номер: +375 — Беларусь, +7 7… — Казахстан, +7 9… — Россия.
+  if (!keepChosenCountry) country.value = phoneCountryFor(country.value, text)
+  keepChosenCountry = false
   const formatted = formatPhone(country.value, text)
   if (formatted !== text) model.value = formatted
 }, { immediate: true })
@@ -25,7 +28,9 @@ function chooseCountry(code: PhoneCountry) {
   if (code === country.value) return
   const national = nationalDigits(country.value, model.value ?? '')
   country.value = code
-  model.value = national ? formatNationalPhone(code, national) : ''
+  const value = national ? formatNationalPhone(code, national) : ''
+  keepChosenCountry = value !== model.value
+  model.value = value
 }
 </script>
 

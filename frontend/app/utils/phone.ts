@@ -44,7 +44,11 @@ export function detectPhoneCountry(value: string): PhoneCountry | undefined {
   return /^7[67]/.test(digits) ? 'KZ' : 'RU'
 }
 
-/** Цифры номера без кода страны; понимает +7…, 8…, +375…, 80… и номер без кода. */
+/**
+ * Цифры номера без кода страны; понимает +7…, 8…, +375…, 80… и номер без кода.
+ * Первая «8» (у России и первая «7») — выход на межгород, а не цифра номера: так номер набирают
+ * по одной цифре, начиная с 8. У Беларуси номер не начинается с 8 и 0 — их тоже отбрасываем.
+ */
 export function nationalDigits(country: PhoneCountry, value: string): string {
   const spec = phoneSpec(country)
   const trimmed = value.trim()
@@ -53,10 +57,12 @@ export function nationalDigits(country: PhoneCountry, value: string): string {
   let digits = trimmed.replace(/\D/g, '')
   if ((international || digits.length > length) && digits.startsWith(spec.dial)) {
     digits = digits.slice(spec.dial.length)
-  } else if (!international && digits.length > length) {
+  } else if (!international) {
     if (spec.dial === '7' && digits.startsWith('8')) digits = digits.slice(1)
-    else if (spec.code === 'BY' && digits.startsWith('80')) digits = digits.slice(2)
+    else if (spec.code === 'RU' && digits.startsWith('7')) digits = digits.slice(1)
+    else if (spec.code === 'BY' && digits.startsWith('8')) digits = digits.slice(digits.startsWith('80') ? 2 : 1)
   }
+  if (spec.code === 'BY') digits = digits.replace(/^0+/, '')
   return digits.slice(0, length)
 }
 
@@ -81,9 +87,26 @@ export function formatNationalPhone(country: PhoneCountry, national: string): st
 export function formatPhone(country: PhoneCountry, value: string): string {
   const trimmed = value.trim()
   if (!trimmed || trimmed === '+') return trimmed
+  const digits = trimmed.replace(/\D/g, '')
+  // «+3», «+37» — код страны ещё набирают, это не цифры номера.
+  if (trimmed.startsWith('+') && PHONE_COUNTRIES.some(spec => spec.dial.length > digits.length && spec.dial.startsWith(digits))) {
+    return `+${digits}`
+  }
   const national = nationalDigits(country, trimmed)
   if (!national) return /\d/.test(trimmed) ? `+${phoneSpec(country).dial}` : ''
   return formatNationalPhone(country, national)
+}
+
+/**
+ * Страна для набранного с «+» номера: код +375 — Беларусь, +7 — Россия или Казахстан по первой цифре номера.
+ * Номер без «+» и недонабранный код страну не меняют.
+ */
+export function phoneCountryFor(current: PhoneCountry, value: string): PhoneCountry {
+  const dial = phoneDial(value)
+  if (!dial) return current
+  const detected = detectPhoneCountry(value)
+  if (detected) return detected
+  return dial === phoneSpec(current).dial ? current : dial === '375' ? 'BY' : 'RU'
 }
 
 export function phonePlaceholder(country: PhoneCountry): string {

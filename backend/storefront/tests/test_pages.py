@@ -57,6 +57,17 @@ class InitialPageTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()["seo"]["canonical"], f"/{slug}/")
 
+    def test_return_terms_are_published_on_page_and_in_offer(self):
+        for slug in ("delivery", "rules"):
+            content = StaticPage.objects.get(slug=slug).content
+            with self.subTest(slug=slug):
+                self.assertIn("в течение 14 дней после получения", content)
+                self.assertIn("не позднее 10 дней", content)
+                self.assertNotIn("уточните порядок возврата", content)
+                self.assertNotIn("с чем возникла проблема", content)
+        offer = APIClient().get("/api/v1/pages/rules/").json()["content"]
+        self.assertIn('href="/delivery/"', offer)
+
     def test_menu_lists_initial_pages_in_order(self):
         response = APIClient().get("/api/v1/pages/")
 

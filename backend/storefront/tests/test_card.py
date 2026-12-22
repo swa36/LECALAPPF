@@ -131,6 +131,26 @@ class ProductDetailTests(MediaMixin, TestCase):
         self.assertTrue(description.startswith(f"{fitment.site_name}. Слово"))
         self.assertLessEqual(len(description), 160)
 
+    def test_variants_with_shared_copy_have_different_meta(self):
+        copy = "Плёнка для оклейки порогов автомобиля. " + "Общий текст комплекта. " * 10
+        descriptions = set()
+        for name in ("Плёнка для порогов AITO M5 БЕЗ ПОДЪЁМА", "Плёнка для порогов AITO M5 С ПОДЪЁМОМ"):
+            film = product(name)
+            film.description = copy
+            film.save(update_fields=["description"])
+            description = self.detail(f"/api/v1/products/{film.slug}/")["seo"]["description"]
+            self.assertTrue(description.startswith(f"{name}. Плёнка"), description)
+            descriptions.add(description)
+        self.assertEqual(len(descriptions), 2)
+
+    def test_meta_has_no_line_breaks(self):
+        film = product("Film")
+        film.description = "First line.\n\nSecond   line."
+        film.save(update_fields=["description"])
+        data = self.detail(f"/api/v1/products/{film.slug}/")
+        self.assertEqual(data["seo"]["description"], "Film. First line. Second line.")
+        self.assertEqual(data["description"], film.description)
+
     def test_product_with_links_general_card_noindex(self):
         film = product("Плёнка")
         link(film)
@@ -340,11 +360,11 @@ class ProductDetailTests(MediaMixin, TestCase):
     def test_seo_description_ends_at_word_boundary(self):
         film = product("Плёнка", price=None)
         url = f"/api/v1/products/{film.slug}/"
-        prefix = ("Текст " * 26).strip()
+        prefix = "Плёнка " + ("Текст " * 25).strip()
         for description, expected in (
             (prefix + " описание", prefix),
-            ("а" * 160 + " конец", "а" * 160),
-            ("а" * 161, "а" * 160),
+            ("Плёнка" + "а" * 154 + " конец", "Плёнка" + "а" * 154),
+            ("Плёнка" + "а" * 155, "Плёнка" + "а" * 154),
             (" \t ", film.name),
         ):
             with self.subTest(description=description):

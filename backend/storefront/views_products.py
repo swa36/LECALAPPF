@@ -237,8 +237,7 @@ def page_name_and_description(product, links, link=None):
 
     links — все связки товара с select_related("generation__car_model__make").
     """
-    name = product.name if link is None else link.site_name
-    description = product.description.strip() or name
+    base = name = product.name if link is None else link.site_name
     if link and any(other.pk != link.pk and other.site_name == name for other in links):
         # Один комплект может подходить сразу нескольким рестайлингам.
         generation = link.generation
@@ -246,9 +245,14 @@ def page_name_and_description(product, links, link=None):
         if any(other.generation.car_model_id != generation.car_model_id and other.site_name == name for other in links):
             variant = vehicle_title(generation)
         name = f"{name} — {variant}"
-        description = f"{vehicle_title(generation)}. {description}"
-    elif link and product.description.strip() and not description.casefold().startswith(name.casefold()):
-        description = f"{name}. {description}"
+    # Текст из 1С общий у вариантов комплекта и у машин: различие — в названии, поэтому описание начинаем с него.
+    text = product.description.strip()
+    if not text:
+        description = name
+    elif text[:len(base)].casefold() != base.casefold():
+        description = f"{name}. {text}"
+    else:
+        description = text if name == base else name + text[len(base):]
     return name, description
 
 
@@ -313,7 +317,7 @@ def _detail_response(request, product, links, link=None):
         "vehicle": vehicle,
         "seo": {
             "title": name,
-            "description": truncate_words(description, 160),
+            "description": truncate_words(" ".join(description.split()), 160),
             "canonical": path,
             "noindex": link is None and bool(links),
             "image": next(filter(None, (og_image_url(image.image) for image in og_sources)), None),

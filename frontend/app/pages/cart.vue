@@ -154,6 +154,8 @@ if (import.meta.server || app.isHydrating) {
         <strong>{{ formatCartPrice(cart.total) }}</strong>
       </div>
 
+      <OrderHelp />
+
       <!-- Форма зависит от профиля, способов доставки и оплаты — их знает только браузер. -->
       <ClientOnly v-if="cart.items.some(item => item.available)">
         <CheckoutForm :goods-total="cart.total" />

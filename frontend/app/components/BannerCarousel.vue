@@ -60,9 +60,7 @@ const activeSlide = ref(0)
           :style="banner.image && !banner.photo ? { '--banner-image': 'url(' + JSON.stringify(banner.image) + ')' } : undefined"
         >
           <div class="banner-copy">
-            <component :is="index === 0 ? 'h1' : 'p'" class="banner-title">
-              {{ banner.title }}
-            </component>
+            <p class="banner-title">{{ banner.title }}</p>
             <p v-if="banner.subtitle" class="banner-subtitle">{{ banner.subtitle }}</p>
             <NuxtLink :to="banner.link || '/cars/'" class="banner-link">
               {{ banner.buttonLabel || (banner.link && banner.link !== '/cars/' ? 'Подробнее' : 'Подобрать по авто') }}

@@ -187,9 +187,13 @@ celery при перезапуске дорабатывает текущие з�
 
     /opt/lekala-data/{media,static,feeds,json}, logs/{backend,celery}   10001:10001
     /opt/lekala-data/logs/nuxt                                          1000:1000
-    /opt/lekala-data/logs/nginx                                         www-data
+    /opt/lekala-data/logs                                               root:root, 0711
+    /opt/lekala-data/logs/nginx                                         root:www-data, 0750
     /var/backups/lekala                                                 root:root, 0750
     /etc/lekala                                                         root, 0750; файлы 0640, группа 10001
+
+`logs` и `logs/nginx` должны быть проходимы для www-data: после ротации рабочие процессы nginx сами
+открывают новый access.log. Без прав они молча пишут в удалённый файл (так было 21–22.12.2026).
 
 Каталоги media — 0755, файлы — 0644: nginx (www-data) отдаёт их напрямую. Если файл в media появился
 не из контейнера (руками от root) — `chown -R 10001:10001 /opt/lekala-data/media`.

@@ -14,10 +14,10 @@ type PageDetail = components['schemas']['PageDetail']
 type ProductList = components['schemas']['ProductList']
 
 const makeLimit = 20
-const title = 'Готовые лекала PPF для авто и мото'
+const heading = 'Готовые лекала PPF для авто и мото'
 const benefits = [
   { icon: 'mdi-content-cut', title: 'Точный крой', text: 'Лекала по оцифровке кузова' },
-  { icon: 'mdi-truck-outline', title: 'Доставка по России', text: 'СДЭК, Почта, Деловые линии' },
+  { icon: 'mdi-truck-outline', title: 'Доставка по России', text: 'СДЭК: до двери или до пункта выдачи' },
   { icon: 'mdi-credit-card-outline', title: 'Оплата онлайн или счёт', text: 'Картой или по счёту для юрлиц' },
   { icon: 'mdi-percent-outline', title: 'Опт для студий', text: 'Цены для детейлинг-центров' },
 ]
@@ -52,7 +52,7 @@ const showMakesLabel = computed(() => {
 
 const { public: { siteUrl } } = useRuntimeConfig()
 usePageSeo(() => pageSeo({
-  title,
+  title: heading,
   description: firstParagraphText(about.value) || defaultBannerSubtitle,
   canonical: '/',
 }, siteUrl))
@@ -69,10 +69,7 @@ function categoryIcon(name: string) {
 
 <template>
   <div v-if="home" class="home">
-    <div>
-      <h1 class="home-title">{{ title }}</h1>
-      <BannerCarousel :banners="home.banners" />
-    </div>
+    <BannerCarousel :banners="home.banners" :heading="heading" />
 
     <section class="finder" aria-labelledby="finder-title">
       <div class="finder-heading">
@@ -139,13 +136,6 @@ function categoryIcon(name: string) {
   font-size: clamp(1.125rem, 3vw, 1.375rem);
   font-weight: 700;
   line-height: 1.3;
-}
-
-.home-title {
-  margin-bottom: 14px;
-  font-size: clamp(1.25rem, 3vw, 1.625rem);
-  font-weight: 750;
-  line-height: 1.25;
 }
 
 .muted {

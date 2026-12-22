@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 SHOP_CONTACTS = {
     "phone": "+7 (900) 572-92-29",
     "phone_href": "tel:+79005729229",
-    "email": "infolppf@mail.ru",
+    "email": "info@lekalappf.ru",
     "hours": "Пн–Пт 9:00–18:00",
     "address": "248008, Калуга, ул. Механизаторов, 40",
     "telegram": "https://t.me/79005729229",

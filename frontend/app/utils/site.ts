@@ -2,7 +2,7 @@ export const SITE = {
   name: 'LEKALA PPF',
   phone: '+7 (900) 572-92-29',
   phoneHref: 'tel:+79005729229',
-  email: 'infolppf@mail.ru',
+  email: 'info@lekalappf.ru',
   address: '248008, Калуга, ул. Механизаторов, 40',
   postalAddress: {
     postalCode: '248008',

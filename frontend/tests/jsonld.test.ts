@@ -101,7 +101,7 @@ test('Описывает организацию с адресом и соцсе�
     url: 'https://lekalappf.ru/',
     logo: 'https://lekalappf.ru/brand/logo.png',
     telephone: '+79005729229',
-    email: 'infolppf@mail.ru',
+    email: 'info@lekalappf.ru',
     address: {
       '@type': 'PostalAddress',
       postalCode: '248008',

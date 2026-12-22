@@ -140,3 +140,8 @@ test('Без описания товара берёт description из SEO, пр
   assert.equal(productJsonLd({ ...product, description: '' }, siteUrl).description, product.seo.description)
   assert.equal(productJsonLd({ ...product, description: ' \n ' }, siteUrl).description, product.seo.description)
 })
+
+test('Артикул с пробелом отдаёт в sku без пробелов: Google их не принимает', () => {
+  assert.equal(productJsonLd({ ...product, article: 'GCS821 F' }, siteUrl).sku, 'GCS821-F')
+  assert.equal(productJsonLd({ ...product, article: ' GGS520  S ' }, siteUrl).sku, 'GGS520-S')
+})

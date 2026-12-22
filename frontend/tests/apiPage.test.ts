@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import test from 'node:test'
 
 import * as apiPage from '../app/utils/apiPage.ts'
 
-const { API_RETRY, API_TIMEOUT_MS, apiDataKey } = apiPage
+const { API_RETRY, API_TIMEOUT_MS, apiDataKey, retryDroppedConnection } = apiPage
 
 test('Ключ данных страницы различается для разных адресов API', () => {
   const dostavka = apiDataKey('info-page', '/api/v1/pages/dostavka/')
@@ -29,4 +31,42 @@ test('При 503 пропускает загрузку меню и катего�
   assert.equal(apiPage.shouldLoadPageNavigation(404), true)
   assert.equal(apiPage.shouldLoadPageNavigation(410), true)
   assert.equal(apiPage.shouldLoadPageNavigation(undefined), true)
+})
+
+test('Обрыв соединения при перезапуске воркера Django: запрос повторяется и страница открывается', async () => {
+  let requests = 0
+  const server = createServer((request, response) => {
+    if (++requests === 1) request.socket.destroy()
+    else response.end('ok')
+  })
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
+  try {
+    assert.equal(await retryDroppedConnection(async () => (await fetch(url)).text()), 'ok')
+    assert.equal(requests, 2)
+  } finally {
+    server.close()
+  }
+})
+
+test('Ответ API с ошибкой и тайм-аут не повторяются', async () => {
+  const timeout = Object.assign(new Error('timeout'), { cause: new DOMException('timeout', 'TimeoutError') })
+  const aborted = new DOMException('aborted', 'AbortError')
+  for (const error of [{ statusCode: 404 }, { response: { status: 503 } }, timeout, aborted]) {
+    let calls = 0
+    await assert.rejects(retryDroppedConnection(() => {
+      calls++
+      return Promise.reject(error)
+    }), thrown => thrown === error)
+    assert.equal(calls, 1)
+  }
+})
+
+test('Если Django не отвечает совсем, повторы заканчиваются исходной ошибкой', async () => {
+  let calls = 0
+  await assert.rejects(retryDroppedConnection(() => {
+    calls++
+    return Promise.reject(new TypeError('fetch failed'))
+  }), /fetch failed/)
+  assert.equal(calls, 3)
 })

@@ -1,4 +1,6 @@
 <script lang="ts">
+import { MAP_TIMEOUT_MS, withTimeout } from '~/utils/yandexMaps'
+
 /* Минимальные типы API Яндекс Карт 2.1, которые нужны оформлению заказа. */
 type YEvent = { get: (name: string) => unknown }
 type YEvents = { add: (name: string, callback: (event: YEvent) => void) => void }
@@ -28,30 +30,34 @@ type YPlacemark = {
   geometry: { setCoordinates: (coordinates: number[]) => void, getCoordinates: () => number[] }
 }
 type YMaps = {
-  ready: (callback: () => void) => void
+  ready: (callback: () => void, onError?: (error: unknown) => void) => void
   Map: new (element: HTMLElement, state: object, options?: object) => YMap
   ObjectManager: new (options: object) => YObjectManager
   Placemark: new (coordinates: number[], properties: object, options?: object) => YPlacemark
 }
 
 // Скрипт Яндекс Карт грузится один раз на страницу, сколько бы раз ни перерисовывали карту.
+// После неудачи всё сбрасываем, чтобы «Повторить» загрузил скрипт заново.
 let loading: Promise<YMaps> | undefined
 
 function loadYandexMaps(apiKey: string): Promise<YMaps> {
   const win = window as unknown as { ymaps?: YMaps }
-  loading ??= new Promise<YMaps>((resolve, reject) => {
-    const script = document.createElement('script')
+  if (loading) return loading
+  const script = document.createElement('script')
+  const request = withTimeout(new Promise<YMaps>((resolve, reject) => {
     script.src = `https://api-maps.yandex.ru/2.1/?apikey=${encodeURIComponent(apiKey)}&lang=ru_RU`
     script.async = true
-    script.onload = () => win.ymaps ? win.ymaps.ready(() => resolve(win.ymaps!)) : reject(new Error('ymaps'))
-    script.onerror = () => {
-      loading = undefined
-      script.remove()
-      reject(new Error('ymaps'))
-    }
+    script.onload = () => win.ymaps ? win.ymaps.ready(() => resolve(win.ymaps!), reject) : reject(new Error('ymaps'))
+    script.onerror = () => reject(new Error('ymaps'))
     document.head.append(script)
+  }), MAP_TIMEOUT_MS).catch((error) => {
+    loading = undefined
+    script.remove()
+    delete win.ymaps
+    throw error
   })
-  return loading
+  loading = request
+  return request
 }
 
 /** Метка магазина «LP»: капля фирменного цвета с белой обводкой. */
@@ -79,6 +85,7 @@ function escapeHtml(text: string) {
 
 <script setup lang="ts">
 import type { LatLon, MapPoint } from '~/utils/points'
+import { mapBlockedHint } from '~/utils/yandexMaps'
 
 const props = defineProps<{
   apiKey: string
@@ -94,6 +101,7 @@ const emit = defineEmits<{ select: [code: string], pick: [coordinates: LatLon] }
 
 const container = useTemplateRef<HTMLElement>('container')
 const status = ref<'loading' | 'ready' | 'failed'>('loading')
+const blockedHint = ref('')
 let ymaps: YMaps | undefined
 let map: YMap | undefined
 let manager: YObjectManager | undefined
@@ -161,7 +169,8 @@ function showAddress(position: LatLon | undefined, focus: boolean) {
   if (focus) void map.setCenter(position, Math.max(map.getZoom(), 16), { duration: 300 })
 }
 
-onMounted(async () => {
+async function showMap() {
+  status.value = 'loading'
   try {
     ymaps = await loadYandexMaps(props.apiKey)
     if (!container.value) return
@@ -195,9 +204,15 @@ onMounted(async () => {
       emit('pick', [lat, lon])
     })
   } catch {
+    resize?.disconnect()
+    map?.destroy()
+    map = undefined
+    blockedHint.value = mapBlockedHint(navigator.userAgent)
     status.value = 'failed'
   }
-})
+}
+
+onMounted(showMap)
 
 watch(() => props.points, showPoints)
 watch(() => props.selected, () => highlight(true))
@@ -215,9 +230,11 @@ onBeforeUnmount(() => {
     <div v-if="status === 'loading'" class="delivery-map-overlay" aria-hidden="true">
       <v-progress-circular indeterminate color="primary" />
     </div>
-    <p v-else-if="status === 'failed'" class="delivery-map-overlay text-muted" role="status">
-      Карта не загрузилась. {{ points ? 'Выберите пункт в списке.' : 'Укажите адрес в поле.' }}
-    </p>
+    <div v-else-if="status === 'failed'" class="delivery-map-overlay delivery-map-failed" role="status">
+      <p><strong>Карта не загрузилась.</strong> {{ points ? 'Выберите пункт в списке.' : 'Укажите адрес в поле.' }}</p>
+      <p class="text-muted">{{ blockedHint }}</p>
+      <v-btn type="button" variant="outlined" size="small" @click="showMap">Повторить</v-btn>
+    </div>
   </div>
 </template>
 
@@ -243,5 +260,15 @@ onBeforeUnmount(() => {
   padding: 24px;
   text-align: center;
   pointer-events: none;
+}
+
+.delivery-map-failed {
+  align-content: center;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.delivery-map-failed .v-btn {
+  pointer-events: auto;
 }
 </style>

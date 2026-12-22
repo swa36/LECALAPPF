@@ -19,7 +19,8 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: detail.name,
-    sku: detail.article,
+    // Google не принимает пробелы в sku, а в 1С они встречаются: «GCS821 F».
+    sku: detail.article.trim().replace(/\s+/gu, '-'),
     image: detail.images.map(image => absoluteSiteUrl(image.url, siteUrl)),
     description: detail.description.trim() || detail.seo.description,
     url,

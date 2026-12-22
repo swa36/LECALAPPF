@@ -1,4 +1,4 @@
-import { API_RETRY, API_TIMEOUT_MS } from '~/utils/apiPage'
+import { API_RETRY, API_TIMEOUT_MS, retryDroppedConnection } from '~/utils/apiPage'
 import { csrfHeader } from '~/utils/csrf'
 
 type ApiQuery = Record<string, string | number | undefined>
@@ -30,7 +30,7 @@ export function useStorefrontApi() {
       Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
     )
 
-    return $fetch<T>(path, {
+    const send = () => $fetch<T>(path, {
       baseURL,
       method,
       body,
@@ -39,7 +39,9 @@ export function useStorefrontApi() {
       headers: import.meta.client && method !== 'GET' ? csrfHeader(document.cookie) : requestHeaders,
       timeout: import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client,
       retry: import.meta.client && method === 'GET' && !noRetry ? API_RETRY.client : API_RETRY.server,
-    })
+    }) as Promise<T>
+
+    return import.meta.server && method === 'GET' ? retryDroppedConnection(send) : send()
   }
 
   return {

@@ -15,7 +15,7 @@ const props = defineProps<{ banners: Banner[]; heading: string }>()
 const defaultSlides: BannerSlide[] = [
   {
     title: 'Защита салона автомобиля',
-    subtitle: 'Готовые лекала PPF для экранов, приборных панелей и глянцевых деталей салона.',
+    subtitle: 'Готовые лекала для экранов, приборных панелей и глянцевых деталей салона.',
     link: '/catalog/gotovye-lekala-dlya-okleyki/lekala-dlya-salona-avtomobilya/',
     image: '/interior-banner.webp',
     buttonLabel: 'Выбрать комплект',
@@ -23,7 +23,7 @@ const defaultSlides: BannerSlide[] = [
   },
   {
     title: 'Защита кузова автомобиля',
-    subtitle: 'Готовые лекала PPF для кузова, фар и порогов. Плёнка защищает от сколов и царапин.',
+    subtitle: 'Готовые лекала для кузова, фар и порогов. Плёнка защищает от сколов и царапин.',
     link: '/catalog/gotovye-lekala-dlya-okleyki/',
     image: '/paint-protection-banner.webp',
     buttonLabel: 'Смотреть лекала',
@@ -271,7 +271,7 @@ const activeSlide = ref(0)
   .banner-eyebrow {
     gap: 6px;
     padding: 5px 10px 5px 8px;
-    font-size: 0.75rem;
+    font-size: clamp(0.6875rem, 3.1vw, 0.75rem);
   }
 
   .banner-slide {

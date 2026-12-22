@@ -225,6 +225,18 @@ class ProductListTests(MediaMixin, TestCase):
                     [item.article_1C for item in expected],
                 )
 
+    def test_with_price_hides_products_without_price(self):
+        priced = product("С ценой")
+        for item in (priced, product("Нулевая цена", price=0), product("Без цены", price=None)):
+            link(item)
+
+        for params in ({}, {"make": "aito"}):
+            with self.subTest(params=params):
+                self.assertEqual(self.listing(**params)["count"], 3)
+                data = self.listing(**params, with_price=1, ordering="new")
+                self.assertEqual([card["article"] for card in data["results"]], [priced.article_1C])
+                self.assertEqual(data["count"], 1)
+
     def test_unknown_ordering_still_400(self):
         response = self.api.get(self.url, {"ordering": "unknown"})
 
@@ -294,7 +306,7 @@ class ProductListTests(MediaMixin, TestCase):
         self.assertIn(self.url, schema["paths"])
         operation = schema["paths"][self.url]["get"]
         self.assertEqual({param["name"] for param in operation["parameters"]}, {
-            "category", "make", "model", "generation", "zone", "ordering", "page", "page_size",
+            "category", "make", "model", "generation", "zone", "ordering", "with_price", "page", "page_size",
         })
         self.assertEqual(set(operation["responses"]), {"200", "400", "404"})
         response = operation["responses"]["200"]["content"]["application/json"]["schema"]

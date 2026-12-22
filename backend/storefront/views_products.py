@@ -113,6 +113,7 @@ def _zone_facets(qs, relation):
         OpenApiParameter("generation", str, description="Slug поколения. Требует model."),
         OpenApiParameter("zone", str, description="Slug зоны оклейки."),
         OpenApiParameter("ordering", str, enum=ORDERINGS, default="name"),
+        OpenApiParameter("with_price", int, enum=[1], description="1 — только товары с ценой, без «Цена по запросу»."),
         OpenApiParameter("page", int, description="Номер страницы.", default=1),
         OpenApiParameter(
             StorefrontPagination.page_size_query_param,
@@ -159,6 +160,11 @@ def product_list(request):
         category = get_object_or_404(Category, slug_path=params["category"])
         qs = qs.filter(**{f"{relation}category__in": category.get_descendants(include_self=True)})
 
+    field = price_field(request.user)
+    if params.get("with_price") == "1":
+        has_price = Q(**{f"{relation}prices__retail_price__gt": 0}) | Q(**{f"{relation}prices__{field}__gt": 0})
+        qs = qs.filter(has_price)
+
     zones = _zone_facets(qs, relation)
     if "zone" in params:
         zone_slug = params["zone"]
@@ -170,7 +176,6 @@ def product_list(request):
             raise NotFound()
         qs = qs.filter(**{f"{relation}zones__slug": zone_slug})
 
-    field = price_field(request.user)
     if ordering == "new":
         sort_fields = (F(f"{relation}created_at").desc(nulls_last=True), "-pk")
     elif ordering in ("price", "-price"):

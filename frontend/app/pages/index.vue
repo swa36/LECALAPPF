@@ -14,7 +14,7 @@ type PageDetail = components['schemas']['PageDetail']
 type ProductList = components['schemas']['ProductList']
 
 const makeLimit = 20
-const heading = 'Готовые лекала PPF для авто и мото'
+const heading = 'Лекала из полиуретановой плёнки'
 const benefits = [
   { icon: 'mdi-content-cut', title: 'Точный крой', text: 'Лекала по оцифровке кузова' },
   { icon: 'mdi-truck-outline', title: 'Доставка по России', text: 'СДЭК: до двери или до пункта выдачи' },
@@ -52,7 +52,7 @@ const showMakesLabel = computed(() => {
 
 const { public: { siteUrl } } = useRuntimeConfig()
 usePageSeo(() => pageSeo({
-  title: heading,
+  title: 'Готовые лекала PPF для авто и мото',
   description: firstParagraphText(about.value) || defaultBannerSubtitle,
   canonical: '/',
 }, siteUrl))

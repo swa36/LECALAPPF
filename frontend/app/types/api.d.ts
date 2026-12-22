@@ -2997,6 +2997,8 @@ export interface operations {
                 page?: number;
                 /** @description Размер страницы. Максимум 96. */
                 page_size?: number;
+                /** @description 1 — только товары с ценой, без «Цена по запросу». */
+                with_price?: 1;
                 /** @description Slug зоны оклейки. */
                 zone?: string;
             };

@@ -1,8 +1,9 @@
 export const defaultBannerSubtitle = 'Готовые лекала PPF под вашу машину: вырезаны по точному шаблону, клеятся без ножа на кузове.'
 export const NEW_PRODUCTS_PAGE_SIZE = 12
 
+/** Новинки на главной: без «Цена по запросу» — такой товар нельзя положить в корзину. */
 export function newProductsQuery(page: number) {
-  return { ordering: 'new' as const, page, page_size: NEW_PRODUCTS_PAGE_SIZE }
+  return { ordering: 'new' as const, with_price: 1, page, page_size: NEW_PRODUCTS_PAGE_SIZE }
 }
 
 export function homeSectionData<T>(data: T, error: unknown): T | undefined {

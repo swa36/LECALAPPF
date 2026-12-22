@@ -1382,6 +1382,13 @@ paths:
           default: 24
         description: Размер страницы. Максимум 96.
       - in: query
+        name: with_price
+        schema:
+          type: integer
+          enum:
+          - 1
+        description: 1 — только товары с ценой, без «Цена по запросу».
+      - in: query
         name: zone
         schema:
           type: string

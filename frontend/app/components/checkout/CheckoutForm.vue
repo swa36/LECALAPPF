@@ -2,7 +2,7 @@
 import type { components } from '~/types/api'
 import { apiResponseStatus } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
-import { pushEcommerce, ymProductFromCartItem } from '~/utils/ecommerce'
+import { orderSnapshot, pushEcommerce } from '~/utils/ecommerce'
 import { checkInn, INN_KIND_LABEL, innDigits } from '~/utils/inn'
 import {
   checkoutEmailCandidate, checkoutErrors, checkoutErrorStep, idempotencyKeys, phoneDigits,
@@ -20,6 +20,7 @@ const { me, refresh: refreshMe } = useAuth()
 const { cart } = useCart()
 const payment = useOrderPayment()
 const reportPayment = usePaymentGoal()
+const reportOrder = useOrderCreatedGoal()
 const paymentToken = useCheckoutPaymentToken()
 const accountCreated = useCheckoutAccountCreated()
 const oldPrices = useCartOldPrices()
@@ -262,9 +263,9 @@ function showResult(order: Schemas['SiteOrderCreated'], status: 'paid' | 'fail' 
   return navigateTo({ path: '/checkout/result/', query: { status, number: order.number } })
 }
 
-async function payByCard(order: Schemas['SiteOrderCreated']) {
+async function payByCard(order: Schemas['SiteOrderCreated'], total: number) {
   const result = await payment.pay(`/api/v1/pay/${order.payment_token}/payment-data/`)
-  if (result === 'success') reportPayment(order.number, props.goodsTotal)
+  if (result === 'success') reportPayment(order.number, total)
   await showResult(order, result === 'success' ? 'paid' : 'fail')
 }
 
@@ -297,17 +298,19 @@ async function submit() {
   if (Object.keys(found).length) return showErrors(found)
 
   pending.value = true
+  const ordered = orderSnapshot(cart.value?.items ?? [], props.goodsTotal)
   try {
     await api.get<void>('/api/v1/account/csrf/')
     const order = await api.request<Schemas['SiteOrderCreated']>('/api/v1/orders/', { method: 'POST', body: requestBody() })
     orderKeys.rotate()
+    // Покупка уходит здесь, а не на странице результата: её обновление не должно задвоить событие.
+    pushEcommerce('purchase', ordered.products, { id: order.number, revenue: ordered.total })
+    reportOrder(order.number, ordered.total)
     oldPrices.value = {}
     // Гостя с новым e-mail сервер регистрирует и сразу авторизует: перечитываем профиль для шапки.
     if (!me.value) accountCreated.value = !!(await refreshMe().catch(() => null))
-    // Покупка уходит здесь, а не на странице результата: её обновление не должно задвоить событие.
-    pushEcommerce('purchase', (cart.value?.items ?? []).map(i => ymProductFromCartItem(i)), { id: order.number, revenue: props.goodsTotal })
     if (order.payment_method === 'card') {
-      await payByCard(order)
+      await payByCard(order, ordered.total)
     } else {
       await showResult(order, 'invoice')
     }

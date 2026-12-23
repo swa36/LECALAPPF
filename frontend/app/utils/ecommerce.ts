@@ -36,6 +36,14 @@ export function ymProductFromCartItem(item: CartLine, quantity = item.quantity):
   }
 }
 
+/**
+ * Товары и сумма заказа для Метрики. Снимать до отправки заказа: гостю сервер создаёт кабинет,
+ * смена профиля сбрасывает корзину, и после неё событию покупки брать товары уже неоткуда.
+ */
+export function orderSnapshot(items: CartLine[], total: number): { products: YmProduct[], total: number } {
+  return { products: items.map(item => ymProductFromCartItem(item)), total }
+}
+
 /** Событие по фактическому изменению позиции: сравниваются количества до запроса и в ответе сервера. */
 export function cartChangeEvent(
   before: CartLine | undefined,

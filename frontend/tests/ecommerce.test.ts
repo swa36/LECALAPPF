@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  cartChangeEvent, ecommerceEvent, pushEcommerceTo, ymProductFromCartItem, ymProductFromDetail,
+  cartChangeEvent, ecommerceEvent, orderSnapshot, pushEcommerceTo, ymProductFromCartItem, ymProductFromDetail,
 } from '../app/utils/ecommerce.ts'
 
 const product = { id: 'LP-1', name: 'Плёнка', price: 1500, quantity: 2, category: 'Капот' }
@@ -90,4 +90,16 @@ test('Позиция исчезла из корзины: remove на всё её
 
 test('Позиции не было до изменения: события нет', () => {
   assert.equal(cartChangeEvent(undefined, line(1)), null)
+})
+
+test('Покупка гостя: товары и сумма сохраняются, хотя после заказа корзина обнуляется', () => {
+  const cart: { value: { items: Parameters<typeof orderSnapshot>[0], total: number } | null } = {
+    value: { items: [{ article: 'LP-1', name: 'Плёнка', unit_price: 1500, quantity: 2, analytics_category: 'Капот' }], total: 3000 },
+  }
+  const ordered = orderSnapshot(cart.value!.items, cart.value!.total)
+  // Гостю создан кабинет: шапка видит смену профиля и сбрасывает корзину.
+  cart.value!.items.length = 0
+  cart.value = null
+
+  assert.deepEqual(ordered, { products: [product], total: 3000 })
 })

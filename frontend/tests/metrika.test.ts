@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
-  createHitTracker, isSecretUrl, PAYMENT_GOAL, paymentGoalParams, removeHydrationPayload, sanitizeHitUrl, withoutSecretQuery,
+  createHitTracker, isSecretUrl, ORDER_GOAL, PAYMENT_GOAL, orderGoalParams, removeHydrationPayload, sanitizeHitUrl, withoutSecretQuery,
 } from '../app/utils/metrika.ts'
 
 const TOKEN = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e'
@@ -77,16 +77,26 @@ function trackerSpy() {
 test('Цель на работающем счётчике уходит сразу (оплата при оформлении заказа)', () => {
   const { calls, tracker } = trackerSpy()
   tracker.track('https://lekalappf.ru/checkout/', 'Оформление')
-  tracker.reachGoal(PAYMENT_GOAL, paymentGoalParams('LP-000123', 2190))
+  tracker.reachGoal(PAYMENT_GOAL, orderGoalParams('LP-000123', 2190))
   assert.deepEqual(calls.at(-1), [
     'goal', 'payment_success', { order_id: 'LP-000123', order_price: 2190, currency: 'RUB' },
   ])
 })
 
+test('Цель «заказ создан» несёт номер и сумму и не смешивается с целью оплаты', () => {
+  const { calls, tracker } = trackerSpy()
+  tracker.track('https://lekalappf.ru/cart/', 'Корзина')
+  tracker.reachGoal(ORDER_GOAL, orderGoalParams('LP-000123', 2190))
+  assert.deepEqual(calls.at(-1), [
+    'goal', 'order_created', { order_id: 'LP-000123', order_price: 2190, currency: 'RUB' },
+  ])
+  assert.notEqual(ORDER_GOAL, PAYMENT_GOAL)
+})
+
 test('Оплата по ссылке: цель ждёт счётчик и уходит один раз после хита страницы без токена', () => {
   const { calls, tracker } = trackerSpy()
   tracker.track(`https://lekalappf.ru/pay/${TOKEN}/`, 'Оплата заказа')
-  tracker.reachGoal(PAYMENT_GOAL, paymentGoalParams('LP-000123', 990))
+  tracker.reachGoal(PAYMENT_GOAL, orderGoalParams('LP-000123', 990))
   assert.deepEqual(calls, [])
 
   tracker.track('https://lekalappf.ru/checkout/result/?status=paid&number=LP-000123', 'Спасибо, заказ оплачен')

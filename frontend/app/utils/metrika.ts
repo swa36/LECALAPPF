@@ -61,8 +61,11 @@ export type GoalParams = Record<string, string | number>
 /** Цель «оплата прошла» (JavaScript-событие в Метрике): и при оформлении заказа, и по ссылке /pay/. */
 export const PAYMENT_GOAL = 'payment_success'
 
-/** Параметры цели оплаты: order_price — доход по цели в отчётах Метрики. */
-export function paymentGoalParams(orderNumber: string, amount: number): GoalParams {
+/** Цель «заказ создан»: сразу при создании, не зависит от способа оплаты и возврата из окна оплаты. */
+export const ORDER_GOAL = 'order_created'
+
+/** Параметры целей заказа и оплаты: order_price — доход по цели в отчётах Метрики. */
+export function orderGoalParams(orderNumber: string, amount: number): GoalParams {
   return { order_id: orderNumber, order_price: amount, currency: 'RUB' }
 }
 

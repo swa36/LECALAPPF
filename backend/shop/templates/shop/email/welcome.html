@@ -5,11 +5,15 @@
   {% include "shop/email/_kicker.html" with kicker="Регистрация" %}
   <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">Здравствуйте{% if first_name %}, {{ first_name }}{% endif %}!</p>
   <h1 style="margin:0 0 14px;color:#1f2328;font-size:26px;line-height:1.25;letter-spacing:-.5px;">Добро пожаловать в LEKALA PPF</h1>
-  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">{% if after_order %}При оформлении заказа мы создали для вас личный кабинет — в нём видны ваши заказы и их статус.{% else %}Вы зарегистрировались на сайте.{% endif %} Данные для входа:</p>
+  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">{% if after_order %}При оформлении заказа мы создали для вас личный кабинет — в нём видны ваши заказы и их статус.{% else %}Вы зарегистрировались на сайте.{% endif %}{% if password %} Данные для входа:{% endif %}</p>
+  {% if password %}
   <table class="email-details" role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 16px;font-size:15px;line-height:1.55;">
     <tr><td width="34%" valign="top" style="padding:5px 0;color:#6b7280;">Логин (e-mail)</td><td valign="top" style="padding:5px 0;color:#1f2328;font-weight:700;">{{ login }}</td></tr>
     <tr><td valign="top" style="padding:5px 0;color:#6b7280;">Пароль</td><td valign="top" style="padding:5px 0;color:#1f2328;font-weight:700;font-family:Consolas,Menlo,monospace;">{{ password }}</td></tr>
   </table>
   <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">Сохраните это письмо. Пароль можно сменить в личном кабинете, а если забудете — восстановить по ссылке «Забыли пароль?» на странице входа.</p>
+  {% else %}
+  <p style="margin:0 0 14px;color:#4b5563;font-size:15px;line-height:1.6;">Входите кнопкой «Войти с {{ provider_name }}», пароль не нужен. Чтобы входить и по e-mail {{ login }}, задайте пароль: ссылка «Восстановить пароль» на странице входа.</p>
+  {% endif %}
   {% include "shop/email/_button.html" with href=account_url label="Открыть личный кабинет" %}
 {% endblock %}

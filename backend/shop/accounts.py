@@ -3,7 +3,6 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
-from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
@@ -110,14 +109,20 @@ def generate_password():
     return get_random_string(10, "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
 
 
-def send_welcome_email(user, password, *, after_order=False):
+def send_welcome_email(user, password=None, *, after_order=False, provider_name=""):
     # Логин и пароль — в приветственном письме (решение владельца магазина, 2026-12-20).
     send_account_email("welcome", user, {
         "site_url": settings.SITE_URL.rstrip("/"),
         "login": user.email,
         "password": password,
         "after_order": after_order,
+        "provider_name": provider_name,
     })
+
+
+def can_reset_password(user):
+    """Покупатель, вошедший через Яндекс ID, пароля не имеет и задаёт первый по ссылке из письма."""
+    return user.has_usable_password() or user.social_accounts.exists()
 
 
 def check_password_rules(password, user, field):
@@ -216,9 +221,15 @@ class MeSerializer(serializers.Serializer):
     organization = serializers.CharField(source="customer.organization", allow_null=True)
     price_type = serializers.SerializerMethodField()
     price_type_label = serializers.SerializerMethodField()
+    has_password = serializers.SerializerMethodField(
+        help_text="False — кабинет создан через внешний сервис, пароль ещё не задан.",
+    )
     personal_data_consent = serializers.SerializerMethodField(
         help_text="Согласие на обработку данных по действующей политике уже дано: при заказе не спрашиваем.",
     )
+
+    def get_has_password(self, user) -> bool:
+        return user.has_usable_password()
 
     def get_personal_data_consent(self, user) -> bool:
         return has_personal_data_consent(user)
@@ -416,7 +427,10 @@ class PasswordResetView(AccountView):
                 "next": return_path(serializer.validated_data.get("next")),
                 "cart": guest_cart_token(request),
             }
-            for user in PasswordResetForm().get_users(serializer.validated_data["email"]):
+            email = serializer.validated_data["email"]
+            for user in User.objects.filter(email__iexact=email, is_active=True):
+                if not can_reset_password(user):
+                    continue
                 query = urlencode({
                     "uid": urlsafe_base64_encode(str(user.pk).encode()),
                     "token": default_token_generator.make_token(user),
@@ -443,7 +457,7 @@ class PasswordResetConfirmView(AccountView):
             user = User.objects.select_for_update().get(pk=user_id, is_active=True)
         except (ValueError, User.DoesNotExist):
             raise serializers.ValidationError({"token": [INVALID_RESET_LINK]}) from None
-        if not user.has_usable_password() or not default_token_generator.check_token(user, data["token"]):
+        if not can_reset_password(user) or not default_token_generator.check_token(user, data["token"]):
             raise serializers.ValidationError({"token": [INVALID_RESET_LINK]})
         check_password_rules(data["new_password"], user, "new_password")
         user.set_password(data["new_password"])

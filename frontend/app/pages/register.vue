@@ -39,6 +39,7 @@ function createAccount() {
   <v-card tag="section" aria-labelledby="register-title" max-width="640" class="mx-auto pa-4 pa-sm-6 ym-hide-content" rounded="lg" variant="flat" border>
     <h1 id="register-title" class="text-h5 font-weight-bold mb-4">Регистрация</h1>
 
+    <SocialLogin above :next="authReturnPath(route.query.next)" />
     <form method="post" @submit.prevent="createAccount">
       <v-alert v-if="errors.form" role="alert" type="error" variant="tonal" class="mb-4">{{ errors.form }}</v-alert>
       <v-defaults-provider :defaults="{ VTextField: { variant: 'outlined', density: 'comfortable' } }">

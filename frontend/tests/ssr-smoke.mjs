@@ -187,6 +187,7 @@ await check('Старый адрес доставки', '/info/delivery/', { sta
 await check('Неизвестный адрес верхнего уровня', '/no-such-page/', { status: 404, noindex: true })
 
 await check('Вход', '/login/', { marker: /<h1\b/i, noindex: true })
+await check('Завершение входа', '/login/social/', { marker: /Вход не завершён/, noindex: true })
 await check('Регистрация', '/register/', { marker: /<h1\b/i, noindex: true })
 await check('Корзина', '/cart/', { marker: /<h1\b[^>]*>\s*Корзина\s*<\/h1>/i, noindex: true })
 await check('Корзина без слеша', '/cart', { status: 301, location: '/cart/' })

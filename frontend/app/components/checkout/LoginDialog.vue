@@ -90,6 +90,7 @@ const errors = computed(() => ({ ...reset.errors.value, ...signIn.errors.value }
           <v-btn variant="text" size="small" color="primary-darken" :loading="reset.pending.value" @click="sendReset">Забыли пароль?</v-btn>
         </div>
         <v-btn type="submit" color="primary" size="large" block :loading="signIn.pending.value">Войти</v-btn>
+        <SocialLogin next="/cart/" />
         <v-btn variant="text" color="primary-darken" block class="mt-2" @click="open = false">Указать другую почту</v-btn>
       </form>
 

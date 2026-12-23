@@ -6,7 +6,7 @@ from django.contrib.auth.models import User
 from django.utils.html import format_html
 from django.utils import timezone
 
-from shop.models import AllowedEmailDomain, Customer, Inquiry, InvoiceSettings, SiteOrder, SiteOrderItem
+from shop.models import AllowedEmailDomain, Customer, Inquiry, InvoiceSettings, SiteOrder, SiteOrderItem, SocialAccount
 from shop.tasks import send_site_order_to_1c
 
 
@@ -16,8 +16,19 @@ class CustomerInline(admin.StackedInline):
     readonly_fields = ("personal_data_consent_at", "policy_revision")
 
 
+class SocialAccountInline(admin.TabularInline):
+    """Привязки создаёт сам покупатель; здесь их можно только посмотреть и удалить."""
+
+    model = SocialAccount
+    extra = 0
+    readonly_fields = ("provider", "uid", "created_at")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
 class ShopUserAdmin(UserAdmin):
-    inlines = (CustomerInline,)
+    inlines = (CustomerInline, SocialAccountInline)
 
 
 admin.site.unregister(User)

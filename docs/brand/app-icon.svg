@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Иконка приложения для Яндекс ID и VK ID. Контуры букв — из LogoLekala.vue. Углы не скруглены: сервисы скругляют сами. -->
+  <rect width="1024" height="1024" fill="#365edc"/>
+  <!-- Рамка раскроя; углы помещаются и в круглую обрезку. -->
+  <path fill="none" stroke="#fff" stroke-width="36" d="M183 313V183H313 M442 183H582 M711 183H841V313 M841 442V582 M841 711V841H711 M582 841H442 M313 841H183V711 M183 582V442"/>
+  <g fill="#fff" fill-rule="evenodd">
+    <g transform="translate(242.2 290.1) scale(2.42)">
+      <path d="M0 26h12v28h23v10H0z M35 26h32v10H47v4h20v10H47v4h20v10H35z"/>
+      <path d="M72 26h12v13l9-13h14L94 43l14 21H93L84 51v13H72z"/>
+      <path d="M118 26h19l12 38h-13l-1-4h-14l-1 4h-13z M124 50h8l-4-13z"/>
+      <path d="M150 26h12v28h23v10h-35z"/>
+      <path d="M192 26h20l11 38h-13l-1-4h-14l-1 4h-13z M198 50h8l-4-13z"/>
+    </g>
+    <g transform="translate(-910 364.7) scale(4.78)">
+      <path d="M241 26h26c7 0 12 4 12 12s-5 12-12 12h-13v14h-13z M254 36v5h10c2 0 3-1 3-3s-1-2-3-2z"/>
+      <path d="M281 26h26c7 0 12 4 12 12s-5 12-12 12h-13v14h-13z M294 36v5h10c2 0 3-1 3-3s-1-2-3-2z"/>
+      <path d="M321 26h33v13h-20v4h20v10h-20v11h-13z"/>
+    </g>
+  </g>
+</svg>

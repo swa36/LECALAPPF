@@ -99,6 +99,10 @@ APISHIP_API_TOKEN = env('APISHIP_API_TOKEN', default='').strip()
 DADATA_API_TOKEN = env('DADATA_API_TOKEN', default='').strip()
 # Публичный ключ Яндекс Карт: фронтенд получает его из /api/v1/delivery/options/.
 YANDEX_MAPS_API_KEY = env('YANDEX_MAPS_API_KEY', default='').strip()
+# Вход через Яндекс ID и VK ID (shop/oauth.py). Без ключей кнопки на сайте нет.
+YANDEX_ID_CLIENT_ID = env('YANDEX_ID_CLIENT_ID', default='').strip()
+YANDEX_ID_CLIENT_SECRET = env('YANDEX_ID_CLIENT_SECRET', default='').strip()
+VK_ID_CLIENT_ID = env('VK_ID_CLIENT_ID', default='').strip()
 
 
 # Application definition
@@ -145,6 +149,7 @@ REST_FRAMEWORK = {
         'login': '10/min', 'password_reset': '10/min', 'register': '10/hour', 'inquiry': '5/hour',
         'delivery': '60/min', 'create_order': '10/min', 'checkout_email_status': '60/min',
         'payment_access': '60/min', 'password_change': '10/min', 'reset_confirm': '10/min',
+        'social_start': '30/min', 'social_email': '10/hour', 'social_complete': '10/min',
     },
     # При выкладке перед Django один доверенный nginx, который передаёт адрес клиента в X-Forwarded-For.
     'NUM_PROXIES': env.int('DRF_NUM_PROXIES', default=0 if DEBUG else 1),

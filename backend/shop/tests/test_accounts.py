@@ -71,7 +71,7 @@ class AccountApiTests(TestCase):
             "inn": None,
             "organization": None,
             "price_type": "retail_price",
-            "price_type_label": "Розничный", "personal_data_consent": True,
+            "price_type_label": "Розничный", "has_password": True, "personal_data_consent": True,
         })
         self.assertEqual(self.client.get(ACCOUNT_API + "me/").json(), response.json())
         self.assertEqual(len(mail.outbox), 1)
@@ -256,7 +256,7 @@ class AccountApiTests(TestCase):
             "inn": None,
             "organization": None,
             "price_type": "wholesale_price_2",
-            "price_type_label": "Оптовый 2", "personal_data_consent": False,
+            "price_type_label": "Оптовый 2", "has_password": True, "personal_data_consent": False,
         })
         user.refresh_from_db()
         self.assertEqual(user.first_name, "Мария")

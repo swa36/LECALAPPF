@@ -85,6 +85,91 @@ export interface paths {
         patch: operations["account_me_partial_update"];
         trace?: never;
     };
+    "/api/v1/account/oauth/complete/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["account_oauth_complete_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/oauth/email/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Почта от покупателя (сервис её не вернул, она не подходит или нужна другая): подтверждаем кодом. */
+        post: operations["account_oauth_email_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/oauth/link/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Почта уже есть на сайте. Автоматически не привязываем: при обычной регистрации почта
+         *     не подтверждается, и кабинет на чужой адрес мог завести кто угодно.
+         */
+        post: operations["account_oauth_link_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/oauth/pending/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["account_oauth_pending_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/account/oauth/providers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["account_oauth_providers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/account/password/change/": {
         parameters: {
             query?: never;
@@ -1070,6 +1155,8 @@ export interface components {
             organization: string | null;
             readonly price_type: string;
             readonly price_type_label: string;
+            /** @description False — кабинет создан через внешний сервис, пароль ещё не задан. */
+            readonly has_password: boolean;
             /** @description Согласие на обработку данных по действующей политике уже дано: при заказе не спрашиваем. */
             readonly personal_data_consent: boolean;
         };
@@ -1080,6 +1167,14 @@ export interface components {
          * @enum {string}
          */
         MethodEnum: "pickup" | "courier" | "point";
+        /**
+         * @description * `register` - register
+         *     * `link` - link
+         *     * `email` - email
+         *     * `code` - code
+         * @enum {string}
+         */
+        ModeEnum: "register" | "link" | "email" | "code";
         OrderConflict: components["schemas"]["OrderPricesChanged"] | components["schemas"]["EmailRegisteredError"];
         OrderDeliveryInput: {
             method: components["schemas"]["MethodEnum"];
@@ -1526,6 +1621,45 @@ export interface components {
             path: string;
             lastmod: string | null;
         };
+        SocialComplete: {
+            first_name: string;
+            last_name: string;
+            phone: string;
+            personal_data_consent: boolean;
+            /** @description Код из письма (mode=code). */
+            code?: string;
+        };
+        SocialEmail: {
+            /** Format: email */
+            email: string;
+        };
+        SocialLink: {
+            password: string;
+        };
+        SocialPending: {
+            provider: string;
+            provider_name: string;
+            /**
+             * @description Что спросить: данные и согласие, пароль кабинета с этой почтой, почту или ещё и код из письма.
+             *
+             *     * `register` - register
+             *     * `link` - link
+             *     * `email` - email
+             *     * `code` - code
+             */
+            mode: components["schemas"]["ModeEnum"];
+            /** @description При mode=email непустая почта не подходит для регистрации (406-ФЗ), её нужно заменить. */
+            email: string;
+            first_name: string;
+            last_name: string;
+            phone: string;
+            /** @description Куда вернуть покупателя после входа. */
+            next: string;
+        };
+        SocialProvider: {
+            id: string;
+            name: string;
+        };
         /**
          * @description * `new` - Новый
          *     * `paid` - Оплачен
@@ -1760,6 +1894,233 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    account_oauth_complete_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialComplete"];
+                "application/x-www-form-urlencoded": components["schemas"]["SocialComplete"];
+                "multipart/form-data": components["schemas"]["SocialComplete"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Попытка входа истекла. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            /** @description Шаг изменился: перечитать pending/. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            /** @description Превышен лимит попыток. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    account_oauth_email_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialEmail"];
+                "application/x-www-form-urlencoded": components["schemas"]["SocialEmail"];
+                "multipart/form-data": components["schemas"]["SocialEmail"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPending"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Попытка входа истекла. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            /** @description Превышен лимит попыток. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    account_oauth_link_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SocialLink"];
+                "application/x-www-form-urlencoded": components["schemas"]["SocialLink"];
+                "multipart/form-data": components["schemas"]["SocialLink"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Ошибки по полям запроса. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Попытка входа истекла. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            /** @description Шаг изменился: перечитать pending/. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+            /** @description Превышен лимит попыток. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    account_oauth_pending_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialPending"];
+                };
+            };
+            /** @description Попытка входа истекла. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountError"];
+                };
+            };
+        };
+    };
+    account_oauth_providers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SocialProvider"][];
                 };
             };
         };

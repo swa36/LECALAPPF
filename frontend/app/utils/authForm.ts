@@ -23,3 +23,15 @@ export function authReturnPath(next: unknown): string {
   }
   return '/account/'
 }
+
+const SOCIAL_ERRORS: Record<string, string> = {
+  denied: 'Вы отменили вход через сервис. Войдите по паролю или попробуйте ещё раз.',
+  failed: 'Не удалось войти через сервис. Попробуйте ещё раз или войдите по паролю.',
+  forbidden: 'В этот кабинет нельзя войти через сервис. Войдите по e-mail и паролю.',
+  busy: 'Слишком много попыток входа. Подождите минуту и попробуйте ещё раз.',
+}
+
+/** Сообщение по коду social_error, с которым сервер вернул покупателя на страницу входа. */
+export function socialLoginError(code: unknown): string {
+  return typeof code === 'string' && Object.hasOwn(SOCIAL_ERRORS, code) ? SOCIAL_ERRORS[code]! : ''
+}

@@ -38,6 +38,29 @@ class Customer(models.Model):
         return self.user.get_username()
 
 
+class SocialAccount(models.Model):
+    """Аккаунт внешнего сервиса, которым покупатель входит в кабинет."""
+
+    class Provider(models.TextChoices):
+        YANDEX = "yandex", "Яндекс ID"
+        VK = "vk", "VK ID"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="social_accounts", verbose_name="Пользователь",
+    )
+    provider = models.CharField("Сервис", max_length=16, choices=Provider.choices)
+    uid = models.CharField("Идентификатор в сервисе", max_length=64)
+    created_at = models.DateTimeField("Привязан", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Вход через сервис"
+        verbose_name_plural = "Вход через сервисы"
+        constraints = [models.UniqueConstraint(fields=("provider", "uid"), name="shop_social_account_unique")]
+
+    def __str__(self):
+        return f"{self.get_provider_display()}: {self.uid}"
+
+
 class Cart(models.Model):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cart",

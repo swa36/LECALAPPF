@@ -46,6 +46,19 @@ export function useAuth() {
     async login(email: string, password: string) {
       me.value = await write<Me>('login/', { email, password } satisfies Account['Login'])
     },
+    /** Незавершённый вход через внешний сервис; 404 — его нет или время вышло. */
+    socialPending() {
+      return api.get<Account['SocialPending']>(`${accountUrl}oauth/pending/`)
+    },
+    socialEmail(email: string) {
+      return write<Account['SocialPending']>('oauth/email/', { email } satisfies Account['SocialEmail'])
+    },
+    async socialComplete(data: Account['SocialComplete']) {
+      me.value = await write<Me>('oauth/complete/', data)
+    },
+    async socialLink(password: string) {
+      me.value = await write<Me>('oauth/link/', { password } satisfies Account['SocialLink'])
+    },
     async logout() {
       await write<void>('logout/')
       me.value = null

@@ -9,7 +9,7 @@ definePageMeta({ middleware: 'account' })
 useSeoMeta({ title: 'Личный кабинет', robots: 'noindex, follow' })
 
 const router = useRouter()
-const { me, updateProfile, changePassword, logout } = useAuth()
+const { me, updateProfile, changePassword, requestPasswordReset, logout } = useAuth()
 const logoutForm = useAccountForm('Не удалось выйти. Попробуйте ещё раз.')
 const profileForm = useAccountForm('Не удалось сохранить профиль. Попробуйте ещё раз.')
 const passwordForm = useAccountForm('Не удалось изменить пароль. Попробуйте ещё раз.')
@@ -24,6 +24,7 @@ const profile = reactive({ first_name: '', last_name: '', phone: '', inn: '', or
 const passwords = reactive({ old_password: '', new_password: '', confirm_password: '' })
 const profileSaved = ref(false)
 const passwordSaved = ref(false)
+const passwordLinkSent = ref(false)
 
 watch(me, (user) => {
   if (!user) return
@@ -61,6 +62,14 @@ function savePassword() {
     passwords.confirm_password = ''
     passwordSaved.value = true
   }, validation)
+}
+
+/** Кабинет создан через Яндекс ID: первый пароль задаётся по ссылке из письма. */
+function sendPasswordLink() {
+  return passwordForm.submit(async () => {
+    await requestPasswordReset(me.value!.email)
+    passwordLinkSent.value = true
+  })
 }
 
 function signOut() {
@@ -169,7 +178,16 @@ function signOut() {
             {{ passwordForm.errors.value.form }}
           </v-alert>
           <v-alert v-if="passwordSaved" role="status" type="success" variant="tonal" class="mb-4">Пароль изменён.</v-alert>
-          <form method="post" class="password-form" @submit.prevent="savePassword">
+          <template v-if="!me.has_password">
+            <v-alert v-if="passwordLinkSent" role="status" type="success" variant="tonal">
+              Отправили ссылку на {{ me.email }}. Откройте её, чтобы задать пароль.
+            </v-alert>
+            <template v-else>
+              <p class="mb-4">Пароля пока нет: вы входите через внешний сервис. Задайте его, если хотите входить и по e-mail.</p>
+              <v-btn color="primary" :loading="passwordForm.pending.value" @click="sendPasswordLink">Прислать ссылку на почту</v-btn>
+            </template>
+          </template>
+          <form v-else method="post" class="password-form" @submit.prevent="savePassword">
             <input type="hidden" name="username" autocomplete="username" :value="me.email">
             <v-text-field
               v-model="passwords.old_password" label="Текущий пароль" name="old_password" type="password"

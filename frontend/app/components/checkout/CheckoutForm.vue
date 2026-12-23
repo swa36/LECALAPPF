@@ -3,6 +3,7 @@ import type { components } from '~/types/api'
 import { apiResponseStatus } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
 import { orderSnapshot, pushEcommerce } from '~/utils/ecommerce'
+import { completeOrder, type OrderResult } from '~/utils/orderCompletion'
 import { checkInn, INN_KIND_LABEL, innDigits } from '~/utils/inn'
 import {
   checkoutEmailCandidate, checkoutErrors, checkoutErrorStep, idempotencyKeys, phoneDigits,
@@ -258,7 +259,7 @@ function requestBody(): Schemas['CreateSiteOrder'] {
 }
 
 // Токен оплаты — секрет: на страницу результата он идёт через состояние, не через адрес (адрес видит Метрика).
-function showResult(order: Schemas['SiteOrderCreated'], status: 'paid' | 'fail' | 'invoice') {
+function showResult(order: Schemas['SiteOrderCreated'], status: OrderResult) {
   paymentToken.value = order.payment_token
   return navigateTo({ path: '/checkout/result/', query: { status, number: order.number } })
 }
@@ -266,7 +267,7 @@ function showResult(order: Schemas['SiteOrderCreated'], status: 'paid' | 'fail' 
 async function payByCard(order: Schemas['SiteOrderCreated'], total: number) {
   const result = await payment.pay(`/api/v1/pay/${order.payment_token}/payment-data/`)
   if (result === 'success') reportPayment(order.number, total)
-  await showResult(order, result === 'success' ? 'paid' : 'fail')
+  return result
 }
 
 /** Ошибку показываем на её шаге: свёрнутый шаг раскрывается. */
@@ -307,13 +308,14 @@ async function submit() {
     pushEcommerce('purchase', ordered.products, { id: order.number, revenue: ordered.total })
     reportOrder(order.number, ordered.total)
     oldPrices.value = {}
-    // Гостя с новым e-mail сервер регистрирует и сразу авторизует: перечитываем профиль для шапки.
-    if (!me.value) accountCreated.value = !!(await refreshMe().catch(() => null))
-    if (order.payment_method === 'card') {
-      await payByCard(order, ordered.total)
-    } else {
-      await showResult(order, 'invoice')
-    }
+    await completeOrder(order.payment_method, {
+      pay: () => payByCard(order, ordered.total),
+      // Гостя с новым e-mail сервер регистрирует и сразу авторизует: перечитываем профиль для шапки.
+      refreshProfile: async () => {
+        if (!me.value) accountCreated.value = !!(await refreshMe())
+      },
+      showResult: async status => showResult(order, status),
+    })
   } catch (error) {
     const status = apiResponseStatus(error)
     const data = (error as { data?: unknown } | null)?.data

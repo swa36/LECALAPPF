@@ -258,7 +258,7 @@ def _sign_up_guest(request, order):
     transaction.on_commit(lambda: send_welcome_email(user, password, after_order=True), robust=True)
 
 
-def _queue_invoice_exchange(order_id):
+def _queue_1c_exchange(order_id):
     try:
         send_site_order_to_1c.apply_async(args=[order_id], retry=False)
     except OperationalError:
@@ -358,8 +358,7 @@ class SiteOrdersView(SiteOrderView):
             record_personal_data_consent(user, now)
         if user is not None:
             _fill_missing_profile(order, user)
-        if order.payment_method == SiteOrder.PaymentMethod.INVOICE:
-            transaction.on_commit(lambda: _queue_invoice_exchange(order.pk), robust=True)
+        transaction.on_commit(lambda: _queue_1c_exchange(order.pk), robust=True)
         transaction.on_commit(lambda: send_order_created_emails(order), robust=True)
         if user is None and is_allowed_email_domain(order.email):
             _sign_up_guest(request, order)

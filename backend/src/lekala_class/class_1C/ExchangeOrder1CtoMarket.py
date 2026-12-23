@@ -14,8 +14,9 @@ ORDER_TIMEOUT_SECONDS = 60
 
 def _site_order_comment(order):
     payment = order.get_payment_method_display()
-    if order.payment_method == "card" and order.status == "paid":
-        payment += ", оплачен"
+    if order.payment_method == "card":
+        # Повторно заказ в 1С не отправляется: об оплате после передачи менеджеру приходит письмо.
+        payment += ", оплачен" if order.status == "paid" else ", не оплачен на момент передачи"
 
     destination = ", ".join(part for part in (order.city_label, order.point_address or order.address) if part)
     if order.point_code:

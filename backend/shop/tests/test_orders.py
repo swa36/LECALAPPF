@@ -7,7 +7,9 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core import mail
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from drf_spectacular.generators import SchemaGenerator
 from rest_framework.test import APIClient
 
@@ -17,6 +19,7 @@ from onec_stub.models import StubOrder
 from onec_stub.transport import route_requests_to_stub
 from order.tasks import order_change
 from shop.models import Customer
+from shop.tasks import send_site_order_to_1c
 from src.lekala_class.class_1C.ExchangeOrder1CtoMarket import OrderMarketplaceTo1C
 from storefront.tests.factories import link, product
 
@@ -470,18 +473,16 @@ class SiteOrderTests(TestCase):
         self.assertEqual(response.status_code, 400, response.content)
         self.assertIn("personal_data_consent", response.json())
 
-    def test_only_new_invoice_schedules_immediate_exchange_after_commit(self):
-        self.add_item()
-        with patch("shop.orders.send_site_order_to_1c.apply_async") as enqueue:
-            response = self.post_order(execute_callbacks=True)
-            self.created_order(response)
-            enqueue.assert_not_called()
+    def test_every_new_order_schedules_immediate_exchange_once(self):
+        for set_payment in (lambda: None, self.set_invoice):
             self.add_item()
-            self.set_invoice()
+            set_payment()
             self.payload["idempotency_key"] = str(uuid4())
-            order = self.created_order(self.post_order(execute_callbacks=True))
-            self.assertEqual(self.post_order(execute_callbacks=True).status_code, 200)
-        enqueue.assert_called_once_with(args=[order.pk], retry=False)
+            with self.subTest(self.payload["payment_method"]), \
+                    patch("shop.orders.send_site_order_to_1c.apply_async") as enqueue:
+                order = self.created_order(self.post_order(execute_callbacks=True))
+                self.assertEqual(self.post_order(execute_callbacks=True).status_code, 200)
+                enqueue.assert_called_once_with(args=[order.pk], retry=False)
 
     def test_order_list_and_detail_are_private_and_use_saved_items(self):
         self.add_item()
@@ -530,22 +531,26 @@ class SiteOrderTests(TestCase):
             self.assertIn(text, data["Комментарий"])
 
     @override_settings(ONEC_STUB_ENABLED=True)
-    def test_order_change_sends_invoice_and_paid_card_once(self):
+    def test_order_change_sends_every_order_once_without_waiting_for_payment(self):
         self.add_item()
         card = self.created_order(self.post_order())
         self.add_item()
         self.set_invoice()
         self.payload["idempotency_key"] = str(uuid4())
         invoice = self.created_order(self.post_order())
-        self.assertFalse(card.ready_for_1c)
-        self.assertTrue(invoice.ready_for_1c)
+        self.add_item()
+        self.payload["idempotency_key"] = str(uuid4())
+        canceled = self.created_order(self.post_order())
+        canceled.status = "canceled"
+        canceled.save(update_fields=["status"])
         with route_requests_to_stub():
             order_change()
-            self.assertEqual(list(StubOrder.objects.values_list("number", flat=True)), [invoice.number])
+            # Оплата после передачи не создаёт в 1С второй заказ.
             card.status = "paid"
             card.save(update_fields=["status"])
             order_change()
-            order_change()
+        canceled.refresh_from_db()
+        self.assertFalse(canceled.exchange_1c)
         invoice.refresh_from_db()
         card.refresh_from_db()
         self.assertTrue(invoice.exchange_1c)
@@ -553,7 +558,27 @@ class SiteOrderTests(TestCase):
         self.assertEqual(StubOrder.objects.count(), 2)
         data = StubOrder.objects.get(number=card.number).body
         self.assertEqual(data["Покупатель"], "Сайт: Иванов Иван")
-        self.assertIn("Карта онлайн, оплачен", data["Комментарий"])
+        self.assertIn("Карта онлайн, не оплачен на момент передачи", data["Комментарий"])
+        self.assertIn("Карта онлайн, оплачен", OrderMarketplaceTo1C(card).prepare_order_data()["Комментарий"])
+
+    def test_order_can_be_paid_while_it_is_being_sent_to_1c(self):
+        self.add_item()
+        order = self.created_order(self.post_order())
+        queries = []
+
+        def send(exchange):
+            # Вторая задача в это время тот же заказ не берёт.
+            self.assertFalse(send_site_order_to_1c(order.pk))
+            queries.extend(query["sql"] for query in captured.captured_queries)
+            return True
+
+        with patch.object(OrderMarketplaceTo1C, "send_to_1c", autospec=True, side_effect=send) as sending, \
+                CaptureQueriesContext(connection) as captured:
+            self.assertTrue(send_site_order_to_1c(order.pk))
+            self.assertEqual(sending.call_count, 1)
+        # Блокировка строки на время ответа 1С (до минуты) задержала бы подтверждение оплаты.
+        self.assertTrue(queries)
+        self.assertFalse([sql for sql in queries if "FOR UPDATE" in sql])
 
     def test_schema_describes_order_creation_and_history(self):
         schema = SchemaGenerator().get_schema(public=True)

@@ -180,7 +180,8 @@ class SiteOrder(models.Model):
 
     @property
     def ready_for_1c(self):
-        return self.payment_method == self.PaymentMethod.INVOICE or self.status == self.Status.PAID
+        """Заказ уходит в 1С сразу, не дожидаясь оплаты (решение владельца 2026-12-23)."""
+        return self.status != self.Status.CANCELED
 
     @property
     def payment_link_valid(self):

@@ -76,3 +76,19 @@ class BitrixTests(TestCase):
                 self.assertEqual(self.client.get(f"/api/v1/categories/{old}/").json()["product_path"], new)
         # Неизвестный раздел — 404 без перехода, не на главную и не на родителя.
         self.assertNotIn("product_path", self.client.get("/api/v1/categories/gotovye_lekala/bmw_3/").json())
+
+    def test_missing_product_leads_to_its_section(self):
+        root = category("Готовые лекала")
+        handles = category("Лекала под ручками", parent=root)
+        product("Film", category=category("Toyota", parent=handles))
+        base = "gotovye_lekala/lekala_pod_ruchkami"
+        for old, new in (
+            # Товара больше нет: раздел той же марки, а без марки — вид лекал.
+            (f"{base}/toyota_3/11812", "/catalog/gotovye-lekala/lekala-pod-ruchkami/toyota/"),
+            (f"{base}/acura_5/12157", "/catalog/gotovye-lekala/lekala-pod-ruchkami/"),
+        ):
+            with self.subTest(old=old):
+                self.assertEqual(self.client.get(f"/api/v1/categories/{old}/").json()["product_path"], new)
+        for old in ("gotovye_lekala/net_takogo/acura_5/12157", "gotovye-lekala/lekala-pod-ruchkami/toyota/11812"):
+            with self.subTest(old=old):
+                self.assertNotIn("product_path", self.client.get(f"/api/v1/categories/{old}/").json())

@@ -47,7 +47,23 @@ def legacy_target(slug_path, categories):
             return None
         # В старых путях слова разделены подчёркиваниями, иногда на конце есть лишнее.
         return _section_target(slug_path, categories)
+    return _product_target(slug_path) or _missing_product_target(slug_path, categories)
 
+
+def _missing_product_target(slug_path, categories):
+    """Товара больше нет или он не определяется однозначно: раздел его марки, иначе раздел вида лекал.
+    Выше не поднимаемся: общий каталог вместо товара поисковик сочтёт несуществующей страницей."""
+    if "_" not in slug_path:
+        return None
+    parts = slug_path.split("/")[:-1]
+    for section in (parts, parts[:-1]):
+        target = _section_target("/".join(section), categories) if section else None
+        if target:
+            return target
+    return None
+
+
+def _product_target(slug_path):
     path = settings.LEGACY_CATALOG
     try:
         name = _read_catalog(path, path.stat().st_mtime_ns).get(slug_path)

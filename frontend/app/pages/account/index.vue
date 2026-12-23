@@ -189,18 +189,18 @@ function signOut() {
           </template>
           <form v-else method="post" class="password-form" @submit.prevent="savePassword">
             <input type="hidden" name="username" autocomplete="username" :value="me.email">
-            <v-text-field
-              v-model="passwords.old_password" label="Текущий пароль" name="old_password" type="password"
+            <PasswordField
+              v-model="passwords.old_password" label="Текущий пароль" name="old_password"
               autocomplete="current-password" required variant="outlined" density="comfortable"
               :error-messages="passwordForm.errors.value.old_password"
             />
-            <v-text-field
-              v-model="passwords.new_password" label="Новый пароль" name="new_password" type="password"
+            <PasswordField
+              v-model="passwords.new_password" label="Новый пароль" name="new_password"
               autocomplete="new-password" required variant="outlined" density="comfortable"
               :error-messages="passwordForm.errors.value.new_password"
             />
-            <v-text-field
-              v-model="passwords.confirm_password" label="Повторите пароль" name="confirm_password" type="password"
+            <PasswordField
+              v-model="passwords.confirm_password" label="Повторите пароль" name="confirm_password"
               autocomplete="new-password" required variant="outlined" density="comfortable"
               :error-messages="passwordForm.errors.value.confirm_password"
             />

@@ -43,8 +43,8 @@ function signIn() {
         v-model.trim="email" label="E-mail" type="email" name="email" autocomplete="username"
         maxlength="254" required variant="outlined" density="comfortable" :error-messages="errors.email"
       />
-      <v-text-field
-        v-model="password" label="Пароль" type="password" name="password" autocomplete="current-password"
+      <PasswordField
+        v-model="password" label="Пароль" name="password" autocomplete="current-password"
         required variant="outlined" density="comfortable" :error-messages="errors.password"
       />
       <NuxtLink :to="resetLink" class="text-primary-darken" @click="rememberEmail">Восстановить пароль</NuxtLink>

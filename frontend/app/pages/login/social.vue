@@ -138,8 +138,8 @@ function rememberEmail() {
           и дальше сможете входить через {{ attempt.provider_name }}.
         </p>
         <input type="hidden" name="username" autocomplete="username" :value="attempt.email">
-        <v-text-field
-          v-model="password" label="Пароль" name="password" type="password" autocomplete="current-password"
+        <PasswordField
+          v-model="password" label="Пароль" name="password" autocomplete="current-password"
           variant="outlined" density="comfortable" :error-messages="errors.password"
         />
         <NuxtLink :to="resetLink" class="text-primary-darken" @click="rememberEmail">Не помню пароль или не задавал его</NuxtLink>

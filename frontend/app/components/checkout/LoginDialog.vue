@@ -16,15 +16,14 @@ const reset = useAccountForm('Не удалось отправить письм�
 const mode = ref<'login' | 'sent'>('login')
 const email = ref('')
 const password = ref('')
-const showPassword = ref(false)
-const passwordField = useTemplateRef<{ focus: () => void }>('passwordField')
+const passwordField = useTemplateRef<{ focus: () => void, hide: () => void }>('passwordField')
 
 watch(open, async (value) => {
   if (!value) return
   mode.value = 'login'
   email.value = props.email.trim()
   password.value = ''
-  showPassword.value = false
+  passwordField.value?.hide()
   signIn.errors.value = {}
   reset.errors.value = {}
   await nextTick()
@@ -79,12 +78,9 @@ const errors = computed(() => ({ ...reset.errors.value, ...signIn.errors.value }
           v-model.trim="email" label="E-mail" type="email" name="email" autocomplete="username" maxlength="254"
           variant="outlined" density="comfortable" :error-messages="errors.email"
         />
-        <v-text-field
-          ref="passwordField"
-          v-model="password" label="Пароль" :type="showPassword ? 'text' : 'password'" name="password"
-          autocomplete="current-password" variant="outlined" density="comfortable" :error-messages="errors.password"
-          :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-          @click:append-inner="showPassword = !showPassword"
+        <PasswordField
+          ref="passwordField" v-model="password" label="Пароль" name="password" autocomplete="current-password"
+          variant="outlined" density="comfortable" :error-messages="errors.password"
         />
         <div class="login-links">
           <v-btn variant="text" size="small" color="primary-darken" :loading="reset.pending.value" @click="sendReset">Забыли пароль?</v-btn>

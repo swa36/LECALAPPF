@@ -253,13 +253,16 @@ class SocialLoginTests(TestCase):
         for number, fields in enumerate(({"is_staff": True}, {"is_superuser": True}, {"is_active": False})):
             with self.subTest(fields=fields):
                 user = self.buyer(f"user{number}@example.ru", **fields)
-                self.sign_in(id=f"new{number}", default_email=user.email)
+                forbidden = "/login/?social_error=forbidden&next=%2Fcart%2F"
+                # Почта от сервиса: отказ сразу, пароль не спрашиваем.
+                self.assertEqual(self.sign_in(id=f"new{number}", default_email=user.email)["Location"], forbidden)
+                # Почта вписана вручную: до верного пароля о кабинете ничего не говорим.
+                self.sign_in(id=f"new{number}", default_email="")
+                self.assertEqual(self.post("email/", email=user.email).json()["mode"], "link")
                 self.assertEqual(self.post("link/", password=PASSWORD).status_code, 400)
                 self.assertFalse(user.social_accounts.exists())
                 SocialAccount.objects.create(user=user, provider="yandex", uid=f"old{number}")
-                self.assertEqual(
-                    self.sign_in(id=f"old{number}")["Location"], "/login/?social_error=forbidden&next=%2Fcart%2F",
-                )
+                self.assertEqual(self.sign_in(id=f"old{number}")["Location"], forbidden)
                 self.assertFalse(self.signed_in())
 
     # --- сервис не вернул почту ---

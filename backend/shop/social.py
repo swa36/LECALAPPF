@@ -13,6 +13,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login
+from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
@@ -75,6 +76,10 @@ class StepChanged(APIException):
 def password_only(user):
     """Сотрудники входят только по паролю: админку нельзя открыть чужим аккаунтом Яндекса."""
     return user.is_staff or user.is_superuser
+
+
+def service_forbidden(user):
+    return password_only(user) or not user.is_active
 
 
 def login_page(error, next_path=None):
@@ -254,12 +259,16 @@ class SocialCallbackView(AccountView):
 
         account = SocialAccount.objects.select_related("user").filter(provider=provider.id, uid=profile.uid).first()
         if account is not None:
-            if password_only(account.user) or not account.user.is_active:
+            if service_forbidden(account.user):
                 return login_page("forbidden", next_path)
             sign_in(request, account.user)
             return HttpResponseRedirect(next_path)
 
         email = clean_email(profile.email)
+        # Отказываем сразу, а не после верного пароля. Почту подтвердил сервис, посторонний ответа не увидит.
+        owner = User.objects.filter(username__iexact=login_username(email)).first() if email else None
+        if owner is not None and service_forbidden(owner):
+            return login_page("forbidden", next_path)
         request.session[PENDING] = {
             "provider": provider.id, "uid": profile.uid, "email": email, "service_email": email,
             "email_verified": bool(email),

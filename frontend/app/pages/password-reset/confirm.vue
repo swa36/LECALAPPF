@@ -79,12 +79,12 @@ function savePassword() {
     </div>
     <form v-else method="post" @submit.prevent="savePassword">
       <v-alert v-if="errors.form" role="alert" type="error" variant="tonal" class="mb-4">{{ errors.form }}</v-alert>
-      <v-text-field
-        v-model="password" label="Новый пароль" name="new_password" type="password" autocomplete="new-password"
+      <PasswordField
+        v-model="password" label="Новый пароль" name="new_password" autocomplete="new-password"
         required variant="outlined" density="comfortable" :error-messages="errors.new_password"
       />
-      <v-text-field
-        v-model="confirmedPassword" label="Повторите пароль" name="confirm_password" type="password"
+      <PasswordField
+        v-model="confirmedPassword" label="Повторите пароль" name="confirm_password"
         autocomplete="new-password" required variant="outlined" density="comfortable" :error-messages="errors.confirm_password"
       />
       <v-btn type="submit" color="primary" block :loading="pending">Сохранить пароль</v-btn>

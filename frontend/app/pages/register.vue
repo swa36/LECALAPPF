@@ -67,14 +67,14 @@ function createAccount() {
             />
           </v-col>
           <v-col cols="12" sm="6">
-            <v-text-field
-              v-model="data.password" label="Пароль" name="password" type="password" autocomplete="new-password"
+            <PasswordField
+              v-model="data.password" label="Пароль" name="password" autocomplete="new-password"
               required :error-messages="errors.password"
             />
           </v-col>
           <v-col cols="12" sm="6">
-            <v-text-field
-              v-model="confirmedPassword" label="Повторите пароль" name="confirm_password" type="password"
+            <PasswordField
+              v-model="confirmedPassword" label="Повторите пароль" name="confirm_password"
               autocomplete="new-password" required :error-messages="errors.confirm_password"
             />
           </v-col>

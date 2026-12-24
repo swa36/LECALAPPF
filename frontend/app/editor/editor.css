@@ -1,0 +1,351 @@
+/* Editor.js строит разметку сам, поэтому классы глобальные (be-*). Цвета — из темы сайта. */
+.codex-editor {
+  --be-border: rgb(var(--v-border-color));
+  --be-surface: rgb(var(--v-theme-surface));
+  --be-text: rgb(var(--v-theme-on-surface));
+  --be-muted: rgb(var(--v-theme-muted));
+  --be-link: rgb(var(--v-theme-primary-darken));
+  --be-chip: rgb(var(--v-theme-chip));
+  color: var(--be-text);
+}
+
+.codex-editor .ce-block__content,
+.codex-editor .ce-toolbar__content {
+  max-width: none;
+}
+
+.codex-editor h2.ce-header,
+.codex-editor h3.ce-header {
+  margin: 0;
+  padding: 0.5em 0 0.25em;
+  font-size: 1.4375rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.codex-editor h3.ce-header {
+  font-size: 1.1875rem;
+}
+
+.codex-editor .ce-paragraph,
+.codex-editor .cdx-list {
+  line-height: 1.7;
+}
+
+.codex-editor .ce-paragraph a,
+.codex-editor .cdx-list a {
+  color: var(--be-link);
+}
+
+.codex-editor .ce-paragraph[data-placeholder-active]:empty::before,
+.codex-editor [data-placeholder]:empty::before {
+  color: var(--be-muted);
+}
+
+.codex-editor input,
+.codex-editor textarea,
+.codex-editor [contenteditable] {
+  font-size: max(16px, 1em);
+  scroll-margin-bottom: 150px;
+}
+
+/* Меню Editor.js белые в любой теме: перекрашиваем его переменные. */
+.codex-editor .ce-popover,
+.codex-editor .ce-inline-toolbar,
+.codex-editor.codex-editor--narrow .ce-popover {
+  --color-background: var(--be-surface);
+  --color-border: var(--be-border);
+  --color-text-primary: var(--be-text);
+  --color-text-secondary: var(--be-muted);
+  --color-background-icon-active: var(--be-chip);
+  --color-text-icon-active: var(--be-link);
+  --color-background-item-hover: var(--be-chip);
+  --color-background-item-focus: var(--be-chip);
+  --color-shadow: rgb(0 0 0 / 25%);
+}
+
+.codex-editor .ce-popover__container {
+  border-color: var(--be-border);
+  background: var(--be-surface);
+}
+
+.codex-editor .ce-popover__search {
+  background: var(--be-chip);
+}
+
+.codex-editor .ce-popover-item__icon,
+.codex-editor .ce-toolbar__plus,
+.codex-editor .ce-toolbar__settings-btn,
+.codex-editor .ce-inline-tool,
+.codex-editor .ce-inline-tool-input,
+.codex-editor .cdx-search-field__input {
+  background: transparent;
+  color: var(--be-text);
+}
+
+.codex-editor .ce-toolbar__plus:hover,
+.codex-editor .ce-toolbar__settings-btn:hover,
+.codex-editor .ce-toolbar__settings-btn--active {
+  background: var(--be-chip);
+}
+
+.codex-editor .ce-block--selected .ce-block__content {
+  background: rgba(var(--v-theme-primary), 0.18);
+}
+
+.codex-editor ::selection {
+  background: rgba(var(--v-theme-primary), 0.3);
+}
+
+.be-block {
+  display: grid;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.be-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--be-border);
+  border-radius: 10px;
+  background: var(--be-surface);
+  color: var(--be-text);
+}
+
+.be-input::placeholder {
+  color: var(--be-muted);
+  opacity: 1;
+}
+
+.be-input:focus-visible {
+  border-color: rgb(var(--v-theme-primary));
+  outline: 1px solid rgb(var(--v-theme-primary));
+}
+
+.be-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  border: 1px solid var(--be-border);
+  border-radius: 14px;
+  background: var(--be-surface);
+  object-fit: contain;
+}
+
+.be-drop {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 32px 16px;
+  border: 1.5px dashed rgb(var(--v-theme-primary));
+  border-radius: 14px;
+  background: var(--be-surface);
+  text-align: center;
+  cursor: pointer;
+}
+
+.be-drop:hover,
+.be-drop:focus-within {
+  background: var(--be-chip);
+}
+
+.be-drop strong {
+  color: var(--be-link);
+}
+
+.be-drop span {
+  color: var(--be-muted);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.be-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.be-uploading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--be-chip);
+  font-size: 0.9375rem;
+}
+
+.be-uploading progress {
+  flex: 1 1 160px;
+  accent-color: rgb(var(--v-theme-primary));
+}
+
+.be-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.be-button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #365edc;
+  border-radius: 10px;
+  background: #365edc;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.be-button.be-quiet {
+  border-color: rgb(var(--v-theme-primary));
+  background: transparent;
+  color: var(--be-link);
+}
+
+.be-button:focus-visible,
+.be-results button:focus-visible {
+  outline: 2px solid var(--be-link);
+  outline-offset: 2px;
+}
+
+.be-error {
+  margin: 0;
+  color: rgb(var(--v-theme-error));
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.be-error:empty {
+  display: none;
+}
+
+.be-video {
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+  font-size: 0.875rem;
+  aspect-ratio: 16 / 9;
+}
+
+.be-video iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.be-results {
+  display: grid;
+  max-height: 300px;
+  overflow-y: auto;
+  color: var(--be-muted);
+  font-size: 0.875rem;
+}
+
+.be-results button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--be-border);
+  color: var(--be-text);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.be-results button:hover {
+  background: var(--be-chip);
+}
+
+.be-results span {
+  display: grid;
+  gap: 3px;
+}
+
+.be-results small,
+.be-product span {
+  color: var(--be-muted);
+  font-size: 0.8125rem;
+}
+
+.be-results img,
+.be-product img {
+  flex: none;
+  border-radius: 6px;
+  background: var(--be-chip);
+  object-fit: cover;
+}
+
+.be-product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1.5px dashed rgb(var(--v-theme-primary));
+  border-radius: 14px;
+  background: var(--be-surface);
+}
+
+.be-product div {
+  display: grid;
+  flex: 1 1 170px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.be-product strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.be-warning {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(var(--v-theme-primary), 0.12);
+}
+
+.be-warning .be-input {
+  display: block;
+  field-sizing: content;
+  line-height: 1.5;
+}
+
+@media (width < 960px) {
+  .codex-editor .ce-toolbar__settings-btn,
+  .codex-editor .ce-popover-item,
+  .codex-editor .ce-inline-tool {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Блоки добавляет нижняя панель, а меню блока стоит справа, чтобы не закрывать начало следующей строки. */
+  .codex-editor .ce-toolbar__plus {
+    display: none;
+  }
+
+  .codex-editor .ce-toolbar__actions {
+    right: 0;
+    left: auto;
+    padding: 0;
+  }
+
+  .codex-editor .ce-toolbar__settings-btn {
+    border: 1px solid var(--be-border);
+    background: var(--be-surface);
+  }
+}

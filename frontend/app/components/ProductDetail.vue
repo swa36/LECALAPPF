@@ -186,6 +186,8 @@ useHead(() => productPageHead(props.detail, siteUrl))
       <h2 id="product-about-title">Описание</h2>
       <p class="product-description">{{ detail.description }}</p>
     </section>
+
+    <BlogProductArticles :slug="detail.slug" :generation-path="currentGeneration" />
   </article>
 </template>
 

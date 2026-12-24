@@ -379,6 +379,19 @@ python manage.py shell -c "from ozon.tasks import close_unknown_ozon_stocks; clo
 
 ---
 
+## Статьи
+
+### Удалить неиспользуемые фото статей
+
+```bash
+python manage.py shell -c "from blog.tasks import cleanup_article_images; print(cleanup_article_images())"
+```
+
+Сама запускается каждый день в 04:40. Удаляет фото, которых неделю нет ни в статье, ни в её правках.
+Всё о разделе — `docs/articles.md`.
+
+---
+
 ## Проверка состояния
 
 ```bash

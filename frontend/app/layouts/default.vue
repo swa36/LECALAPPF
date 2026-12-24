@@ -9,13 +9,14 @@ const { public: { yandexVerification, yandexMetrikaId } } = useRuntimeConfig()
 useHead({
   link: yandexMetrikaId ? [{ rel: 'preconnect', href: 'https://mc.yandex.ru' }] : [],
   meta: yandexVerification ? [{ name: 'yandex-verification', content: yandexVerification }] : [],
-  script: [{
+  // Только в HTML с сервера: после возврата из редактора высоту ставит сама шапка, а скрипт запретил бы CSP.
+  script: import.meta.server ? [{
     // Учитываем высоту фиксированной шапки сразу после разбора HTML.
     key: 'header-offset-init',
     tagPosition: 'bodyClose',
     innerHTML: '(function(){var h=document.querySelector(".storefront-header");' +
       'if(h)document.documentElement.style.setProperty("--app-header-height",h.offsetHeight+"px")})()',
-  }],
+  }] : [],
 })
 </script>
 

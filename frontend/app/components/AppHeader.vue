@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { useAuth } from '~/composables/useAuth'
-import { usePagesMenu } from '~/composables/usePagesMenu'
 import { SITE } from '~/utils/site'
 
 const props = defineProps<{ loadNavigation: boolean }>()
-const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
-const pages = computed(() => pagesRequest?.data.value ?? [])
+const { menu: pages, ready: pagesReady } = useInfoMenu(props.loadNavigation)
 const { me, loadSession } = useAuth()
 const { cart, load: loadCart, loadSession: loadCartSession } = useCart()
 const count = computed(() => cart.value?.count ?? 0)
@@ -74,7 +72,7 @@ onUnmounted(() => {
 })
 
 await Promise.all([
-  pagesRequest,
+  pagesReady,
   // При сбое API шапка всё равно показывает ссылку на вход.
   props.loadNavigation ? loadSession().catch(() => undefined) : undefined,
   props.loadNavigation ? loadCartSession() : undefined,
@@ -204,6 +202,7 @@ await Promise.all([
   display: none;
 }
 
+.top-link.router-link-exact-active,
 .top-link:hover,
 .phone-section a:hover {
   color: rgb(var(--v-theme-primary-darken));

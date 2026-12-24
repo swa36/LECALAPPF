@@ -5,6 +5,8 @@ export interface SeoFields {
   noindex?: boolean
 }
 
+export type OgType = 'website' | 'product' | 'article'
+
 export function absoluteSiteUrl(path: string, siteUrl: string): string {
   return siteUrl.replace(/\/+$/, '') + path
 }
@@ -30,7 +32,7 @@ export const DEFAULT_OG_IMAGE = '/og-default.jpg'
 export function pageSeo(
   seo: SeoFields & { image?: string | null },
   siteUrl: string,
-  ogType: 'website' | 'product' = 'website',
+  ogType: OgType = 'website',
 ) {
   const canonical = absoluteSiteUrl(seo.canonical, siteUrl)
 

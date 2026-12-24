@@ -484,6 +484,540 @@ paths:
                 type: object
                 additionalProperties: {}
           description: Ошибки по полям запроса.
+  /api/v1/blog/articles/:
+    get:
+      operationId: blog_articles_list
+      parameters:
+      - in: query
+        name: category
+        schema:
+          type: string
+        description: Slug вида лекал.
+      - in: query
+        name: make
+        schema:
+          type: string
+        description: Slug марки.
+      - in: query
+        name: page
+        schema:
+          type: integer
+          default: 1
+        description: Номер страницы.
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogFeed'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/articles/{slug}/:
+    get:
+      operationId: blog_articles_retrieve
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogArticle'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/editor/articles/:
+    get:
+      operationId: blog_editor_list
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BlogEditorRow'
+          description: ''
+    post:
+      operationId: blog_editor_create
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogEditorArticle'
+          description: ''
+  /api/v1/blog/editor/articles/{id}/:
+    get:
+      operationId: blog_editor_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogEditorArticle'
+          description: ''
+    patch:
+      operationId: blog_editor_save
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBlogDraft'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBlogDraft'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBlogDraft'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogEditorState'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+    delete:
+      operationId: blog_editor_delete
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/editor/articles/{id}/discard/:
+    post:
+      operationId: blog_editor_discard
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogEditorArticle'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/editor/articles/{id}/images/:
+    post:
+      operationId: blog_editor_upload
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BlogUpload'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogImage'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/editor/articles/{id}/preview/:
+    get:
+      operationId: blog_editor_preview
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogArticle'
+          description: ''
+  /api/v1/blog/editor/articles/{id}/publish/:
+    post:
+      operationId: blog_editor_publish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogEditorState'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/editor/articles/{id}/unpublish/:
+    post:
+      operationId: blog_editor_unpublish
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - blog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BlogRevision'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogEditorState'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/editor/cars/:
+    get:
+      operationId: blog_editor_cars
+      parameters:
+      - in: query
+        name: word
+        schema:
+          type: string
+        description: Что ищем.
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BlogOption'
+          description: ''
+  /api/v1/blog/editor/categories/:
+    get:
+      operationId: blog_editor_categories
+      parameters:
+      - in: query
+        name: word
+        schema:
+          type: string
+        description: Что ищем.
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BlogOption'
+          description: ''
+  /api/v1/blog/editor/coverage/:
+    post:
+      operationId: blog_editor_coverage
+      tags:
+      - blog
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlogLinks'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BlogLinks'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BlogLinks'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogCoverage'
+          description: ''
+  /api/v1/blog/editor/products/:
+    get:
+      operationId: blog_editor_products
+      parameters:
+      - in: query
+        name: word
+        schema:
+          type: string
+        description: Что ищем.
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BlogItem'
+          description: ''
+  /api/v1/blog/editor/video/:
+    get:
+      operationId: blog_editor_video
+      description: Правило, какие видео встраиваются, одно — на сервере.
+      parameters:
+      - in: query
+        name: url
+        schema:
+          type: string
+        description: Ссылка на ролик или код вставки.
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductVideo'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogError'
+          description: ''
+  /api/v1/blog/for-product/{slug}/:
+    get:
+      operationId: blog_for_product_list
+      parameters:
+      - in: query
+        name: car
+        schema:
+          type: string
+        description: 'Машина, на странице которой открыт товар: марка/модель/поколение.'
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BlogCard'
+          description: ''
+  /api/v1/blog/state/:
+    get:
+      operationId: blog_state
+      tags:
+      - blog
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogState'
+          description: ''
   /api/v1/cars/:
     get:
       operationId: cars_list
@@ -1772,6 +2306,556 @@ components:
       - link
       - subtitle
       - title
+    BlogArticle:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+        description:
+          type: string
+        cover:
+          allOf:
+          - $ref: '#/components/schemas/BlogImage'
+          nullable: true
+        id:
+          type: integer
+        cars:
+          type: array
+          items:
+            type: string
+          description: Марки, модели и поколения.
+        kinds:
+          type: array
+          items:
+            type: string
+          description: Виды лекал.
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogTag'
+        modified_at:
+          type: string
+          format: date-time
+          nullable: true
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogBlock'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogProduct'
+        related:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogCard'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - blocks
+      - cars
+      - cover
+      - description
+      - id
+      - kinds
+      - links
+      - modified_at
+      - products
+      - published_at
+      - related
+      - seo
+      - slug
+      - title
+    BlogBlock:
+      type: object
+      description: Заполнено только то поле, которое нужно блоку этого типа.
+      properties:
+        id:
+          type: string
+        type:
+          $ref: '#/components/schemas/TypeEnum'
+        text:
+          type: string
+          description: paragraph — HTML с a, b, i, br; header и warning — текст.
+        level:
+          type: integer
+        items:
+          type: array
+          items:
+            type: string
+        ordered:
+          type: boolean
+        start:
+          type: integer
+        photo:
+          $ref: '#/components/schemas/BlogPhoto'
+        video:
+          $ref: '#/components/schemas/ProductVideo'
+        product:
+          type: integer
+          description: id товара из products.
+      required:
+      - id
+      - type
+    BlogCard:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+        description:
+          type: string
+        cover:
+          allOf:
+          - $ref: '#/components/schemas/BlogImage'
+          nullable: true
+        id:
+          type: integer
+        cars:
+          type: array
+          items:
+            type: string
+          description: Марки, модели и поколения.
+        kinds:
+          type: array
+          items:
+            type: string
+          description: Виды лекал.
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - cars
+      - cover
+      - description
+      - id
+      - kinds
+      - published_at
+      - slug
+      - title
+    BlogCoverage:
+      type: object
+      properties:
+        count:
+          type: integer
+        direct:
+          type: integer
+        by_match:
+          type: integer
+        brand_only:
+          type: integer
+          description: Товары «на всю марку», которые статья про модель не заденет.
+      required:
+      - brand_only
+      - by_match
+      - count
+      - direct
+    BlogEditorArticle:
+      type: object
+      properties:
+        id:
+          type: integer
+        revision:
+          type: integer
+        published:
+          type: boolean
+        slug:
+          type: string
+          nullable: true
+        has_draft:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        title:
+          type: string
+        description:
+          type: string
+        cover:
+          type: integer
+          nullable: true
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogStoredBlock'
+        for_all:
+          type: boolean
+        makes:
+          type: array
+          items:
+            type: integer
+        car_models:
+          type: array
+          items:
+            type: integer
+        generations:
+          type: array
+          items:
+            type: integer
+        categories:
+          type: array
+          items:
+            type: integer
+        products:
+          type: array
+          items:
+            type: integer
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogOption'
+          description: Подписи выбранных привязок.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogItem'
+          description: Товары, выбранные и вставленные в текст.
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogImage'
+      required:
+      - blocks
+      - car_models
+      - categories
+      - cover
+      - description
+      - for_all
+      - generations
+      - has_draft
+      - id
+      - items
+      - makes
+      - options
+      - photos
+      - products
+      - published
+      - published_at
+      - revision
+      - slug
+      - title
+      - updated_at
+    BlogEditorRow:
+      type: object
+      properties:
+        id:
+          type: integer
+        revision:
+          type: integer
+        published:
+          type: boolean
+        slug:
+          type: string
+          nullable: true
+        has_draft:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        title:
+          type: string
+      required:
+      - has_draft
+      - id
+      - published
+      - published_at
+      - revision
+      - slug
+      - title
+      - updated_at
+    BlogEditorState:
+      type: object
+      properties:
+        id:
+          type: integer
+        revision:
+          type: integer
+        published:
+          type: boolean
+        slug:
+          type: string
+          nullable: true
+        has_draft:
+          type: boolean
+        updated_at:
+          type: string
+          format: date-time
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - has_draft
+      - id
+      - published
+      - published_at
+      - revision
+      - slug
+      - updated_at
+    BlogError:
+      type: object
+      properties:
+        detail:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+          description: Сообщения по полям.
+        revision:
+          type: integer
+        code:
+          type: string
+    BlogFacet:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+        count:
+          type: integer
+      required:
+      - count
+      - name
+      - slug
+    BlogFeed:
+      type: object
+      properties:
+        count:
+          type: integer
+        page:
+          type: integer
+        pages:
+          type: integer
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogCard'
+        makes:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogFacet'
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogFacet'
+        seo:
+          $ref: '#/components/schemas/Seo'
+      required:
+      - categories
+      - count
+      - makes
+      - page
+      - pages
+      - results
+      - seo
+    BlogImage:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+      required:
+      - height
+      - id
+      - url
+      - width
+    BlogItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        article:
+          type: string
+        path:
+          type: string
+        image:
+          type: string
+          nullable: true
+      required:
+      - article
+      - id
+      - image
+      - name
+      - path
+    BlogLatest:
+      type: object
+      properties:
+        slug:
+          type: string
+          pattern: ^[-a-zA-Z0-9_]+$
+        title:
+          type: string
+        description:
+          type: string
+        cover:
+          allOf:
+          - $ref: '#/components/schemas/BlogImage'
+          nullable: true
+      required:
+      - cover
+      - description
+      - slug
+      - title
+    BlogLinks:
+      type: object
+      properties:
+        for_all:
+          type: boolean
+        makes:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        car_models:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        generations:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        categories:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        products:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+    BlogOption:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/BlogOptionKindEnum'
+        id:
+          type: integer
+        label:
+          type: string
+      required:
+      - id
+      - kind
+      - label
+    BlogOptionKindEnum:
+      enum:
+      - makes
+      - car_models
+      - generations
+      - categories
+      type: string
+      description: |-
+        * `makes` - makes
+        * `car_models` - car_models
+        * `generations` - generations
+        * `categories` - categories
+    BlogPhoto:
+      type: object
+      properties:
+        image:
+          $ref: '#/components/schemas/BlogImage'
+        caption:
+          type: string
+      required:
+      - caption
+      - image
+    BlogProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        card:
+          $ref: '#/components/schemas/ProductCard'
+      required:
+      - card
+      - id
+    BlogRevision:
+      type: object
+      properties:
+        revision:
+          type: integer
+      required:
+      - revision
+    BlogState:
+      type: object
+      properties:
+        has_articles:
+          type: boolean
+        latest:
+          allOf:
+          - $ref: '#/components/schemas/BlogLatest'
+          nullable: true
+      required:
+      - has_articles
+      - latest
+    BlogStoredBlock:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        data:
+          type: object
+          additionalProperties: {}
+      required:
+      - data
+      - id
+      - type
+    BlogTag:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+          nullable: true
+      required:
+      - name
+      - path
+    BlogUpload:
+      type: object
+      properties:
+        image:
+          type: string
+          format: uri
+      required:
+      - image
     Calculate:
       type: object
       description: Город доставки в запросах витрины. Без страны — Россия, как до
@@ -2685,7 +3769,13 @@ components:
           readOnly: true
           description: 'Согласие на обработку данных по действующей политике уже дано:
             при заказе не спрашиваем.'
+        can_edit_articles:
+          type: boolean
+          readOnly: true
+          description: Показывать на сайте кнопки редактора статей. Право проверяет
+            каждый метод редактора.
       required:
+      - can_edit_articles
       - email
       - first_name
       - has_password
@@ -2910,6 +4000,54 @@ components:
       - new_password
       - token
       - uid
+    PatchedBlogDraft:
+      type: object
+      properties:
+        for_all:
+          type: boolean
+        makes:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        car_models:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        generations:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        categories:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        products:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 1000
+        revision:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        cover:
+          type: integer
+          nullable: true
+        blocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogStoredBlock'
     PatchedProfile:
       type: object
       properties:
@@ -3862,7 +5000,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SitemapEntry'
+        articles:
+          type: array
+          items:
+            $ref: '#/components/schemas/SitemapEntry'
       required:
+      - articles
       - cars
       - categories
       - links
@@ -4014,6 +5157,24 @@ components:
       - provider
       - provider_name
       - to_point
+    TypeEnum:
+      enum:
+      - paragraph
+      - header
+      - list
+      - photo
+      - video
+      - product
+      - warning
+      type: string
+      description: |-
+        * `paragraph` - paragraph
+        * `header` - header
+        * `list` - list
+        * `photo` - photo
+        * `video` - video
+        * `product` - product
+        * `warning` - warning
     VehicleSuggestion:
       type: object
       properties:

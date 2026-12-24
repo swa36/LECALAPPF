@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
-import { usePagesMenu } from '~/composables/usePagesMenu'
 import { SITE } from '~/utils/site'
 import { staticPagePath } from '~/utils/staticPages'
 
 const props = defineProps<{ loadNavigation: boolean }>()
-const pagesRequest = props.loadNavigation ? usePagesMenu() : undefined
+const { menu: pages, ready: pagesReady } = useInfoMenu(props.loadNavigation)
 const categoriesRequest = props.loadNavigation ? useCategoriesRoots() : undefined
-const pages = computed(() => pagesRequest?.data.value ?? [])
 const categories = computed(() => categoriesRequest?.data.value ?? [])
 
 const year = new Date().getFullYear()
 
 await Promise.all([
-  pagesRequest,
+  pagesReady,
   categoriesRequest && !categoriesRequest.data.value && !categoriesRequest.error.value
     ? categoriesRequest.execute()
     : undefined,

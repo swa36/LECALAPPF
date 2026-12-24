@@ -9,6 +9,9 @@ Nice=10
 ExecStartPre=/usr/bin/install -d -m 0700 /var/backups/lekala-daily
 WorkingDirectory=/var/backups
 ExecStart=/bin/bash -ec 'file=lekala-daily/lekalappf-$(date +%%F-%%H%%M%%S).dump; runuser -u postgres -- pg_dump -Fc lekalappf > "$file.part"; pg_restore --list "$file.part" >/dev/null; mv "$file.part" "$file"'
+# Фото статей есть только на сервере. Жёсткие ссылки не занимают места, пока оригинал на месте.
+ExecStart=/bin/bash -ec 'media=/opt/lekala-data/media/blog; [ -d "$media" ] || exit 0; dir=lekala-daily/blog-$(date +%%F-%%H%%M%%S); cp -al "$media" "$dir"; touch "$dir"'
 ExecStartPost=/usr/bin/find /var/backups/lekala-daily -maxdepth 1 -type f -name lekalappf-*.dump -mtime +13 -delete
+ExecStartPost=/usr/bin/find /var/backups/lekala-daily -maxdepth 1 -type d -name blog-* -mtime +13 -exec rm -rf {} +
 # Выполняется и после ошибки: недописанный дамп не должен занимать диск.
 ExecStopPost=/usr/bin/find /var/backups/lekala-daily -maxdepth 1 -type f -name lekalappf-*.dump.part -delete

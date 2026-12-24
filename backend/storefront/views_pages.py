@@ -8,6 +8,8 @@ from rest_framework import serializers
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from blog.models import Article
+from blog.payloads import FEED_PATH, article_path
 from catalog.models import Category
 from pages.models import Banner, StaticPage, is_banner_link_allowed
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, page_path, product_path
@@ -48,6 +50,7 @@ class SitemapSerializer(serializers.Serializer):
     products = serializers.ListField(child=serializers.CharField())
     links = SitemapEntrySerializer(many=True)
     pages = SitemapEntrySerializer(many=True)
+    articles = SitemapEntrySerializer(many=True)
 
 
 class PageMenuSerializer(serializers.ModelSerializer):
@@ -138,6 +141,14 @@ def _sitemap_cars_and_links(visible_fitments):
     return [{"path": path, "lastmod": _lastmod(moment)} for path, moment in cars.items()], links, linked_slugs
 
 
+def _sitemap_articles():
+    rows = list(Article.objects.published().values_list("slug", "modified_at"))
+    if not rows:
+        return []
+    feed = {"path": FEED_PATH, "lastmod": _lastmod(max(modified for _, modified in rows))}
+    return [feed, *({"path": article_path(slug), "lastmod": _lastmod(modified)} for slug, modified in rows)]
+
+
 @extend_schema(responses=SitemapSerializer)
 @api_view(["GET"])
 def sitemap(request):
@@ -160,6 +171,7 @@ def sitemap(request):
         "products": product_paths,
         "links": links,
         "pages": [{"path": page_path(page), "lastmod": _lastmod(page.updated_at)} for page in pages],
+        "articles": _sitemap_articles(),
     }
     return Response(SitemapSerializer(data).data)
 

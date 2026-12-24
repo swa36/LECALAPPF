@@ -11,6 +11,7 @@ const data = {
   links: [{ path: '/cars/aito/m5/i/film/', lastmod: null }],
   products: ['/product/film/'],
   pages: [{ path: '/info/about/', lastmod: null }],
+  articles: [{ path: '/blog/', lastmod: '2026-12-24' }],
 }
 
 test('Адрес из запроса используется только в режиме разработки', () => {
@@ -30,7 +31,7 @@ test('Карта сайта экранирует специальные симв
 
 test('Карта сайта сохраняет порядок разделов и удаляет повторы', () => {
   const xml = buildSitemapXml({ ...data, categories: ['/catalog/', ...data.categories], pages: [{ path: '/info/about/', lastmod: null }, { path: '/', lastmod: null }] }, siteUrl)
-  const paths = ['/', '/cars/', '/catalog/', ...data.categories, '/cars/aito/', '/cars/aito/m5/i/film/', ...data.products, '/info/about/']
+  const paths = ['/', '/cars/', '/catalog/', ...data.categories, '/cars/aito/', '/cars/aito/m5/i/film/', ...data.products, '/info/about/', '/blog/']
 
   assert.match(xml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9">/)
   assert.deepEqual(
@@ -71,7 +72,7 @@ const bots = [
   'meta-externalagent', 'meta-webindexer', 'Baiduspider', 'ElevenlabsCrawler', 'Reflectionbot', 'SashaLabBot',
   'VelenPublicWebCrawler', 'ShapBot', 'CogBot',
 ]
-const closed = ['/api/', '/search/', '/cart/', '/checkout/', '/pay/', '/account/', '/login/', '/register/', '/password-reset/']
+const closed = ['/api/', '/search/', '/cart/', '/checkout/', '/pay/', '/account/', '/login/', '/register/', '/password-reset/', '/blog/editor/']
 
 test('robots.txt закрывает ботов, служебные разделы и указывает абсолютный адрес карты сайта последней строкой', () => {
   assert.equal(buildRobots(siteUrl).trimEnd(), [

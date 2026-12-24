@@ -2,7 +2,7 @@ import type { Ref } from 'vue'
 import { toPageError } from '~/utils/apiError'
 import { apiDataKey } from '~/utils/apiPage'
 import { listQueryFromRoute } from '~/utils/listQuery'
-import { pageSeo, paginatedSeo, type SeoFields } from '~/utils/seo'
+import { pageSeo, paginatedSeo, type OgType, type SeoFields } from '~/utils/seo'
 import { usePageSeo } from '~/composables/usePageSeo'
 
 export async function useApiPage<T>(
@@ -11,7 +11,7 @@ export async function useApiPage<T>(
   { query, paginated = false, ogType }: {
     query?: () => Record<string, string | number | undefined>
     paginated?: boolean
-    ogType?: 'website' | 'product'
+    ogType?: OgType
   } = {},
 ): Promise<Ref<T | undefined>> {
   const nuxtApp = useNuxtApp()

@@ -23,6 +23,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from blog.access import can_manage
 from pages.models import StaticPage
 
 from .cart import guest_cart_token, merge_cart_token, merge_guest_cart
@@ -227,12 +228,18 @@ class MeSerializer(serializers.Serializer):
     personal_data_consent = serializers.SerializerMethodField(
         help_text="Согласие на обработку данных по действующей политике уже дано: при заказе не спрашиваем.",
     )
+    can_edit_articles = serializers.SerializerMethodField(
+        help_text="Показывать на сайте кнопки редактора статей. Право проверяет каждый метод редактора.",
+    )
 
     def get_has_password(self, user) -> bool:
         return user.has_usable_password()
 
     def get_personal_data_consent(self, user) -> bool:
         return has_personal_data_consent(user)
+
+    def get_can_edit_articles(self, user) -> bool:
+        return can_manage(user)
 
     def get_phone(self, user) -> str:
         return getattr(getattr(user, "customer", None), "phone", "")

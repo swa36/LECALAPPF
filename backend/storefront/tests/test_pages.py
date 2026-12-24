@@ -276,6 +276,7 @@ class HomeAndSitemapTests(TestCase):
                 {"path": "/cars/aito/m5/i/rear/", "lastmod": today},
             ],
             "pages": [{"path": "/info/dostavka/", "lastmod": today}],
+            "articles": [],
         })
 
     def test_sitemap_lastmod_aggregates_visible_links(self):

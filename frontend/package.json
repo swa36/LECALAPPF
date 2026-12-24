@@ -14,6 +14,9 @@
     "types": "openapi-typescript openapi/storefront.yaml -o app/types/api.d.ts"
   },
   "dependencies": {
+    "@editorjs/editorjs": "2.31.7",
+    "@editorjs/header": "2.8.9",
+    "@editorjs/list": "2.0.9",
     "@fontsource-variable/montserrat": "^5.3.1",
     "@mdi/font": "^7.4.47",
     "nuxt": "^4.6.3",

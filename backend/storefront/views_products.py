@@ -38,7 +38,7 @@ from vehicles.models import Applicability, CarModel, Generation, Make
 ORDERINGS = ("name", "price", "-price", "new")
 
 
-def _prepare_fitments(products):
+def prepare_fitments(products):
     # Один запрос на страницу, без загрузки фотографий и описаний связок.
     choices = {}
     rows = Applicability.objects.filter(product__in=products).values_list(
@@ -193,7 +193,7 @@ def product_list(request):
     products = [item.product for item in items] if card_serializer is LinkCardSerializer else items
     context = {"price_field": field, "card_media": card_media(products)}
     if not car_filter:
-        _prepare_fitments(products)
+        prepare_fitments(products)
     cards = card_serializer(items, many=True, context=context).data
     facets = ProductFacetsSerializer({"zones": zones}).data
     return paginator.get_paginated_response(cards, facets=facets)

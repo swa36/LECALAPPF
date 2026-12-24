@@ -40,7 +40,7 @@ def word_regex(word: str) -> str:
     return _literal_regex(stem(word))
 
 
-def _word_matches(patterns, fields):
+def word_matches(patterns, fields):
     criteria = Q()
     for pattern in patterns:
         matches = Q()
@@ -60,7 +60,7 @@ def _alias_slugs(word: str) -> list[str]:
     ]
 
 
-def _patterns_with_make_aliases(words: list[str]) -> list[str]:
+def patterns_with_make_aliases(words: list[str]) -> list[str]:
     """Русское название марки («тойоту») совпадает и с её латинским именем."""
     slugs_by_word = {word: _alias_slugs(word) for word in words}
     all_slugs = {slug for slugs in slugs_by_word.values() for slug in slugs}
@@ -77,7 +77,7 @@ def search_items(words: list[str], *, query: str | None = None) -> list[tuple[st
     if not words:
         return []
 
-    patterns = _patterns_with_make_aliases(words)
+    patterns = patterns_with_make_aliases(words)
     product_fields = ("article_1C", "code_1C", "category__name")
     link_fields = (
         "site_name", "generation__car_model__make__name", "generation__car_model__name",
@@ -86,11 +86,11 @@ def search_items(words: list[str], *, query: str | None = None) -> list[tuple[st
     )
     products = visible_products()
     links = (
-        visible_links(products).filter(_word_matches(patterns, link_fields)).order_by()
+        visible_links(products).filter(word_matches(patterns, link_fields)).order_by()
         .values_list("pk", "site_name", "product__article_1C")
     )
     standalone = (
-        products.filter(_word_matches(patterns, ("name", *product_fields)), applicability__isnull=True)
+        products.filter(word_matches(patterns, ("name", *product_fields)), applicability__isnull=True)
         .order_by()
         .values_list("pk", "name", "article_1C")
     )

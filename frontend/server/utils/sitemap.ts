@@ -34,6 +34,7 @@ const blockedBots = [
 
 const closedPaths = [
   '/api/', '/search/', '/cart/', '/checkout/', '/pay/', '/account/', '/login/', '/register/', '/password-reset/',
+  '/blog/editor/',
 ]
 
 export function buildSitemapXml(data: components['schemas']['Sitemap'], siteUrl: string): string {
@@ -41,7 +42,7 @@ export function buildSitemapXml(data: components['schemas']['Sitemap'], siteUrl:
   const entries = new Map<string, string | null>()
   for (const item of [
     '/', '/cars/', '/catalog/',
-    ...data.categories, ...data.cars, ...data.links, ...data.products, ...data.pages,
+    ...data.categories, ...data.cars, ...data.links, ...data.products, ...data.pages, ...data.articles,
   ]) {
     const { path, lastmod } = toEntry(item)
     const known = entries.get(path)

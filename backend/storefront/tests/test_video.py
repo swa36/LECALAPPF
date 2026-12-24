@@ -56,3 +56,14 @@ class VideoSourceTests(SimpleTestCase):
 
     def test_value_is_trimmed(self):
         self.assertEqual(video_source(" https://youtu.be/G8xaI99OW4Y\t", "Видео")["url"], "https://youtu.be/G8xaI99OW4Y")
+
+    def test_addresses_from_embed_code(self):
+        self.assertSource(
+            "https://vk.com/video_ext.php?oid=-12&id=34&hash=ab12",
+            "embed", "VK Видео", "https://vkvideo.ru/video_ext.php?oid=-12&id=34&hd=2&hash=ab12",
+        )
+        self.assertSource("https://vk.com/video_ext.php?oid=x&id=34", "link", "VK Видео", None)
+        self.assertSource(
+            "https://www.youtube-nocookie.com/embed/G8xaI99OW4Y",
+            "embed", "YouTube", "https://www.youtube-nocookie.com/embed/G8xaI99OW4Y",
+        )

@@ -9,6 +9,9 @@ type ApiRequestOptions = {
   body?: object | string
   /** Без повтора: когда ответ об ошибке уже окончательный (сервер сам ждал внешнюю службу). */
   noRetry?: boolean
+  /** Своё время ожидания, мс: загрузка фото дольше обычного запроса, блок-дополнение ждать не стоит. */
+  timeout?: number
+  signal?: AbortSignal
 }
 
 export function useStorefrontApi() {
@@ -25,7 +28,9 @@ export function useStorefrontApi() {
     }
   }
 
-  function request<T>(path: string, { method = 'GET', query, body, noRetry = false }: ApiRequestOptions = {}): Promise<T> {
+  function request<T>(path: string, {
+    method = 'GET', query, body, noRetry = false, timeout, signal,
+  }: ApiRequestOptions = {}): Promise<T> {
     const params = Object.fromEntries(
       Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
     )
@@ -37,7 +42,8 @@ export function useStorefrontApi() {
       query: params,
       credentials: import.meta.client ? 'include' : undefined,
       headers: import.meta.client && method !== 'GET' ? csrfHeader(document.cookie) : requestHeaders,
-      timeout: import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client,
+      signal,
+      timeout: timeout ?? (import.meta.server ? API_TIMEOUT_MS.server : API_TIMEOUT_MS.client),
       retry: import.meta.client && method === 'GET' && !noRetry ? API_RETRY.client : API_RETRY.server,
     }) as Promise<T>
 

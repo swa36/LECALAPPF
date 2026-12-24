@@ -14,7 +14,7 @@
 | `/opt/lekala-data/legacy` | архив: старые файлы `src/WBData`, `src/OzonData`, логи до Docker |
 | `/var/cache/lekala-thumbs` | кеш nginx уменьшенных WebP фото (до 2 ГБ, можно удалить — соберётся заново) |
 | `/var/backups/lekala` | дампы базы (`deploy.sh` снимает перед каждой выкладкой, хранит 10) |
-| `/var/backups/lekala-daily` | ежедневный дамп в 03:15, хранение 14 дней, доступ только у root |
+| `/var/backups/lekala-daily` | ежедневно в 03:15 дамп базы и папка `blog-<дата>` с фото статей, хранение 14 дней, доступ только у root |
 | `/etc/lekala/backend.env` | секреты Django (в контейнере — `lekala_ppf/.env`, только чтение) |
 | `/etc/lekala/frontend.env` | переменные Nuxt (`NUXT_PUBLIC_SITE_URL` и др.) |
 
@@ -39,10 +39,13 @@
 Юниты из `deploy/systemd` устанавливаются в `/etc/systemd/system` отдельно от deploy.sh.
 После изменения файлов проверьте `systemd-analyze verify`, выполните `systemctl daemon-reload`,
 затем `systemctl enable --now lekala-backup.timer lekala-watch.timer`.
+Первая выкладка раздела «Статьи» — `docs/articles.md`.
 Проверка каждые пять минут ожидает 200 от витрины lekalappf.ru и 200 у входа в админку по секретному адресу, работающие сервисы, минимум 2 ГиБ свободного
 места, свежий ежедневный дамп и отсутствие оплат, ожидающих 1С более 15 минут.
 Ошибки видны в `systemctl --failed` и `journalctl -u lekala-watch -u lekala-backup`.
 Для внешнего оповещения подключите наблюдение за этими юнитами с другого хоста.
+Фото статей (`/opt/lekala-data/media/blog`) копируются жёсткими ссылками: это защита от удаления, но не от потери диска.
+Вернуть их: `cp -a /var/backups/lekala-daily/blog-<дата>/. /opt/lekala-data/media/blog/`.
 Дампы на хосте недоступны из контейнеров. Для восстановления после потери диска нужны
 копии БД и media вне этого сервера.
 

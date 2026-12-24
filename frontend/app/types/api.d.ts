@@ -234,6 +234,263 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/blog/articles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_articles_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/articles/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_articles_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_editor_list"];
+        put?: never;
+        post: operations["blog_editor_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_editor_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["blog_editor_delete"];
+        options?: never;
+        head?: never;
+        patch: operations["blog_editor_save"];
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/{id}/discard/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["blog_editor_discard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/{id}/images/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["blog_editor_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/{id}/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_editor_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/{id}/publish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["blog_editor_publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/articles/{id}/unpublish/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["blog_editor_unpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/cars/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_editor_cars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_editor_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/coverage/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["blog_editor_coverage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/products/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_editor_products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/editor/video/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Правило, какие видео встраиваются, одно — на сервере. */
+        get: operations["blog_editor_video"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/for-product/{slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_for_product_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/blog/state/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["blog_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cars/": {
         parameters: {
             query?: never;
@@ -817,6 +1074,203 @@ export interface components {
             readonly image: string | null;
             readonly link: string | null;
         };
+        BlogArticle: {
+            slug: string;
+            title: string;
+            description: string;
+            cover: components["schemas"]["BlogImage"] | null;
+            id: number;
+            /** @description Марки, модели и поколения. */
+            cars: string[];
+            /** @description Виды лекал. */
+            kinds: string[];
+            /** Format: date-time */
+            published_at: string | null;
+            links: components["schemas"]["BlogTag"][];
+            /** Format: date-time */
+            modified_at: string | null;
+            blocks: components["schemas"]["BlogBlock"][];
+            products: components["schemas"]["BlogProduct"][];
+            related: components["schemas"]["BlogCard"][];
+            seo: components["schemas"]["Seo"];
+        };
+        /** @description Заполнено только то поле, которое нужно блоку этого типа. */
+        BlogBlock: {
+            id: string;
+            type: components["schemas"]["TypeEnum"];
+            /** @description paragraph — HTML с a, b, i, br; header и warning — текст. */
+            text?: string;
+            level?: number;
+            items?: string[];
+            ordered?: boolean;
+            start?: number;
+            photo?: components["schemas"]["BlogPhoto"];
+            video?: components["schemas"]["ProductVideo"];
+            /** @description id товара из products. */
+            product?: number;
+        };
+        BlogCard: {
+            slug: string;
+            title: string;
+            description: string;
+            cover: components["schemas"]["BlogImage"] | null;
+            id: number;
+            /** @description Марки, модели и поколения. */
+            cars: string[];
+            /** @description Виды лекал. */
+            kinds: string[];
+            /** Format: date-time */
+            published_at: string | null;
+        };
+        BlogCoverage: {
+            count: number;
+            direct: number;
+            by_match: number;
+            /** @description Товары «на всю марку», которые статья про модель не заденет. */
+            brand_only: number;
+        };
+        BlogEditorArticle: {
+            id: number;
+            revision: number;
+            published: boolean;
+            slug: string | null;
+            has_draft: boolean;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            published_at: string | null;
+            title: string;
+            description: string;
+            cover: number | null;
+            blocks: components["schemas"]["BlogStoredBlock"][];
+            for_all: boolean;
+            makes: number[];
+            car_models: number[];
+            generations: number[];
+            categories: number[];
+            products: number[];
+            /** @description Подписи выбранных привязок. */
+            options: components["schemas"]["BlogOption"][];
+            /** @description Товары, выбранные и вставленные в текст. */
+            items: components["schemas"]["BlogItem"][];
+            photos: components["schemas"]["BlogImage"][];
+        };
+        BlogEditorRow: {
+            id: number;
+            revision: number;
+            published: boolean;
+            slug: string | null;
+            has_draft: boolean;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            published_at: string | null;
+            title: string;
+        };
+        BlogEditorState: {
+            id: number;
+            revision: number;
+            published: boolean;
+            slug: string | null;
+            has_draft: boolean;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: date-time */
+            published_at: string | null;
+        };
+        BlogError: {
+            detail?: string;
+            /** @description Сообщения по полям. */
+            errors?: {
+                [key: string]: string;
+            };
+            revision?: number;
+            code?: string;
+        };
+        BlogFacet: {
+            slug: string;
+            name: string;
+            count: number;
+        };
+        BlogFeed: {
+            count: number;
+            page: number;
+            pages: number;
+            results: components["schemas"]["BlogCard"][];
+            makes: components["schemas"]["BlogFacet"][];
+            categories: components["schemas"]["BlogFacet"][];
+            seo: components["schemas"]["Seo"];
+        };
+        BlogImage: {
+            id: number;
+            url: string;
+            width: number;
+            height: number;
+        };
+        BlogItem: {
+            id: number;
+            name: string;
+            article: string;
+            path: string;
+            image: string | null;
+        };
+        BlogLatest: {
+            slug: string;
+            title: string;
+            description: string;
+            cover: components["schemas"]["BlogImage"] | null;
+        };
+        BlogLinks: {
+            for_all?: boolean;
+            makes?: number[];
+            car_models?: number[];
+            generations?: number[];
+            categories?: number[];
+            products?: number[];
+        };
+        BlogOption: {
+            kind: components["schemas"]["BlogOptionKindEnum"];
+            id: number;
+            label: string;
+        };
+        /**
+         * @description * `makes` - makes
+         *     * `car_models` - car_models
+         *     * `generations` - generations
+         *     * `categories` - categories
+         * @enum {string}
+         */
+        BlogOptionKindEnum: "makes" | "car_models" | "generations" | "categories";
+        BlogPhoto: {
+            image: components["schemas"]["BlogImage"];
+            caption: string;
+        };
+        BlogProduct: {
+            id: number;
+            card: components["schemas"]["ProductCard"];
+        };
+        BlogRevision: {
+            revision: number;
+        };
+        BlogState: {
+            has_articles: boolean;
+            latest: components["schemas"]["BlogLatest"] | null;
+        };
+        BlogStoredBlock: {
+            id: string;
+            type: string;
+            data: {
+                [key: string]: unknown;
+            };
+        };
+        BlogTag: {
+            name: string;
+            path: string | null;
+        };
+        BlogUpload: {
+            /** Format: uri */
+            image: string;
+        };
         /** @description Город доставки в запросах витрины. Без страны — Россия, как до появления КЗ и РБ. */
         Calculate: {
             /**
@@ -1159,6 +1613,8 @@ export interface components {
             readonly has_password: boolean;
             /** @description Согласие на обработку данных по действующей политике уже дано: при заказе не спрашиваем. */
             readonly personal_data_consent: boolean;
+            /** @description Показывать на сайте кнопки редактора статей. Право проверяет каждый метод редактора. */
+            readonly can_edit_articles: boolean;
         };
         /**
          * @description * `pickup` - Самовывоз
@@ -1258,6 +1714,19 @@ export interface components {
              * @description Гостевая корзина из ссылки в письме — переносится в корзину покупателя.
              */
             cart?: string | null;
+        };
+        PatchedBlogDraft: {
+            for_all?: boolean;
+            makes?: number[];
+            car_models?: number[];
+            generations?: number[];
+            categories?: number[];
+            products?: number[];
+            revision?: number;
+            title?: string;
+            description?: string;
+            cover?: number | null;
+            blocks?: components["schemas"]["BlogStoredBlock"][];
         };
         PatchedProfile: {
             first_name?: string;
@@ -1616,6 +2085,7 @@ export interface components {
             products: string[];
             links: components["schemas"]["SitemapEntry"][];
             pages: components["schemas"]["SitemapEntry"][];
+            articles: components["schemas"]["SitemapEntry"][];
         };
         SitemapEntry: {
             path: string;
@@ -1678,6 +2148,17 @@ export interface components {
             days_max: number | null;
             to_point: boolean;
         };
+        /**
+         * @description * `paragraph` - paragraph
+         *     * `header` - header
+         *     * `list` - list
+         *     * `photo` - photo
+         *     * `video` - video
+         *     * `product` - product
+         *     * `warning` - warning
+         * @enum {string}
+         */
+        TypeEnum: "paragraph" | "header" | "list" | "photo" | "video" | "product" | "warning";
         VehicleSuggestion: {
             name: string;
             path: string;
@@ -2269,6 +2750,558 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    blog_articles_list: {
+        parameters: {
+            query?: {
+                /** @description Slug вида лекал. */
+                category?: string;
+                /** @description Slug марки. */
+                make?: string;
+                /** @description Номер страницы. */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogFeed"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_articles_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogArticle"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorRow"][];
+                };
+            };
+        };
+    };
+    blog_editor_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorArticle"];
+                };
+            };
+        };
+    };
+    blog_editor_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorArticle"];
+                };
+            };
+        };
+    };
+    blog_editor_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlogRevision"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_save: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBlogDraft"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBlogDraft"];
+                "multipart/form-data": components["schemas"]["PatchedBlogDraft"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlogRevision"];
+                "application/x-www-form-urlencoded": components["schemas"]["BlogRevision"];
+                "multipart/form-data": components["schemas"]["BlogRevision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorArticle"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["BlogUpload"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogImage"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogArticle"];
+                };
+            };
+        };
+    };
+    blog_editor_publish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlogRevision"];
+                "application/x-www-form-urlencoded": components["schemas"]["BlogRevision"];
+                "multipart/form-data": components["schemas"]["BlogRevision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_unpublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlogRevision"];
+                "application/x-www-form-urlencoded": components["schemas"]["BlogRevision"];
+                "multipart/form-data": components["schemas"]["BlogRevision"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogEditorState"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_editor_cars: {
+        parameters: {
+            query?: {
+                /** @description Что ищем. */
+                word?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogOption"][];
+                };
+            };
+        };
+    };
+    blog_editor_categories: {
+        parameters: {
+            query?: {
+                /** @description Что ищем. */
+                word?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogOption"][];
+                };
+            };
+        };
+    };
+    blog_editor_coverage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BlogLinks"];
+                "application/x-www-form-urlencoded": components["schemas"]["BlogLinks"];
+                "multipart/form-data": components["schemas"]["BlogLinks"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogCoverage"];
+                };
+            };
+        };
+    };
+    blog_editor_products: {
+        parameters: {
+            query?: {
+                /** @description Что ищем. */
+                word?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogItem"][];
+                };
+            };
+        };
+    };
+    blog_editor_video: {
+        parameters: {
+            query?: {
+                /** @description Ссылка на ролик или код вставки. */
+                url?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductVideo"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogError"];
+                };
+            };
+        };
+    };
+    blog_for_product_list: {
+        parameters: {
+            query?: {
+                /** @description Машина, на странице которой открыт товар: марка/модель/поколение. */
+                car?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogCard"][];
+                };
+            };
+        };
+    };
+    blog_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlogState"];
                 };
             };
         };

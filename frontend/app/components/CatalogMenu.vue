@@ -12,7 +12,7 @@ type ModelRequest =
   | { status: 'pending' | 'error' }
   | { status: 'success', models: MakeDetail['models'] }
 
-defineProps<{ pages: components['schemas']['PageMenu'][] }>()
+defineProps<{ pages: { title: string, path: string }[] }>()
 const open = defineModel<boolean>({ required: true })
 
 const api = useStorefrontApi()

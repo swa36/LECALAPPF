@@ -25,6 +25,7 @@ const benefits = [
 const api = useStorefrontApi()
 const homeRequest = useApiPage<Home>('home', '/api/v1/home/')
 const categoryRequest = useCategoriesRoots()
+const blogRequest = useBlogState()
 const newProductsRequest = useAsyncData('home-new-products', () => {
   return api.get<ProductList>('/api/v1/products/', newProductsQuery(1))
 })
@@ -38,6 +39,7 @@ const [home] = await Promise.all([
   homeRequest,
   newProductsRequest,
   aboutRequest,
+  blogRequest,
   needsCategories ? categoryRequest.execute() : undefined,
 ])
 
@@ -91,6 +93,8 @@ function categoryIcon(name: string) {
     </section>
 
     <NewProducts v-if="newProducts?.results.length" :initial="newProducts" />
+
+    <BlogHomeTile v-if="blogRequest.data.value?.latest" :article="blogRequest.data.value.latest" />
 
     <section v-if="categories?.length" aria-labelledby="home-catalog-title">
       <h2 id="home-catalog-title">Каталог</h2>

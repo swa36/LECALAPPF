@@ -41,7 +41,15 @@ def _rutube(parts) -> str | None:
 
 
 def _vk(parts) -> str | None:
-    match = _VK.search(parts.path) or _VK.search(" ".join(parse_qs(parts.query).get("z", [])))
+    query = parse_qs(parts.query)
+    if parts.path == "/video_ext.php":
+        # Адрес из кода вставки. Без hash ролик «по ссылке» не откроется.
+        owner, video, key = (query.get(name, [""])[0] for name in ("oid", "id", "hash"))
+        if not re.fullmatch(r"-?\d+", owner) or not re.fullmatch(r"\d+", video):
+            return None
+        tail = f"&{urlencode({'hash': key})}" if key else ""
+        return f"https://vkvideo.ru/video_ext.php?oid={owner}&id={video}&hd=2{tail}"
+    match = _VK.search(parts.path) or _VK.search(" ".join(query.get("z", [])))
     if not match:
         return None
     return f"https://vkvideo.ru/video_ext.php?oid={match.group(1)}&id={match.group(2)}&hd=2"
@@ -68,7 +76,7 @@ def video_source(value: str | None, title: str) -> dict | None:
         provider, src = "Rutube", _rutube(parts)
     elif host in ("vk.com", "vkvideo.ru", "vk.ru"):
         provider, src = "VK Видео", _vk(parts)
-    elif host in ("youtube.com", "youtu.be"):
+    elif host in ("youtube.com", "youtube-nocookie.com", "youtu.be"):
         provider, src = "YouTube", _youtube(parts, host)
     else:
         provider, src = _HOST_NAMES.get(host, host), None

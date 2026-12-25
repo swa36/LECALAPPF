@@ -19,6 +19,8 @@ MAX_PHOTOS = 100
 MAX_BYTES = 500 * 1024
 
 BLOCK_ID = re.compile(r"[A-Za-z0-9_-]{1,32}")
+# NUL и половину эмодзи PostgreSQL не принимает: автосохранение повторяло бы такую запись без конца.
+UNSTORABLE = re.compile("[\0\ud800-\udfff]")
 IFRAME_SRC = re.compile(r"""<iframe\b[^>]*?\ssrc\s*=\s*["']([^"']+)""", re.IGNORECASE)
 
 
@@ -30,20 +32,24 @@ def site_host():
     return (urlsplit(settings.SITE_URL).hostname or "").removeprefix("www.")
 
 
+def storable(value):
+    return UNSTORABLE.sub("", str(value or ""))
+
+
 def plain(value, limit):
     """Однострочный текст без разметки: на странице его экранирует Vue."""
-    return " ".join(str(value or "").split())[:limit].strip()
+    return " ".join(storable(value).split())[:limit].strip()
 
 
 def rich(value):
-    html = sanitize_inline_html(value, site_host())
+    html = sanitize_inline_html(storable(value), site_host())
     # «<b> </b>» и «<br>» — пустой абзац, хотя строка и непустая.
     return html if text_only(html) else ""
 
 
 def article_video(value):
     """Видео по ссылке или коду вставки; None — площадка не встраивается на сайт."""
-    value = str(value or "").strip()[:2000]
+    value = storable(value).strip()[:2000]
     frame = IFRAME_SRC.search(value)
     if frame:
         value = unescape(frame[1])
@@ -132,7 +138,7 @@ def clean_blocks(raw, image_ids):
         raise BlocksError("Содержимое статьи повреждено.")
     if len(raw) > MAX_BLOCKS:
         raise BlocksError(f"В статье больше {MAX_BLOCKS} блоков. Разделите её на две.")
-    if len(json.dumps(raw, ensure_ascii=False).encode()) > MAX_BYTES:
+    if len(json.dumps(raw, ensure_ascii=False).encode(errors="replace")) > MAX_BYTES:
         raise BlocksError("Статья слишком большая. Разделите её на две.")
 
     result, used = [], set()

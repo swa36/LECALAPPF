@@ -1139,6 +1139,8 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             published_at: string | null;
+            /** Format: date-time */
+            modified_at: string | null;
             title: string;
             description: string;
             cover: number | null;
@@ -1165,6 +1167,8 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             published_at: string | null;
+            /** Format: date-time */
+            modified_at: string | null;
             title: string;
         };
         BlogEditorState: {
@@ -1177,6 +1181,8 @@ export interface components {
             updated_at: string;
             /** Format: date-time */
             published_at: string | null;
+            /** Format: date-time */
+            modified_at: string | null;
         };
         BlogError: {
             detail?: string;

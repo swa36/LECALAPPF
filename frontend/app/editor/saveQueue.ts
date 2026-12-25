@@ -75,20 +75,30 @@ export function createSaveQueue({
     },
     /**
      * Сохранить всё и выполнить действие, меняющее номер правки (публикация): автосохранение ждёт его,
-     * иначе ушло бы со старым номером.
+     * иначе ушло бы со старым номером. Исход действия — тоже ответ на вопрос, пускает ли нас сервер.
      */
     async exclusive<T>(action: () => Promise<T>): Promise<T> {
       await flush()
       const current = Promise.resolve().then(action)
       running = current
+      let outcome: SaveStatus | undefined = 'saved'
       try {
         return await current
+      } catch (error) {
+        const kind = classify(error)
+        if (kind === 'network') outcome = undefined
+        // invalid: действие отклонено, но сами правки уже сохранены.
+        else if (kind !== 'invalid') {
+          outcome = kind
+          stopped = stopped || kind !== 'denied'
+        }
+        throw error
       } finally {
         running = null
         if (dirty && !stopped) {
           onStatus('pending')
           schedule(delay)
-        }
+        } else if (outcome) onStatus(outcome)
       }
     },
     hasUnsaved: () => dirty || Boolean(running),

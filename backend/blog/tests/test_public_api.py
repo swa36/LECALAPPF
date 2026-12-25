@@ -2,8 +2,8 @@ from django.contrib.auth.models import User
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from blog import publishing
-from catalog.models import Prices
+from blog import labels, publishing
+from catalog.models import Category, Prices, Product
 from shop.models import Customer
 from storefront.paths import category_path
 from storefront.tests import factories
@@ -67,6 +67,17 @@ class PublicTests(CatalogCase):
         self.assertEqual(self.get(path)["products"][0]["card"]["price"], 300)
         self.assertIn("Cookie", self.client.get(ROOT + path)["Vary"])
 
+    def test_kind_without_products_has_no_link(self):
+        # Страница такого раздела отвечает 404.
+        live = self.publish(categories=[self.salon.pk, self.edge.pk, self.glass.pk])
+        Category.objects.filter(pk=self.salon.pk).update(show_on_site=False)
+        Product.objects.filter(pk=self.screen.pk).update(is_archive=True)
+        links = {link["name"]: link["path"] for link in self.get(f"articles/{live.slug}/")["links"]}
+        self.assertEqual(
+            [links[labels.kind_name(kind.slug, kind.name)] for kind in (self.salon, self.edge, self.glass)],
+            [None, category_path(self.edge), None],
+        )
+
     def test_product_block(self):
         article = self.publish(makes=[self.bmw.pk])
         for product in (self.linked, self.brand_edge, self.screen):
@@ -114,6 +125,14 @@ class PublicTests(CatalogCase):
         for _ in range(3):
             self.publish(generations=[self.generation.pk], categories=[self.salon.pk])
         self.assertEqual(queries(), count)
+
+    def test_feed_does_not_read_article_text(self):
+        self.publish()
+        with CaptureQueriesContext(connection) as context:
+            self.get("articles/")
+        sql = " ".join(query["sql"] for query in context)
+        for column in ("blocks", "draft"):
+            self.assertNotIn(f'"blog_article"."{column}"', sql)
 
     def test_article_queries_do_not_grow(self):
         def queries(products):

@@ -105,6 +105,7 @@ class BlogEditorStateSerializer(serializers.Serializer):
     has_draft = serializers.BooleanField()
     updated_at = serializers.DateTimeField()
     published_at = serializers.DateTimeField(allow_null=True)
+    modified_at = serializers.DateTimeField(allow_null=True)
 
 
 class BlogEditorRowSerializer(BlogEditorStateSerializer):

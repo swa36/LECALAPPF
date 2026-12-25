@@ -114,10 +114,12 @@ class CleanupTests(BlogTestCase):
         )
 
         self.assertEqual(cleanup_article_images(), 0)
-        Article.objects.filter(pk=article.pk).update(
-            updated_at=timezone.now() - timedelta(days=1)
-        )
-        self.assertEqual(cleanup_article_images(), 1)
+        # Из статьи фото могли убрать только что: неделя идёт и от последней правки.
+        for days, removed in ((6, 0), (8, 1)):
+            Article.objects.filter(pk=article.pk).update(
+                updated_at=timezone.now() - timedelta(days=days)
+            )
+            self.assertEqual(cleanup_article_images(), removed)
         self.assertEqual(
             set(ArticleImage.objects.values_list("pk", flat=True)),
             {article.cover_id, live.pk, drafted.pk, draft_cover.pk, fresh.pk},

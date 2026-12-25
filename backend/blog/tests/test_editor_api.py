@@ -1,3 +1,5 @@
+import json
+
 from django.contrib.auth.models import User
 from django_celery_beat.models import PeriodicTask
 from rest_framework.test import APIClient
@@ -90,6 +92,19 @@ class EditorTests(CatalogCase):
         self.assertIn("video", self.call("get", "video/?url=https://dzen.ru/a", status=400)["errors"])
         self.call("get", "articles/999999/", status=404)
 
+    def test_broken_characters_do_not_stop_autosave(self):
+        article = self.make_article()
+        block = {"id": "t", "type": "paragraph", "data": {"text": "Те\0кст\ud83d"}}
+        response = self.client.patch(
+            f"{ROOT}articles/{article.pk}/",
+            json.dumps({"revision": article.revision, "title": "За\0головок\ud83d", "blocks": [block]}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        article.refresh_from_db()
+        self.assertEqual(article.draft["title"], "Заголовок")
+        self.assertEqual(article.draft["blocks"][0]["data"]["text"], "Текст")
+
     def test_archived_product_can_be_removed_by_editor(self):
         article = self.publish(blocks=[TEXT, product_block(self.archived)])
         self.assertEqual(self.call("get", f"articles/{article.pk}/")["items"][0]["id"], self.archived.pk)
@@ -136,6 +151,11 @@ class EditorTests(CatalogCase):
         restored = self.call("post", url + "discard/", {"revision": edited["revision"]})
         self.assertEqual(restored["title"], "Статья")
         self.assertFalse(restored["has_draft"])
+        # По дате изменения редактор отличает публикацию от отмены правок, если ответ потерялся.
+        self.assertEqual(restored["modified_at"], edited["modified_at"])
+        edited = self.call("patch", url, {"revision": restored["revision"], "title": "Правка"})
+        published = self.call("post", url + "publish/", {"revision": edited["revision"]})
+        self.assertGreater(published["modified_at"], edited["modified_at"])
 
     def test_cleanup_is_scheduled(self):
         self.assertTrue(PeriodicTask.objects.get(task="blog.cleanup_article_images").enabled)

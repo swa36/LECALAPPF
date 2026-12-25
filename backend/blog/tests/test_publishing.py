@@ -33,7 +33,9 @@ class PublishingTests(CatalogCase):
     def test_slug(self):
         self.assertEqual(self.publish(title="Как клеить кромку").slug, "kak-kleit-kromku")
         self.assertEqual(self.publish(title="Как клеить кромку").slug, "kak-kleit-kromku-2")
-        self.assertNotEqual(self.publish(title="Editor").slug, "editor")
+        for title in ("Editor", "Editor!", "Эдитор"):
+            with self.subTest(title=title):
+                self.assertRegex(self.publish(title=title).slug, r"^statya-editor(-\d)?$")
         article = self.publish(title="!!!")
         self.assertEqual(article.slug, f"statya-{article.pk}")
 

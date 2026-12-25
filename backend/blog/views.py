@@ -67,9 +67,9 @@ class ArticleListView(PublicView):
 
         published = Article.objects.published()
         paginator = FeedPagination()
-        page = paginator.paginate_queryset(by_category(by_make(published)), request)
+        page = paginator.paginate_queryset(by_category(by_make(published)).values_list("pk", flat=True), request)
         return paginator.get_paginated_response(
-            payloads.cards(Article.objects.filter(pk__in=[article.pk for article in page])),
+            payloads.cards(Article.objects.filter(pk__in=page)),
             **payloads.facets(published, by_make, by_category),
             seo={
                 "title": FEED_TITLE,

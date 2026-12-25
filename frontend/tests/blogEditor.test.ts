@@ -7,6 +7,7 @@ import { setImmediate } from 'node:timers'
 import { coverageLinks, fromEditor, htmlToText, toEditor } from '../app/editor/blocks.ts'
 import { createDraftPatch } from '../app/editor/draftPatch.ts'
 import { errorKind, errorText, fieldErrors } from '../app/editor/errors.ts'
+import { createLostAnswer } from '../app/editor/lostAnswer.ts'
 import { createSaveQueue, type SaveStatus } from '../app/editor/saveQueue.ts'
 import type { ArticleLinks, StoredBlock } from '../app/editor/types.ts'
 
@@ -220,4 +221,99 @@ test('Настоящий конфликт при повторе не зацик�
   await assert.rejects(attempt('второй'), /409/)
   await assert.rejects(attempt('третий'), /409/)
   assert.deepEqual(sent, ['первый', 'первый', 'третий'])
+})
+
+test('Вход истёк на публикации: статус снимается первым же удачным действием', async (context) => {
+  const { queue, statuses } = setup(context, { classify: errorKind, save: async () => {} })
+  await assert.rejects(queue.exclusive(async () => { throw failure(401) }))
+  assert.equal(statuses.at(-1), 'denied')
+  assert.equal(queue.hasUnsaved(), false)
+  await assert.rejects(queue.exclusive(async () => { throw new Error('offline') }))
+  assert.equal(statuses.at(-1), 'denied')
+  await queue.exclusive(async () => 'вход есть')
+  assert.equal(statuses.at(-1), 'saved')
+})
+
+test('Конфликт на публикации останавливает автосохранение, отказ в публикации — нет', async (context) => {
+  let saves = 0
+  const { queue, statuses, wait } = setup(context, { classify: errorKind, save: async () => { saves++ } })
+  await assert.rejects(queue.exclusive(async () => { throw failure(400) }))
+  assert.equal(statuses.at(-1), 'saved')
+  queue.change()
+  await wait(2000)
+  assert.equal(saves, 1)
+  await assert.rejects(queue.exclusive(async () => { throw failure(409) }))
+  assert.equal(statuses.at(-1), 'conflict')
+  queue.change()
+  await wait(60_000)
+  assert.equal(saves, 1)
+})
+
+const LIVE = { revision: 5, published: true, has_draft: true, modified_at: '1' }
+const PUBLISHED = { revision: 6, published: true, has_draft: false, modified_at: '2' }
+const DISCARDED = { ...PUBLISHED, modified_at: '1' }
+
+/** after — статья на сервере после запроса; offline — сколько следующих чтений оборвётся. */
+function lostServer(after: typeof LIVE, { error = new Error('ответ потерян'), offline = 0 } = {}) {
+  const server = { ...after }
+  const lost = createLostAnswer(async () => {
+    if (offline-- > 0) throw new Error('offline')
+    return { ...server }
+  })
+  const act = (name: 'publish' | 'unpublish' | 'discard', before = LIVE) =>
+    lost.run(name, before, async () => { throw error })
+  return { server, lost, act }
+}
+
+test('Ответ потерялся, но сервер действие выполнил: это успех', async () => {
+  // Браузер мог и сам повторить запрос: тогда вместо обрыва приходит конфликт с собственным действием.
+  for (const error of [new Error('ответ потерян'), failure(409)]) {
+    for (const [name, after] of [
+      ['publish', PUBLISHED], ['discard', DISCARDED], ['unpublish', { ...LIVE, revision: 6, published: false }],
+    ] as const) {
+      const { lost, act } = lostServer(after, { error })
+      assert.deepEqual(await act(name), after)
+      assert.equal(await lost.settle(), null)
+    }
+  }
+})
+
+test('Первая публикация и повторная без правок тоже узнаются', async () => {
+  assert.deepEqual(await lostServer(PUBLISHED).act('publish', { ...LIVE, published: false }), PUBLISHED)
+  assert.deepEqual(await lostServer(DISCARDED).act('publish', { ...LIVE, has_draft: false }), DISCARDED)
+})
+
+test('Связи нет и после публикации: исход узнаём перед следующим запросом', async () => {
+  for (const error of [new Error('ответ потерян'), failure(409)]) {
+    const { lost, act } = lostServer(PUBLISHED, { error, offline: 2 })
+    await assert.rejects(act('publish'), /offline/)
+    await assert.rejects(lost.settle(), /offline/)
+    assert.deepEqual(await lost.settle(), PUBLISHED)
+    assert.equal(await lost.settle(), null)
+  }
+})
+
+test('Сервер не успел выполнить публикацию: исход проверяется ещё раз', async () => {
+  const { server, lost, act } = lostServer(LIVE)
+  await assert.rejects(act('publish'), /ответ потерян/)
+  assert.equal(await lost.settle(), null)
+  Object.assign(server, PUBLISHED)
+  assert.deepEqual(await lost.settle(), PUBLISHED)
+})
+
+test('Действие в другой вкладке за своё не принимаем', async () => {
+  for (const [name, after] of [
+    ['publish', DISCARDED], ['discard', PUBLISHED], ['publish', { ...LIVE, revision: 6 }],
+    ['unpublish', { ...LIVE, revision: 6 }], ['publish', { ...PUBLISHED, revision: 7 }],
+  ] as const) {
+    const { lost, act } = lostServer(after, { error: failure(409) })
+    await assert.rejects(act(name), /409/)
+    assert.equal(await lost.settle(), null)
+  }
+})
+
+test('Отказ сервера — это ответ: состояние статьи не перечитывается', async () => {
+  const lost = createLostAnswer<typeof LIVE>(() => assert.fail('лишнее чтение'))
+  await assert.rejects(lost.run('publish', LIVE, async () => { throw failure(400) }), /400/)
+  assert.equal(await lost.settle(), null)
 })

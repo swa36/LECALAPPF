@@ -93,6 +93,15 @@ class CleanBlocksTests(SimpleTestCase):
             with self.subTest(image=image):
                 self.assertIsNone(clean("photo", images={7, 1}, image=image))
 
+    def test_characters_the_database_rejects_are_removed(self):
+        broken, fixed = "А\0Б\ud83dВ 😀", "АБВ 😀"
+        for kind, field in (("paragraph", "text"), ("header", "text"), ("warning", "text"), ("photo", "caption")):
+            with self.subTest(kind=kind):
+                self.assertEqual(clean(kind, images={1}, **{"image": 1, field: broken})[field], fixed)
+        self.assertEqual(clean("list", items=[broken])["items"], [fixed])
+        url = "https://youtu.be/G8xaI99OW4Y"
+        self.assertEqual(clean("video", url=f"{url}\0\ud83d"), clean("video", url=url))
+
     def test_limits(self):
         for raw in (
             {"a": 1},

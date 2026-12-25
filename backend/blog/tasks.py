@@ -7,7 +7,8 @@ from django.utils import timezone
 from blog.blocks import image_ids
 from blog.models import Article, ArticleImage
 
-# Неделя запаса: удалённый блок с фото редактор может вернуть через «Отменить».
+# Неделя запаса после загрузки фото и после последней правки статьи: удалённый блок с фото редактор может вернуть
+# через «Отменить».
 KEEP_UNUSED = timedelta(days=7)
 
 
@@ -28,7 +29,7 @@ def cleanup_article_images():
     for pk in old.order_by().values_list("article_id", flat=True).distinct().iterator():
         with transaction.atomic():
             article = Article.objects.select_for_update().filter(pk=pk).first()
-            if article and article.updated_at <= timezone.now() - timedelta(days=1):
+            if article and article.updated_at <= timezone.now() - KEEP_UNUSED:
                 unused = old.filter(article=article).exclude(
                     pk__in=used_image_ids(article) - {None}
                 )

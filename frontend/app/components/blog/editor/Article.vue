@@ -5,6 +5,7 @@ import { BLOG_PATH } from '~/utils/blog'
 import { fromEditor, toEditor } from '~/editor/blocks'
 import { createDraftPatch } from '~/editor/draftPatch'
 import { errorKind, errorText, fieldErrors } from '~/editor/errors'
+import { createLostAnswer, type ArticleAction } from '~/editor/lostAnswer'
 import { SAVE_STATUS_TEXT } from '~/editor/messages'
 import { createSaveQueue, type SaveStatus } from '~/editor/saveQueue'
 import {
@@ -72,6 +73,7 @@ const queue = createSaveQueue({
   },
   onStatus: (value) => { status.value = value },
   async save() {
+    await settleLost()
     await saveDraft(async () => {
       const current = await readBlocks()
       const { title, description, revision, cover: coverId } = article
@@ -81,6 +83,26 @@ const queue = createSaveQueue({
   },
 })
 const saveDraft = createDraftPatch((body: object) => request<EditorState>(path, { method: 'PATCH', body }))
+const readArticle = () => request<EditorArticle>(path)
+const lost = createLostAnswer(readArticle)
+
+/** Только номер и статус: текст на экране новее того, что ответил сервер. */
+function applyState({ revision, published, slug, has_draft, updated_at, published_at, modified_at }: EditorState) {
+  Object.assign(article, { revision, published, slug, has_draft, updated_at, published_at, modified_at })
+}
+async function settleLost() {
+  const state = await lost.settle()
+  if (!state) return
+  applyState(state)
+  await refreshNuxtData('blog-state')
+}
+async function act<Answer extends EditorState>(action: ArticleAction) {
+  await settleLost()
+  const { revision, published, has_draft, modified_at } = article
+  return lost.run(action, { revision, published, has_draft, modified_at }, () => request<Answer>(`${path}${action}/`, {
+    method: 'POST', body: { revision },
+  }))
+}
 
 function changed() {
   if (ready.value && !resetting) queue.change()
@@ -101,9 +123,9 @@ async function blocksChanged() {
 }
 watch(links, typed)
 
-// Вход в соседней вкладке: сохраняем, как только автор вернулся.
+// Вход в соседней вкладке: сохраняем, как только автор вернулся. Сохранять нечего — проверяем вход чтением статьи.
 function retryAfterLogin() {
-  if (status.value === 'denied') queue.flush().catch(() => {})
+  if (status.value === 'denied') queue.exclusive(readArticle).catch(() => {})
 }
 
 const uploads = ref(0)
@@ -190,11 +212,6 @@ async function run(action: () => Promise<string>) {
     message.value = await queue.exclusive(action)
   } catch (error) {
     const kind = errorKind(error)
-    errors.value = fieldErrors(error)
-    if (kind === 'conflict' || kind === 'forbidden' || kind === 'missing') {
-      queue.stop()
-      status.value = kind
-    } else if (kind === 'denied') status.value = kind
     if (kind === 'invalid') tab.value = errors.value.products ? 'links' : 'text'
     message.value = kind === 'invalid' ? 'Проверьте отмеченные места.' : 'Не получилось. Попробуйте ещё раз.'
   } finally {
@@ -220,9 +237,7 @@ async function publish() {
   }
   const first = !article.published
   await run(async () => {
-    Object.assign(article, await request<EditorState>(`${path}publish/`, {
-      method: 'POST', body: { revision: article.revision },
-    }))
+    applyState(await act('publish'))
     errors.value = {}
     await refreshNuxtData('blog-state')
     return first ? 'Статья опубликована.' : 'Изменения опубликованы.'
@@ -232,9 +247,7 @@ async function publish() {
 async function unpublish() {
   if (!await confirmation.value?.ask('Покупатели перестанут видеть статью. Текст останется в черновиках.', 'Снять с публикации')) return
   await run(async () => {
-    Object.assign(article, await request<EditorState>(`${path}unpublish/`, {
-      method: 'POST', body: { revision: article.revision },
-    }))
+    applyState(await act('unpublish'))
     await refreshNuxtData('blog-state')
     return 'Статья снята с публикации.'
   })
@@ -243,9 +256,7 @@ async function unpublish() {
 async function discard() {
   if (!await confirmation.value?.ask('Вернуть последнюю опубликованную версию? Правки после неё пропадут.', 'Отменить правки')) return
   await run(async () => {
-    const restored = await request<EditorArticle>(`${path}discard/`, {
-      method: 'POST', body: { revision: article.revision },
-    })
+    const restored = await act<EditorArticle>('discard')
     resetting = true
     Object.assign(article, restored)
     links.value = pickLinks()

@@ -2,12 +2,12 @@
 
 from collections import Counter
 
-from django.db.models import Prefetch
+from django.db.models import Exists, OuterRef, Prefetch
 
 from blog import labels, matching, publishing
 from blog.blocks import article_video, product_ids
 from blog.models import Article
-from catalog.models import Product
+from catalog.models import Category, Product
 from storefront.card_media import card_media
 from storefront.og_image import og_image_url
 from storefront.paths import category_path, generation_path, make_path, model_path
@@ -96,8 +96,19 @@ def facets(rows, chosen_makes, chosen_categories):
     return {"makes": count(makes), "categories": count(categories)}
 
 
+def _shown_categories(categories):
+    """Разделы, где есть что показать, включая вложенные: у остальных страницы нет."""
+    products = visible_products().filter(
+        category__tree_id=OuterRef("tree_id"), category__lft__gte=OuterRef("lft"), category__rght__lte=OuterRef("rght"),
+    )
+    return set(
+        Category.objects.filter(Exists(products), pk__in=[category.pk for category in categories])
+        .order_by().values_list("pk", flat=True),
+    )
+
+
 def _links(options):
-    """Метки статьи со ссылками в каталог; страницы машины без товаров нет — метка без ссылки."""
+    """Метки статьи со ссылками в каталог; страницы машины или раздела без товаров нет — метка без ссылки."""
     links = visible_links()
     lookups = {"makes": "generation__car_model__make", "car_models": "generation__car_model", "generations": "generation"}
     result = []
@@ -108,9 +119,14 @@ def _links(options):
             {"name": labels.car_name(kind, obj), "path": CAR_PATHS[kind](obj) if obj.pk in shown else None}
             for obj in options[kind]
         )
+    categories = options["categories"]
+    shown = _shown_categories(categories) if categories else set()
     kinds = [
-        {"name": labels.kind_name(category.slug, category.name), "path": category_path(category)}
-        for category in options["categories"]
+        {
+            "name": labels.kind_name(category.slug, category.name),
+            "path": category_path(category) if category.pk in shown else None,
+        }
+        for category in categories
     ]
     return result, kinds
 
@@ -198,6 +214,7 @@ def editor_state(article):
         "has_draft": article.draft is not None,
         "updated_at": article.updated_at,
         "published_at": article.published_at,
+        "modified_at": article.modified_at,
     }
 
 

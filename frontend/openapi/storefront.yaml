@@ -2481,6 +2481,10 @@ components:
           type: string
           format: date-time
           nullable: true
+        modified_at:
+          type: string
+          format: date-time
+          nullable: true
         title:
           type: string
         description:
@@ -2540,6 +2544,7 @@ components:
       - id
       - items
       - makes
+      - modified_at
       - options
       - photos
       - products
@@ -2570,11 +2575,16 @@ components:
           type: string
           format: date-time
           nullable: true
+        modified_at:
+          type: string
+          format: date-time
+          nullable: true
         title:
           type: string
       required:
       - has_draft
       - id
+      - modified_at
       - published
       - published_at
       - revision
@@ -2602,9 +2612,14 @@ components:
           type: string
           format: date-time
           nullable: true
+        modified_at:
+          type: string
+          format: date-time
+          nullable: true
       required:
       - has_draft
       - id
+      - modified_at
       - published
       - published_at
       - revision

@@ -15,6 +15,8 @@ from vehicles.slugs import unique_slug
 RELATIONS = ("makes", "car_models", "generations", "categories")
 MAX_ITEMS = 200
 SLUG_LIMIT = 80
+# /blog/editor/ занят редактором.
+RESERVED_SLUG = "editor"
 
 
 class RevisionConflict(Exception):
@@ -136,10 +138,10 @@ def _publish_errors(copy):
 def make_slug(title, article_id):
     if not any(char.isalnum() for char in title):
         title = f"statya-{article_id}"
-    # /blog/editor/ занят редактором.
-    if title.strip().casefold() == "editor":
-        title = f"statya-{title}"
-    return unique_slug(Article, title, max_length=SLUG_LIMIT)
+    slug = unique_slug(Article, title, max_length=SLUG_LIMIT)
+    if slug == RESERVED_SLUG:
+        slug = unique_slug(Article, f"statya-{slug}", max_length=SLUG_LIMIT)
+    return slug
 
 
 @transaction.atomic

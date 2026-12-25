@@ -13,6 +13,7 @@ from pages.models import SiteSettings
 from shop.pricing import price_field
 from storefront.pagination import StorefrontPagination
 from storefront.analytics import analytics_category
+from storefront.canonical import canonical_link
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, product_path
 from storefront.seo_text import truncate_words
 from storefront.serializers import (
@@ -270,6 +271,7 @@ def _detail_response(request, product, links, link=None):
     ancestors = list(category.get_ancestors(include_self=True)) if category is not None else []
     if link is None:
         name, path = product.name, product_path(product)
+        canonical = path
         breadcrumbs = [
             {"name": ancestor.name, "path": category_path(ancestor)}
             for ancestor in ancestors
@@ -278,6 +280,7 @@ def _detail_response(request, product, links, link=None):
         serializer = ProductDetailSerializer
     else:
         name, path = link.site_name, link_path(link)
+        canonical = link_path(canonical_link(link, links))
         generation = link.generation
         model = generation.car_model
         make = model.make
@@ -323,7 +326,7 @@ def _detail_response(request, product, links, link=None):
         "seo": {
             "title": name,
             "description": truncate_words(" ".join(description.split()), 160),
-            "canonical": path,
+            "canonical": canonical,
             "noindex": link is None and bool(links),
             "image": next(filter(None, (og_image_url(image.image) for image in og_sources)), None),
         },

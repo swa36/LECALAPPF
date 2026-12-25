@@ -332,6 +332,22 @@ class HomeAndSitemapTests(TestCase):
                 self.assertEqual(len(response.json()["links"]), count)
                 self.assertLessEqual(len(queries), 10, queries.captured_queries)
 
+    def test_sitemap_lists_only_canonical_links(self):
+        film = product("Фары")
+        link(film, generation="II", year_from=2025)
+        link(film, generation="I", year_from=2020)
+        link(film, model="M7", generation="III", year_from=2026)
+        client = APIClient()
+
+        data = client.get("/api/v1/sitemap/").json()
+
+        paths = [item["path"] for item in data["links"]]
+        self.assertCountEqual(paths, [f"/cars/aito/m5/i/{film.slug}/", f"/cars/aito/m7/iii/{film.slug}/"])
+        for path in paths:
+            self.assertEqual(client.get(f"/api/v1{path}").json()["seo"]["canonical"], path)
+        # Страница поколения остаётся: на ней свой набор товаров.
+        self.assertIn("/cars/aito/m5/ii/", [item["path"] for item in data["cars"]])
+
     def test_sitemap_products_only_without_links(self):
         linked = product("Фары")
         link(linked)

@@ -13,7 +13,8 @@ export interface BreadcrumbItem {
 export const homeBreadcrumb = { name: 'Главная', path: '/' } as const
 
 export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: string) {
-  const url = absoluteSiteUrl(detail.path, siteUrl)
+  // Главный адрес, а не адрес копии для другого поколения: разметка не должна спорить с canonical.
+  const url = absoluteSiteUrl(detail.seo.canonical, siteUrl)
 
   return {
     '@context': 'https://schema.org',

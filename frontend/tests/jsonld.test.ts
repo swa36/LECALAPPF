@@ -55,6 +55,13 @@ test('Передаёт цену и наличие товара в JSON-LD', () =
   })
 })
 
+test('Копия товара для другого поколения называет в JSON-LD главный адрес', () => {
+  const copy = { ...product, path: '/cars/aito/m5/ii/aito-m5/', seo: { ...product.seo, canonical: '/cars/aito/m5/i/aito-m5/' } }
+  const data = productJsonLd(copy, siteUrl)
+  assert.equal(data.url, 'https://lekalappf.ru/cars/aito/m5/i/aito-m5/')
+  assert.equal(data.offers!.url, data.url)
+})
+
 test('Не обещает наличие, если вместо него настроен срок изготовления', () => {
   const data = productJsonLd({ ...product, production_time: '1–2 рабочих дня' }, siteUrl)
   assert.equal(Object.hasOwn(data.offers!, 'availability'), false)

@@ -173,6 +173,31 @@ class ProductDetailTests(MediaMixin, TestCase):
         for field in ("title", "description"):
             self.assertNotEqual(first["seo"][field], second["seo"][field])
 
+    def test_generations_of_one_model_share_the_earliest_canonical(self):
+        film = product("Плёнка")
+        link(film, generation="II", year_from=2025)
+        link(film, generation="I", year_from=2020)
+        for slug in ("i", "ii"):
+            with self.subTest(generation=slug):
+                data = self.detail(f"/api/v1/cars/aito/m5/{slug}/{film.slug}/")
+                self.assertEqual(data["path"], f"/cars/aito/m5/{slug}/{film.slug}/")
+                self.assertEqual(data["seo"]["canonical"], f"/cars/aito/m5/i/{film.slug}/")
+                self.assertIs(data["seo"]["noindex"], False)
+
+    def test_other_model_keeps_its_own_canonical(self):
+        film = product("Плёнка")
+        link(film, model="M5", year_from=2020)
+        link(film, model="M7", year_from=2025)
+        path = f"/cars/aito/m7/i/{film.slug}/"
+        self.assertEqual(self.detail(f"/api/v1{path}")["seo"]["canonical"], path)
+
+    def test_canonical_with_equal_years_is_the_first_generation(self):
+        film = product("Плёнка")
+        link(film, generation="Первое")
+        link(film, generation="Второе")
+        data = self.detail(f"/api/v1/cars/aito/m5/vtoroe/{film.slug}/")
+        self.assertEqual(data["seo"]["canonical"], f"/cars/aito/m5/pervoe/{film.slug}/")
+
     def test_cart_item_preserves_the_selected_link(self):
         film = product("Плёнка")
         first = link(film)

@@ -6,6 +6,7 @@ from functools import lru_cache
 from django.conf import settings
 from django.db.models import Q
 
+from storefront.canonical import earliest_link
 from storefront.paths import link_path, product_path
 from storefront.visibility import visible_products
 
@@ -84,4 +85,4 @@ def _product_target(slug_path):
     # Комплект на несколько поколений: страница выбора закрыта от индексации, поэтому ведём
     # на страницу товара у самого раннего поколения — на ней есть остальные машины.
     exact = [link for link in links if link.site_name == name] or links
-    return link_path(min(exact, key=lambda link: (link.generation.year_from, link.generation.pk)))
+    return link_path(earliest_link(exact))

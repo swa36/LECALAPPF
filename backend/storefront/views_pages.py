@@ -12,6 +12,7 @@ from blog.models import Article
 from blog.payloads import FEED_PATH, article_path
 from catalog.models import Category
 from pages.models import Banner, StaticPage, is_banner_link_allowed
+from storefront.canonical import generation_order
 from storefront.paths import category_path, generation_path, link_path, make_path, model_path, page_path, product_path
 from storefront.serializers import MakeListSerializer, SeoSerializer
 from storefront.views_cars import visible_make_data
@@ -118,12 +119,15 @@ def _latest(dates, key, moment):
 def _sitemap_cars_and_links(visible_fitments):
     rows = visible_fitments.order_by("pk").values_list(
         "generation__car_model__make__slug", "generation__car_model__slug", "generation__slug", "product__slug",
-        "updated_at", "generation__updated_at",
+        "updated_at", "generation__updated_at", "product_id", "generation__car_model_id", "site_name",
+        "generation__year_from", "generation_id",
     )
     cars = {}
-    links = []
+    # Одна запись на товар и модель: остальные поколения указывают на неё через canonical.
+    links = {}
     linked_slugs = set()
-    for make_slug, model_slug, generation_slug, product_slug, link_updated, generation_updated in rows:
+    for (make_slug, model_slug, generation_slug, product_slug, link_updated, generation_updated,
+         product_id, model_id, site_name, year_from, generation_id) in rows:
         make = SimpleNamespace(slug=make_slug)
         car_model = SimpleNamespace(slug=model_slug, make=make)
         generation = SimpleNamespace(slug=generation_slug, car_model=car_model)
@@ -133,12 +137,13 @@ def _sitemap_cars_and_links(visible_fitments):
             _latest(cars, path, moment)
         if product_slug:
             linked_slugs.add(product_slug)
-            product = SimpleNamespace(slug=product_slug)
-            links.append({
-                "path": link_path(SimpleNamespace(generation=generation, product=product)),
-                "lastmod": _lastmod(moment),
-            })
-    return [{"path": path, "lastmod": _lastmod(moment)} for path, moment in cars.items()], links, linked_slugs
+            key = (product_id, model_id, site_name)
+            order = generation_order(year_from, generation_id)
+            if key not in links or order < links[key][0]:
+                path = link_path(SimpleNamespace(generation=generation, product=SimpleNamespace(slug=product_slug)))
+                links[key] = (order, {"path": path, "lastmod": _lastmod(moment)})
+    car_entries = [{"path": path, "lastmod": _lastmod(moment)} for path, moment in cars.items()]
+    return car_entries, [entry for _, entry in links.values()], linked_slugs
 
 
 def _sitemap_articles():

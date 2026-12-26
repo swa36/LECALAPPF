@@ -3856,8 +3856,13 @@ components:
           readOnly: true
           description: Показывать на сайте кнопки редактора статей. Право проверяет
             каждый метод редактора.
+        can_open_reviews_admin:
+          type: boolean
+          description: Показывать у отзывов ссылку в админку. Право проверяет сам
+            переход.
       required:
       - can_edit_articles
+      - can_open_reviews_admin
       - email
       - first_name
       - has_password

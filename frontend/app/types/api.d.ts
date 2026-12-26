@@ -1654,6 +1654,8 @@ export interface components {
             readonly personal_data_consent: boolean;
             /** @description Показывать на сайте кнопки редактора статей. Право проверяет каждый метод редактора. */
             readonly can_edit_articles: boolean;
+            /** @description Показывать у отзывов ссылку в админку. Право проверяет сам переход. */
+            can_open_reviews_admin: boolean;
         };
         /**
          * @description * `pickup` - Самовывоз

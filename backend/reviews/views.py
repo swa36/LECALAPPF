@@ -1,6 +1,9 @@
 import random
 
 from django.db.models import Exists, OuterRef, Prefetch
+from django.http import Http404
+from django.shortcuts import redirect
+from django.views.decorators.cache import never_cache
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -38,3 +41,18 @@ def best_reviews(request):
         Prefetch("product__applicability", queryset=links, to_attr="site_links"),
     ).with_photos().in_bulk(chosen)
     return Response(BestReviewSerializer([reviews[pk] for pk in chosen if pk in reviews], many=True).data)
+
+
+@extend_schema(exclude=True)
+@never_cache
+@api_view(["GET"])
+def open_in_admin(request, pk=None):
+    """Ссылка с сайта в админку для суперпользователя.
+
+    Адрес админки секретный: в страницу он не попадает, иначе его записала бы Метрика.
+    """
+    if not request.user.is_superuser:
+        raise Http404
+    if pk is None:
+        return redirect("admin:reviews_review_changelist")
+    return redirect("admin:reviews_review_change", pk)

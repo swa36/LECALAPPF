@@ -31,6 +31,7 @@ onBeforeUnmount(() => observer?.disconnect())
   <section class="home-reviews" aria-labelledby="home-reviews-title">
     <div class="home-reviews-heading">
       <h2 id="home-reviews-title">Отзывы покупателей</h2>
+      <ReviewsAdminLink class="home-reviews-admin" />
       <div v-show="!(edges.start && edges.end)" class="home-reviews-arrows">
         <button type="button" aria-label="Предыдущие отзывы" :disabled="edges.start" @click="scrollPage(-1)">
           <v-icon icon="mdi-chevron-left" size="24" aria-hidden="true" />
@@ -52,6 +53,7 @@ onBeforeUnmount(() => observer?.disconnect())
           <div class="home-review-about">
             <NuxtLink :to="review.product.path" class="home-review-product">{{ review.product.name }}</NuxtLink>
             <span class="home-review-muted">Отзыв с {{ review.source_name }}</span>
+            <ReviewsAdminLink :review-id="review.id" />
           </div>
         </div>
       </li>
@@ -72,6 +74,10 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 12px;
   min-height: 40px;
   margin-bottom: 14px;
+}
+
+.home-reviews-admin {
+  margin-right: auto;
 }
 
 .home-reviews-arrows {

@@ -232,6 +232,11 @@ class MeSerializer(serializers.Serializer):
         help_text="Показывать на сайте кнопки редактора статей. Право проверяет каждый метод редактора.",
     )
 
+    can_open_reviews_admin = serializers.BooleanField(
+        source="is_superuser",
+        help_text="Показывать у отзывов ссылку в админку. Право проверяет сам переход.",
+    )
+
     def get_has_password(self, user) -> bool:
         return user.has_usable_password()
 

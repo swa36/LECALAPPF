@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 
+from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from reviews.models import Review, ReviewPhoto
@@ -87,3 +89,24 @@ class ReviewApiTests(TestCase):
                 ReviewPhoto.objects.create(review=review, source_key="a", image="reviews/a.jpg", is_hidden=index == 5)
         reviews = self.best()
         self.assertEqual((len(reviews), sum(bool(review["photos"]) for review in reviews)), (9, 5))
+
+    def test_only_superuser_is_sent_to_admin(self):
+        review = self.review(product("Плёнка"))
+        urls = {
+            "/api/v1/reviews/admin/": reverse("admin:reviews_review_changelist"),
+            f"/api/v1/reviews/{review.pk}/admin/": reverse("admin:reviews_review_change", args=[review.pk]),
+        }
+        create = get_user_model().objects.create_user
+        client = APIClient()
+        for user in (None, create("buyer"), create("staff", is_staff=True), create("boss", is_staff=True, is_superuser=True)):
+            if user:
+                client.force_login(user)
+                self.assertEqual(client.get("/api/v1/account/me/").json()["can_open_reviews_admin"], user.is_superuser)
+            for url, target in urls.items():
+                with self.subTest(user=user, url=url):
+                    response = client.get(url)
+                    if user and user.is_superuser:
+                        self.assertRedirects(response, target)
+                        self.assertIn("no-store", response["Cache-Control"])
+                    else:
+                        self.assertEqual(response.status_code, 404)

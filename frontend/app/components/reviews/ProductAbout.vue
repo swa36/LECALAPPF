@@ -37,13 +37,17 @@ const shown = (name: 'description' | 'reviews') => !tabbed.value || tab.value ==
       :role="tabbed ? 'tabpanel' : undefined"
       :aria-labelledby="tabbed ? `${id}-tab-reviews` : undefined"
     >
-      <p class="reviews-note">Показаны отзывы с оценкой 4 и 5</p>
+      <div class="reviews-note">
+        <span>Показаны отзывы с оценкой 4 и 5</span>
+        <ReviewsAdminLink />
+      </div>
       <ul class="reviews-list">
         <li v-for="review in reviews" :key="review.id">
           <div class="review-top">
             <ReviewsStars :rating="review.rating" />
             <span class="review-source">{{ review.source_name }}</span>
             <span class="review-date">{{ review.date }}</span>
+            <ReviewsAdminLink :review-id="review.id" />
           </div>
           <p v-for="part in reviewParts(review)" :key="part.label" class="review-text">
             <strong v-if="part.label">{{ part.label }}: </strong>{{ part.text }}
@@ -92,6 +96,9 @@ const shown = (name: 'description' | 'reviews') => !tabbed.value || tab.value ==
 }
 
 .reviews-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin-bottom: 12px;
 }
 

@@ -14,22 +14,21 @@ from storefront.visibility import visible_products
 from vehicles.models import Applicability
 
 BEST_COUNT = 9
-# Фото есть у каждого пятого отзыва: без квоты они терялись бы среди остальных.
-WITH_PHOTO_COUNT = 5
 
 
 @extend_schema(responses=BestReviewSerializer(many=True))
 @api_view(["GET"])
 def best_reviews(request):
-    """Случайные лучшие отзывы для главной: каждый раз другие, не больше одного на товар."""
+    """Случайные лучшие отзывы для главной: каждый раз другие, не больше одного на товар, сначала с фото."""
     photos = ReviewPhoto.objects.filter(review=OuterRef("pk"), is_hidden=False)
     rows = list(
         Review.objects.best().filter(product__in=visible_products(), product__slug__isnull=False)
         .annotate(has_photo=Exists(photos)).order_by().values_list("pk", "product_id", "has_photo")
     )
     random.shuffle(rows)
-    with_photo = {product_id: pk for pk, product_id, has_photo in rows if has_photo}
-    chosen = dict(list(with_photo.items())[:WITH_PHOTO_COUNT])
+    # Карточки на главной одинаковые, с фото. Отзывы без фото — только если с фото не набралось.
+    rows.sort(key=lambda row: not row[2])
+    chosen = {}
     for pk, product_id, _ in rows:
         if len(chosen) == BEST_COUNT:
             break

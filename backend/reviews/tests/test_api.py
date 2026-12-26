@@ -83,12 +83,25 @@ class ReviewApiTests(TestCase):
         self.assertEqual(card["reviews"][0]["photos"], expected)
 
     def test_best_prefers_reviews_with_photos(self):
-        for index in range(20):
-            review = self.review(product(f"Плёнка {index}"))
-            if index < 6:
-                ReviewPhoto.objects.create(review=review, source_key="a", image="reviews/a.jpg", is_hidden=index == 5)
-        reviews = self.best()
-        self.assertEqual((len(reviews), sum(bool(review["photos"]) for review in reviews)), (9, 5))
+        def add(name, hidden=False):
+            item = product(name)
+            self.review(item)
+            ReviewPhoto.objects.create(
+                review=self.review(item), source_key="a", image="reviews/a.jpg", is_hidden=hidden,
+            )
+
+        def counts():
+            reviews = self.best()
+            return len(reviews), sum(bool(review["photos"]) for review in reviews)
+
+        for index in range(10):
+            add(f"Без фото {index}", hidden=True)
+        for index in range(7):
+            add(f"С фото {index}")
+        self.assertEqual(counts(), (9, 7))
+        for index in range(7, 12):
+            add(f"С фото {index}")
+        self.assertEqual(counts(), (9, 9))
 
     def test_only_superuser_is_sent_to_admin(self):
         review = self.review(product("Плёнка"))

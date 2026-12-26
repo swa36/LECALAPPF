@@ -1016,7 +1016,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Случайные лучшие отзывы для главной: каждый раз другие, не больше одного на товар. */
+        /** @description Случайные лучшие отзывы для главной: каждый раз другие, не больше одного на товар, сначала с фото. */
         get: operations["reviews_best_list"];
         put?: never;
         post?: never;

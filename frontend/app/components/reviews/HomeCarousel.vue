@@ -47,7 +47,7 @@ onBeforeUnmount(() => observer?.disconnect())
           <ReviewsStars :rating="review.rating" />
           <span class="home-review-muted">{{ review.date }}</span>
         </div>
-        <p class="home-review-text">{{ review.text }}</p>
+        <ReviewsClampedText :text="review.text" />
         <div class="home-review-bottom">
           <ReviewsPhotos v-if="review.photos.length" :photos="review.photos" :name="review.product.name" :limit="1" />
           <div class="home-review-about">
@@ -153,20 +153,12 @@ onBeforeUnmount(() => observer?.disconnect())
   font-size: 0.75rem;
 }
 
-.home-review-text {
-  display: -webkit-box;
-  overflow: hidden;
-  margin-bottom: 4px;
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
-}
-
 .home-review-bottom {
   display: flex;
   align-items: center;
   gap: 12px;
+  /* Высота миниатюры: карточки одинаковы и без фото. */
+  min-height: 72px;
   margin-top: auto;
 }
 
@@ -177,11 +169,15 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 
 .home-review-product {
+  display: -webkit-box;
+  overflow: hidden;
   color: rgb(var(--v-theme-primary-darken));
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .home-review-product:hover,

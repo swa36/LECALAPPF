@@ -2181,7 +2181,7 @@ paths:
     get:
       operationId: reviews_best_list
       description: 'Случайные лучшие отзывы для главной: каждый раз другие, не больше
-        одного на товар.'
+        одного на товар, сначала с фото.'
       tags:
       - reviews
       security:

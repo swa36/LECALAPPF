@@ -139,6 +139,7 @@ INSTALLED_APPS = [
     'shop.apps.ShopConfig',
     'delivery.apps.DeliveryConfig',
     'blog.apps.BlogConfig',
+    'reviews.apps.ReviewsConfig',
 ]
 
 REST_FRAMEWORK = {

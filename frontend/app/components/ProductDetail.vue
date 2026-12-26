@@ -182,10 +182,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
       </NuxtLink>
     </nav>
 
-    <section v-if="detail.description" class="product-about" aria-labelledby="product-about-title">
-      <h2 id="product-about-title">Описание</h2>
-      <p class="product-description">{{ detail.description }}</p>
-    </section>
+    <ReviewsProductAbout :key="detail.path" :description="detail.description" :reviews="detail.reviews" />
 
     <BlogProductArticles :slug="detail.slug" :generation-path="currentGeneration" />
   </article>
@@ -429,23 +426,6 @@ useHead(() => productPageHead(props.detail, siteUrl))
 
 .product-generation-link:hover {
   text-decoration: underline;
-}
-
-.product-about {
-  margin-top: clamp(28px, 4vw, 44px);
-  padding-top: clamp(20px, 3vw, 28px);
-  border-top: 1px solid rgb(var(--v-border-color));
-}
-
-.product-about h2 {
-  margin-bottom: 10px;
-  font-size: 1.25rem;
-  font-weight: 800;
-}
-
-.product-description {
-  line-height: 1.65;
-  white-space: pre-wrap;
 }
 
 @media (max-width: 767px) {

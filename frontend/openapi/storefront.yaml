@@ -2177,6 +2177,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductDetailError'
           description: ''
+  /api/v1/reviews/best/:
+    get:
+      operationId: reviews_best_list
+      description: 'Случайные лучшие отзывы для главной: каждый раз другие, не больше
+        одного на товар.'
+      tags:
+      - reviews
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BestReview'
+          description: ''
   /api/v1/search/:
     get:
       operationId: search_retrieve
@@ -2306,6 +2325,44 @@ components:
       - link
       - subtitle
       - title
+    BestReview:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source_name:
+          type: string
+        rating:
+          type: integer
+          readOnly: true
+          title: Оценка
+        date:
+          type: string
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+          title: Текст
+        pros:
+          type: string
+          readOnly: true
+          title: Достоинства
+        cons:
+          type: string
+          readOnly: true
+          title: Недостатки
+        product:
+          $ref: '#/components/schemas/ReviewProduct'
+      required:
+      - cons
+      - date
+      - id
+      - product
+      - pros
+      - rating
+      - source_name
+      - text
     BlogArticle:
       type: object
       properties:
@@ -3636,6 +3693,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VehicleSummary'
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
         vehicle:
           $ref: '#/components/schemas/ProductVehicle'
         cart_item:
@@ -3659,6 +3720,7 @@ components:
       - path
       - price
       - production_time
+      - reviews
       - seo
       - slug
       - vehicle
@@ -4316,6 +4378,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VehicleSummary'
+        reviews:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
         vehicle:
           type: object
           nullable: true
@@ -4344,6 +4410,7 @@ components:
       - path
       - price
       - production_time
+      - reviews
       - seo
       - slug
       - vehicle
@@ -4624,6 +4691,52 @@ components:
       - password
       - personal_data_consent
       - phone
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        source_name:
+          type: string
+        rating:
+          type: integer
+          readOnly: true
+          title: Оценка
+        date:
+          type: string
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+          title: Текст
+        pros:
+          type: string
+          readOnly: true
+          title: Достоинства
+        cons:
+          type: string
+          readOnly: true
+          title: Недостатки
+      required:
+      - cons
+      - date
+      - id
+      - pros
+      - rating
+      - source_name
+      - text
+    ReviewProduct:
+      type: object
+      properties:
+        name:
+          type: string
+        path:
+          type: string
+          readOnly: true
+      required:
+      - name
+      - path
     SearchResults:
       type: object
       properties:

@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from catalog.models import Images, Prices
+from reviews.serializers import ReviewSerializer
 from shop.pricing import unit_price
 from storefront.paths import generation_path, link_path, product_path
 from vehicles.models import ApplicabilityImage, Generation
@@ -304,6 +305,7 @@ class ProductDetailSerializer(serializers.Serializer):
     videos = ProductVideoSerializer(many=True)
     documents = ProductDocumentSerializer(many=True)
     vehicles = VehicleSummarySerializer(many=True)
+    reviews = ReviewSerializer(many=True)
     vehicle = serializers.SerializerMethodField()
     cart_item = serializers.SerializerMethodField()
     seo = SeoSerializer()

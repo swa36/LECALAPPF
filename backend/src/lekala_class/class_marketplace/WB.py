@@ -233,3 +233,29 @@ class GetOrderWB(BaseMarketPlace):
     def get_new_order(self):
         endpoint = 'v3/orders/new'
         return self._request("GET", endpoint)
+
+
+class FeedbacksWB(BaseMarketPlace):
+    BASE_URL = 'https://feedbacks-api.wildberries.ru/api/v1/'
+    PAGE_SIZE = 5000
+
+    def __init__(self):
+        super().__init__({'Authorization': settings.WB_KEY}, self.BASE_URL)
+
+    def get_all(self):
+        """Все отзывы продавца: и с ответом, и без. Сбой на любой странице — исключение."""
+        feedbacks = []
+        for is_answered in ('true', 'false'):
+            skip = 0
+            while True:
+                response = self._request('GET', 'feedbacks', params={
+                    'isAnswered': is_answered, 'take': self.PAGE_SIZE, 'skip': skip, 'order': 'dateDesc',
+                })
+                if not response or not response.get('data'):
+                    raise RuntimeError('WB feedbacks request failed')
+                page = response['data']['feedbacks'] or []
+                feedbacks += page
+                if len(page) < self.PAGE_SIZE:
+                    break
+                skip += self.PAGE_SIZE
+        return feedbacks

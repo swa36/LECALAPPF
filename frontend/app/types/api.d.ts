@@ -1009,6 +1009,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/best/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Случайные лучшие отзывы для главной: каждый раз другие, не больше одного на товар. */
+        get: operations["reviews_best_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/search/": {
         parameters: {
             query?: never;
@@ -1073,6 +1090,20 @@ export interface components {
             readonly subtitle: string;
             readonly image: string | null;
             readonly link: string | null;
+        };
+        BestReview: {
+            readonly id: number;
+            source_name: string;
+            /** Оценка */
+            readonly rating: number;
+            readonly date: string;
+            /** Текст */
+            readonly text: string;
+            /** Достоинства */
+            readonly pros: string;
+            /** Недостатки */
+            readonly cons: string;
+            product: components["schemas"]["ReviewProduct"];
         };
         BlogArticle: {
             slug: string;
@@ -1574,6 +1605,7 @@ export interface components {
             videos: components["schemas"]["ProductVideo"][];
             documents: components["schemas"]["ProductDocument"][];
             vehicles: components["schemas"]["VehicleSummary"][];
+            reviews: components["schemas"]["Review"][];
             vehicle: components["schemas"]["ProductVehicle"];
             readonly cart_item: components["schemas"]["CartItemReference"];
             seo: components["schemas"]["Seo"];
@@ -1823,6 +1855,7 @@ export interface components {
             videos: components["schemas"]["ProductVideo"][];
             documents: components["schemas"]["ProductDocument"][];
             vehicles: components["schemas"]["VehicleSummary"][];
+            reviews: components["schemas"]["Review"][];
             readonly vehicle: null | null;
             readonly cart_item: components["schemas"]["CartItemReference"];
             seo: components["schemas"]["Seo"];
@@ -1922,6 +1955,23 @@ export interface components {
             email: string;
             password: string;
             personal_data_consent: boolean;
+        };
+        Review: {
+            readonly id: number;
+            source_name: string;
+            /** Оценка */
+            readonly rating: number;
+            readonly date: string;
+            /** Текст */
+            readonly text: string;
+            /** Достоинства */
+            readonly pros: string;
+            /** Недостатки */
+            readonly cons: string;
+        };
+        ReviewProduct: {
+            name: string;
+            readonly path: string;
         };
         SearchResults: {
             count: number;
@@ -4467,6 +4517,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductDetailError"];
+                };
+            };
+        };
+    };
+    reviews_best_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BestReview"][];
                 };
             };
         };

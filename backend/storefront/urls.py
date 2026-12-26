@@ -34,6 +34,7 @@ urlpatterns = [
     path("cart/", include((cart_patterns, "shop-cart"))),
     path("delivery/", include("delivery.urls")),
     path("blog/", include("blog.urls")),
+    path("reviews/", include("reviews.urls")),
     path("inquiries/", InquiryView.as_view(), name="inquiry"),
     path("orders/", SiteOrdersView.as_view(), name="order-list"),
     path("orders/<str:number>/", SiteOrderDetailView.as_view(), name="order-detail"),

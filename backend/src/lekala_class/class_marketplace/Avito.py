@@ -51,3 +51,30 @@ class AvitoExchange(BaseMarketPlace):
         if save_to_file:
             self._save_payload_to_file(response)
         return response or {'orders': []}
+
+    def _get(self, endpoint, params):
+        return self._request(
+            'GET', endpoint, params=params, extra_headers={'Authorization': f'Bearer {self.get_token()}'},
+        )
+
+    def get_reviews(self):
+        """Все отзывы о продавце. Сбой на любой странице — исключение."""
+        reviews = []
+        limit = 50
+        while True:
+            response = self._get('/ratings/v1/reviews', {'offset': len(reviews), 'limit': limit})
+            if not response or 'reviews' not in response:
+                raise RuntimeError('Avito reviews request failed')
+            reviews += response['reviews']
+            if len(response['reviews']) < limit:
+                return reviews
+
+    def get_ad_ids(self, avito_ids):
+        """Номер объявления на Авито → Id из нашего фида (код 1С)."""
+        ad_ids = {}
+        for start in range(0, len(avito_ids), 100):
+            response = self._get('/autoload/v2/items/ad_ids', {'query': ','.join(avito_ids[start:start + 100])})
+            if not response or 'items' not in response:
+                raise RuntimeError('Avito ad ids request failed')
+            ad_ids.update({str(item['avito_id']): item['ad_id'] for item in response['items'] if item.get('ad_id')})
+        return ad_ids

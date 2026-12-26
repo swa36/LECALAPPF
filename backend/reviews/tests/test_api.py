@@ -1,0 +1,70 @@
+from datetime import UTC, datetime
+
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+from reviews.models import Review
+from storefront.tests.factories import link, product
+
+LONG = "Плёнка легла ровно, все вырезы совпали, клеил сам первый раз"
+
+
+class ReviewApiTests(TestCase):
+    number = 0
+
+    def review(self, item, **fields):
+        self.number += 1
+        return Review.objects.create(**{
+            "source": "wb", "external_id": str(self.number), "product": item, "rating": 5, "text": LONG,
+            "posted_at": datetime(2026, 12, 1, 22, 30, tzinfo=UTC), **fields,
+        })
+
+    def best(self):
+        response = APIClient().get("/api/v1/reviews/best/")
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_best_shows_only_suitable_reviews(self):
+        item = product("Плёнка")
+        good = self.review(item)
+        for fields in (
+            {"rating": 4}, {"text": "Супер"}, {"cons": "Долго везли"}, {"status": Review.HIDDEN},
+            {"text": "Валяется в подлокотнике месяц. Руки не доходят приклеить"},
+            {"text": "Ещё не клеил, но выглядит качественно, упаковано хорошо"},
+            {"status": Review.CHECK}, {"product": None}, {"product": product("Архив", archive=True)},
+        ):
+            self.review(**{"item": item, **fields} if "product" not in fields else {"item": None, **fields})
+        self.assertEqual(self.best(), [{
+            "id": good.pk, "source_name": "Wildberries", "rating": 5, "date": "02.12.2026", "text": LONG,
+            "pros": "", "cons": "", "product": {"name": "Плёнка", "path": f"/product/{item.slug}/"},
+        }])
+
+    def test_best_gives_nine_reviews_of_different_products(self):
+        for index in range(11):
+            item = product(f"Плёнка {index}")
+            self.review(item)
+            self.review(item)
+        names = [review["product"]["name"] for review in self.best()]
+        self.assertEqual((len(names), len(set(names))), (9, 9))
+
+    def test_best_links_to_canonical_car_page(self):
+        item = product("Плёнка")
+        link(item, generation="II", year_from=2024)
+        first = link(item, generation="I", year_from=2020)
+        self.review(item)
+        self.assertEqual(self.best()[0]["product"]["path"], f"/cars/aito/m5/{first.generation.slug}/{item.slug}/")
+        link(item, make="BMW", model="X5")
+        self.assertEqual(self.best()[0]["product"]["path"], f"/product/{item.slug}/")
+
+    def test_card_shows_ratings_four_and_five_newest_first(self):
+        item = product("Плёнка")
+        fitment = link(item)
+        old = self.review(item, rating=4, source="avito", text="Норм", posted_at=datetime(2025, 1, 5, tzinfo=UTC))
+        new = self.review(item)
+        self.review(item, rating=3)
+        self.review(item, status=Review.HIDDEN)
+        self.review(product("Другая"))
+        car = f"/api/v1/cars/aito/m5/{fitment.generation.slug}/{item.slug}/"
+        for path in (f"/api/v1/products/{item.slug}/", car):
+            reviews = APIClient().get(path).json()["reviews"]
+            self.assertEqual([(r["id"], r["source_name"]) for r in reviews], [(new.pk, "Wildberries"), (old.pk, "Авито")])

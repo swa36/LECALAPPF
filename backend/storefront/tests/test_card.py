@@ -55,7 +55,7 @@ class ProductDetailTests(MediaMixin, TestCase):
             ],
             "analytics_category": "Готовые лекала/Фары",
             "zones": [{"slug": "front", "name": "Фары"}, {"slug": "rear", "name": "Фонари"}],
-            "attributes": [], "videos": [], "documents": [], "vehicles": [], "vehicle": None,
+            "attributes": [], "videos": [], "documents": [], "vehicles": [], "reviews": [], "vehicle": None,
             "cart_item": {"product": film.slug, "applicability": None},
             "seo": {"title": film.name, "description": film.name, "canonical": path, "noindex": False, "image": None},
         })
@@ -419,7 +419,7 @@ class ProductDetailTests(MediaMixin, TestCase):
                 self.assertEqual(len(data["vehicles"]), 16)
                 self.assertEqual(len(data["attributes"]), 16)
                 # +1 запрос — файлы инструкций разделов (один на любую глубину дерева).
-                self.assertLessEqual(len(queries), 14)
+                self.assertLessEqual(len(queries), 15)
 
     def test_detail_errors_in_schema(self):
         schema = SchemaGenerator().get_schema(public=True)

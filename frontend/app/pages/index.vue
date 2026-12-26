@@ -12,6 +12,7 @@ import { pageSeo } from '~/utils/seo'
 type Home = components['schemas']['Home']
 type PageDetail = components['schemas']['PageDetail']
 type ProductList = components['schemas']['ProductList']
+type BestReview = components['schemas']['BestReview']
 
 const makeLimit = 20
 const heading = 'Лекала из полиуретановой плёнки'
@@ -29,6 +30,7 @@ const blogRequest = useBlogState()
 const newProductsRequest = useAsyncData('home-new-products', () => {
   return api.get<ProductList>('/api/v1/products/', newProductsQuery(1))
 })
+const reviewsRequest = useAsyncData('home-reviews', () => api.get<BestReview[]>('/api/v1/reviews/best/'))
 const aboutRequest = useAsyncData('home-about', async () => {
   const { content } = await api.get<PageDetail>('/api/v1/pages/home/')
   return { content }
@@ -38,6 +40,7 @@ const needsCategories = !categoryRequest.data.value && (!import.meta.server || !
 const [home] = await Promise.all([
   homeRequest,
   newProductsRequest,
+  reviewsRequest,
   aboutRequest,
   blogRequest,
   needsCategories ? categoryRequest.execute() : undefined,
@@ -45,6 +48,7 @@ const [home] = await Promise.all([
 
 const categories = computed(() => homeSectionData(categoryRequest.data.value, categoryRequest.error.value))
 const newProducts = computed(() => homeSectionData(newProductsRequest.data.value, newProductsRequest.error.value))
+const reviews = computed(() => homeSectionData(reviewsRequest.data.value, reviewsRequest.error.value))
 const about = computed(() => homeSectionData(aboutRequest.data.value, aboutRequest.error.value)?.content.trim() ?? '')
 const makeCount = computed(() => home.value?.makes.length ?? 0)
 const showMakesLabel = computed(() => {
@@ -92,6 +96,8 @@ function categoryIcon(name: string) {
       </div>
     </section>
 
+    <ReviewsHomeCarousel v-if="reviews?.length" :reviews="reviews" />
+
     <NewProducts v-if="newProducts?.results.length" :initial="newProducts" />
 
     <BlogHomeTile v-if="blogRequest.data.value?.latest" :article="blogRequest.data.value.latest" />
@@ -135,11 +141,17 @@ function categoryIcon(name: string) {
 }
 
 .home h2,
-.home :deep(#home-new-products-title) {
+.home :deep(#home-new-products-title),
+.home :deep(#home-reviews-title) {
   margin-bottom: 14px;
   font-size: clamp(1.125rem, 3vw, 1.375rem);
   font-weight: 700;
   line-height: 1.3;
+}
+
+/* Отступ у заголовка отзывов задаёт его строка со стрелками. */
+.home :deep(#home-reviews-title) {
+  margin-bottom: 0;
 }
 
 .muted {

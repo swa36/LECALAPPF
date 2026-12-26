@@ -182,7 +182,7 @@ useHead(() => productPageHead(props.detail, siteUrl))
       </NuxtLink>
     </nav>
 
-    <ReviewsProductAbout :key="detail.path" :description="detail.description" :reviews="detail.reviews" />
+    <ReviewsProductAbout :key="detail.path" :name="detail.name" :description="detail.description" :reviews="detail.reviews" />
 
     <BlogProductArticles :slug="detail.slug" :generation-path="currentGeneration" />
   </article>

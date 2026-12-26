@@ -2,7 +2,7 @@
 import type { components } from '~/types/api'
 import { reviewParts } from '~/utils/reviews'
 
-const props = defineProps<{ description: string; reviews: components['schemas']['Review'][] }>()
+const props = defineProps<{ name: string; description: string; reviews: components['schemas']['Review'][] }>()
 
 const id = useId()
 // Без описания вкладки не нужны: остаётся один раздел.
@@ -48,6 +48,7 @@ const shown = (name: 'description' | 'reviews') => !tabbed.value || tab.value ==
           <p v-for="part in reviewParts(review)" :key="part.label" class="review-text">
             <strong v-if="part.label">{{ part.label }}: </strong>{{ part.text }}
           </p>
+          <ReviewsPhotos v-if="review.photos.length" :photos="review.photos" :name="name" class="review-gallery" />
         </li>
       </ul>
     </div>
@@ -128,6 +129,10 @@ const shown = (name: 'description' | 'reviews') => !tabbed.value || tab.value ==
   font-size: 0.9375rem;
   line-height: 1.55;
   white-space: pre-wrap;
+}
+
+.review-gallery {
+  margin-top: 12px;
 }
 
 .review-text + .review-text {

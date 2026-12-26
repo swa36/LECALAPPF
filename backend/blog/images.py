@@ -32,10 +32,10 @@ def store_image(article, file):
     if article.images.count() >= MAX_IMAGES:
         raise ImageError(f"В статью уже загружено {MAX_IMAGES} фото.")
 
-    image, icc = _open(file)
+    image, icc = open_photo(file)
     image.thumbnail((IMAGE_SIZE, IMAGE_SIZE), Image.LANCZOS)
     record = ArticleImage(article=article, width=image.width, height=image.height)
-    record.image.save("image.jpg", _jpeg(image, icc), save=False)
+    record.image.save("image.jpg", jpeg_file(image, icc), save=False)
     try:
         record.save()
     except Exception:
@@ -44,7 +44,7 @@ def store_image(article, file):
     return record
 
 
-def _open(file):
+def open_photo(file):
     """RGB-картинка в правильной ориентации и её цветовой профиль."""
     try:
         with warnings.catch_warnings():
@@ -75,7 +75,7 @@ def _open(file):
         raise ImageError("Файл не похож на фото или повреждён.") from error
 
 
-def _jpeg(image, icc):
+def jpeg_file(image, icc):
     # Без явного exif Pillow взял бы его из info вместе с координатами съёмки.
     buffer = io.BytesIO()
     image.save(

@@ -322,7 +322,7 @@ def _detail_response(request, product, links, link=None):
             {"title": vehicle_title(fitment.generation), "path": generation_path(fitment.generation)}
             for fitment in links
         ],
-        "reviews": product.reviews.shown(),
+        "reviews": product.reviews.shown().with_photos(),
         "vehicle": vehicle,
         "seo": {
             "title": name,

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from reviews.models import Review
+from reviews.models import Review, ReviewPhoto
 from storefront.tests.factories import link, product
 
 LONG = "Плёнка легла ровно, все вырезы совпали, клеил сам первый раз"
@@ -36,7 +36,7 @@ class ReviewApiTests(TestCase):
             self.review(**{"item": item, **fields} if "product" not in fields else {"item": None, **fields})
         self.assertEqual(self.best(), [{
             "id": good.pk, "source_name": "Wildberries", "rating": 5, "date": "02.12.2026", "text": LONG,
-            "pros": "", "cons": "", "product": {"name": "Плёнка", "path": f"/product/{item.slug}/"},
+            "pros": "", "cons": "", "photos": [], "product": {"name": "Плёнка", "path": f"/product/{item.slug}/"},
         }])
 
     def test_best_gives_nine_reviews_of_different_products(self):
@@ -68,3 +68,22 @@ class ReviewApiTests(TestCase):
         for path in (f"/api/v1/products/{item.slug}/", car):
             reviews = APIClient().get(path).json()["reviews"]
             self.assertEqual([(r["id"], r["source_name"]) for r in reviews], [(new.pk, "Wildberries"), (old.pk, "Авито")])
+
+    def test_hidden_photo_is_not_shown(self):
+        item = product("Плёнка")
+        review = self.review(item)
+        ReviewPhoto.objects.create(review=review, source_key="a", image="reviews/a.jpg", order=1)
+        ReviewPhoto.objects.create(review=review, source_key="b", image="reviews/b.jpg", order=0)
+        ReviewPhoto.objects.create(review=review, source_key="c", image="reviews/c.jpg", is_hidden=True)
+        expected = [{"url": "/media/reviews/b.jpg"}, {"url": "/media/reviews/a.jpg"}]
+        self.assertEqual(self.best()[0]["photos"], expected)
+        card = APIClient().get(f"/api/v1/products/{item.slug}/").json()
+        self.assertEqual(card["reviews"][0]["photos"], expected)
+
+    def test_best_prefers_reviews_with_photos(self):
+        for index in range(20):
+            review = self.review(product(f"Плёнка {index}"))
+            if index < 6:
+                ReviewPhoto.objects.create(review=review, source_key="a", image="reviews/a.jpg", is_hidden=index == 5)
+        reviews = self.best()
+        self.assertEqual((len(reviews), sum(bool(review["photos"]) for review in reviews)), (9, 5))

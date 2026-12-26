@@ -6,13 +6,18 @@ from storefront.canonical import earliest_link
 from storefront.paths import link_path, product_path
 
 
+class ReviewPhotoSerializer(serializers.Serializer):
+    url = serializers.CharField(source="image.url")
+
+
 class ReviewSerializer(serializers.ModelSerializer):
     source_name = serializers.CharField(source="get_source_display")
     date = serializers.SerializerMethodField()
+    photos = ReviewPhotoSerializer(source="site_photos", many=True)
 
     class Meta:
         model = Review
-        fields = ["id", "source_name", "rating", "date", "text", "pros", "cons"]
+        fields = ["id", "source_name", "rating", "date", "text", "pros", "cons", "photos"]
         read_only_fields = fields
 
     # Готовый день по Москве: сервер и браузер в другом поясе должны показать одно и то же.

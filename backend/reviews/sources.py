@@ -1,8 +1,9 @@
 """Чтение отзывов с площадок. Ошибка или незнакомый ответ — исключение: половина списка хуже, чем ничего."""
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
 from django.utils.dateparse import parse_datetime
 
@@ -29,6 +30,8 @@ class SourceReview:
     text: str = ""
     pros: str = ""
     cons: str = ""
+    # Номер фото на площадке → адрес самого большого снимка, по порядку.
+    photos: dict[str, str] = field(default_factory=dict)
 
 
 def _clean(value) -> str:
@@ -39,6 +42,22 @@ def _clean_cons(value) -> str:
     cons = _clean(value)
     plain = " ".join(re.sub(r"[^\w\s]", " ", cons.lower().replace("ё", "е")).split())
     return "" if plain in NO_CONS else cons
+
+
+def _wildberries_photos(links) -> dict[str, str]:
+    # Адрес вида https://<cdn>/<uuid>/fs.webp: сервер раздачи может смениться, uuid — нет.
+    urls = [link["fullSize"] for link in links or [] if link.get("fullSize")]
+    return {urlparse(url).path.strip("/").split("/")[0]: url for url in urls}
+
+
+def _avito_photos(images) -> dict[str, str]:
+    # Адреса подписаны и меняются, поэтому фото различаем по номеру.
+    photos = {}
+    for image in images or []:
+        sizes = [size for size in image.get("sizes") or [] if size.get("url")]
+        if sizes:
+            photos[str(image["number"])] = max(sizes, key=lambda size: int(size["size"].split("x")[0]))["url"]
+    return photos
 
 
 def wildberries_reviews() -> list[SourceReview]:
@@ -58,6 +77,7 @@ def wildberries_reviews() -> list[SourceReview]:
             text=_clean(item.get("text")),
             pros=_clean(item.get("pros")),
             cons=_clean_cons(item.get("cons")),
+            photos=_wildberries_photos(item.get("photoLinks")),
         ))
     return reviews
 
@@ -100,6 +120,7 @@ def avito_reviews() -> list[SourceReview]:
             product_id=products.get(str((review.get("item") or {}).get("id"))),
             product_title=_clean((review.get("item") or {}).get("title")),
             text=_clean(review.get("text")),
+            photos=_avito_photos(review.get("images")),
         )
         for review in raw
     ]

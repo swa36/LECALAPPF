@@ -47,8 +47,13 @@ onBeforeUnmount(() => observer?.disconnect())
           <span class="home-review-muted">{{ review.date }}</span>
         </div>
         <p class="home-review-text">{{ review.text }}</p>
-        <NuxtLink :to="review.product.path" class="home-review-product">{{ review.product.name }}</NuxtLink>
-        <span class="home-review-muted">Отзыв с {{ review.source_name }}</span>
+        <div class="home-review-bottom">
+          <ReviewsPhotos v-if="review.photos.length" :photos="review.photos" :name="review.product.name" :limit="1" />
+          <div class="home-review-about">
+            <NuxtLink :to="review.product.path" class="home-review-product">{{ review.product.name }}</NuxtLink>
+            <span class="home-review-muted">Отзыв с {{ review.source_name }}</span>
+          </div>
+        </div>
       </li>
     </ul>
   </section>
@@ -152,8 +157,20 @@ onBeforeUnmount(() => observer?.disconnect())
   -webkit-line-clamp: 5;
 }
 
-.home-review-product {
+.home-review-bottom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-top: auto;
+}
+
+.home-review-about {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.home-review-product {
   color: rgb(var(--v-theme-primary-darken));
   font-size: 0.875rem;
   font-weight: 600;

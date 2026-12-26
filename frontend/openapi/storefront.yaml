@@ -2352,12 +2352,17 @@ components:
           type: string
           readOnly: true
           title: Недостатки
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewPhoto'
         product:
           $ref: '#/components/schemas/ReviewProduct'
       required:
       - cons
       - date
       - id
+      - photos
       - product
       - pros
       - rating
@@ -4718,14 +4723,26 @@ components:
           type: string
           readOnly: true
           title: Недостатки
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewPhoto'
       required:
       - cons
       - date
       - id
+      - photos
       - pros
       - rating
       - source_name
       - text
+    ReviewPhoto:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+      - url
     ReviewProduct:
       type: object
       properties:

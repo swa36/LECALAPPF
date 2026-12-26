@@ -1103,6 +1103,7 @@ export interface components {
             readonly pros: string;
             /** Недостатки */
             readonly cons: string;
+            photos: components["schemas"]["ReviewPhoto"][];
             product: components["schemas"]["ReviewProduct"];
         };
         BlogArticle: {
@@ -1968,6 +1969,10 @@ export interface components {
             readonly pros: string;
             /** Недостатки */
             readonly cons: string;
+            photos: components["schemas"]["ReviewPhoto"][];
+        };
+        ReviewPhoto: {
+            url: string;
         };
         ReviewProduct: {
             name: string;

@@ -2,6 +2,7 @@ import logging
 
 from celery import shared_task
 
+from reviews.photos import sync_photos
 from reviews.sources import SOURCES
 from reviews.sync import save_reviews
 
@@ -14,7 +15,9 @@ def sync_reviews():
     results = {}
     for source, load in SOURCES.items():
         try:
-            results[source] = save_reviews(source, load())
+            incoming = load()
+            results[source] = save_reviews(source, incoming)
+            results[source] |= sync_photos(source, incoming)
         except Exception:
             logger.exception("Reviews sync failed: %s", source)
             results[source] = "error"

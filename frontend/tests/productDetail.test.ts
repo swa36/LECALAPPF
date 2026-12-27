@@ -57,24 +57,30 @@ test('Оставляет поколение ссылкой и завершает
   ])
 })
 
-test('Сохраняет порядок фото в JSON-LD и не задаёт og:image', () => {
-  const head = productPageHead(detail, siteUrl)
+test('Сохраняет порядок фото в JSON-LD, не задаёт og:image и пропускает Product без цены', () => {
+  const priced = productPageHead({ ...detail, price: 2490 }, siteUrl)
 
-  assert.equal(Object.hasOwn(head, 'meta'), false)
-  const documents = head.script.map(script => JSON.parse(script.innerHTML))
+  assert.equal(Object.hasOwn(priced, 'meta'), false)
+  const documents = priced.script.map(script => JSON.parse(script.innerHTML))
   const product = documents.find(document => document['@type'] === 'Product')
   const breadcrumbs = documents.find(document => document['@type'] === 'BreadcrumbList')
   assert.deepEqual(product.image, [
     'https://lekalappf.ru/media/aito-m5.webp',
     'https://lekalappf.ru/media/ppf-42.webp',
   ])
-  assert.equal(Object.hasOwn(product, 'offers'), false)
+  assert.equal(product.offers.price, 2490)
   assert.equal(breadcrumbs.itemListElement.at(-1).item, 'https://lekalappf.ru/cars/aito/m5/i/ppf-42/')
+
+  for (const unpricedDetail of [detail, { ...detail, price: 0 }]) {
+    const unpricedDocs = productPageHead(unpricedDetail, siteUrl).script.map(script => JSON.parse(script.innerHTML))
+    assert.equal(unpricedDocs.some(document => document['@type'] === 'Product'), false)
+    assert.equal(unpricedDocs.some(document => document['@type'] === 'BreadcrumbList'), true)
+  }
 })
 
 test('Сохраняет текст описания при безопасной вставке JSON-LD в HTML', () => {
   const description = 'Сравнение: 1 < 2, пример строки </script>'
-  const { script } = productPageHead({ ...detail, description }, siteUrl)
+  const { script } = productPageHead({ ...detail, price: 2490, description }, siteUrl)
   const product = script.find(tag => JSON.parse(tag.innerHTML)['@type'] === 'Product')
 
   assert.ok(product)

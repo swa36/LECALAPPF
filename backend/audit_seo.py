@@ -120,15 +120,16 @@ def page_fields(r, result):
     if price:
         # Видимая цена и наличие должны совпадать с Offer, иначе Google снимает расширенный сниппет.
         shown = re.sub(r"[^0-9,.]", "", price).replace(",", ".")
+        result["has_price"] = bool(shown)
         stock = doc.xpath("string(//*[@class='spec-stock'])").strip().casefold()
         amount, currency, availability = result.get("offer", [None] * 3)
         result["offer_error"] = (
-            "offer" not in result
-            or (not shown and amount is not None)
+            (not shown and "offer" in result)
             or bool(
                 shown
                 and (
-                    currency != "RUB"
+                    "offer" not in result
+                    or currency != "RUB"
                     or float(amount or 0) != float(shown)
                     or (stock == IN_STOCK)
                     != (availability == "https://schema.org/InStock")
@@ -272,7 +273,7 @@ def main():
     )
     print_examples(
         "Product pages without Product JSON-LD",
-        [r["url"] for r in ok if r.get("product") and "Product" not in r.get("jsonld", ())],
+        [r["url"] for r in ok if r.get("product") and r.get("has_price") and "Product" not in r.get("jsonld", ())],
     )
     print("Bitrix", collections.Counter(r.get("status") for r in legacy_rows))
     print_examples(

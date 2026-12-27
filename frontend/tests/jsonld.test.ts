@@ -51,6 +51,15 @@ test('Передаёт цену и наличие товара в JSON-LD', () =
       availability: 'https://schema.org/InStock',
       url,
       seller: { '@type': 'Organization', name: 'LEKALA PPF' },
+      hasMerchantReturnPolicy: {
+        '@type': 'MerchantReturnPolicy',
+        applicableCountry: ['RU', 'BY', 'KZ'],
+        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+        merchantReturnDays: 14,
+        returnMethod: 'https://schema.org/ReturnByMail',
+        returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+        merchantReturnLink: 'https://lekalappf.ru/delivery/',
+      },
     },
   })
 })
@@ -148,7 +157,8 @@ test('Без описания товара берёт description из SEO, пр
   assert.equal(productJsonLd({ ...product, description: ' \n ' }, siteUrl).description, product.seo.description)
 })
 
-test('Артикул с пробелом отдаёт в sku без пробелов: Google их не принимает', () => {
+test('Артикул с пробелом отдаёт в sku без пробелов, пустой артикул пропускает', () => {
   assert.equal(productJsonLd({ ...product, article: 'GCS821 F' }, siteUrl).sku, 'GCS821-F')
   assert.equal(productJsonLd({ ...product, article: ' GGS520  S ' }, siteUrl).sku, 'GGS520-S')
+  assert.equal(Object.hasOwn(productJsonLd({ ...product, article: '   ' }, siteUrl), 'sku'), false)
 })

@@ -14,10 +14,12 @@ export function productBreadcrumbs(detail: Detail) {
 }
 
 export function productPageHead(detail: Detail, siteUrl: string) {
-  const documents = [
-    productJsonLd(detail, siteUrl),
-    breadcrumbJsonLd(productBreadcrumbs(detail), siteUrl),
-  ]
+  const documents: { '@type': string }[] = []
+  // Без цены Google считает разметку Product без offers/review/aggregateRating критичной ошибкой.
+  if (detail.price !== null && detail.price > 0) {
+    documents.push(productJsonLd(detail, siteUrl))
+  }
+  documents.push(breadcrumbJsonLd(productBreadcrumbs(detail), siteUrl))
 
   return { script: jsonLdScripts(documents) }
 }

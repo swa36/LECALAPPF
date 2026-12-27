@@ -146,7 +146,7 @@ try {
   assert.ok(generation, `У модели ${model.path} нет поколения`)
   await check('Поколение', generation.path, { marker: canonical, assertBody: expectJsonLd('BreadcrumbList') })
 
-  const { results } = await getApi(`/products/?${new URLSearchParams({ make: make.slug, page_size: '1' })}`)
+  const { results } = await getApi(`/products/?${new URLSearchParams({ make: make.slug, with_price: '1', page_size: '1' })}`)
   const [link] = results
   assert.equal(link?.kind, 'link', `У марки ${make.path} нет карточки под машину`)
   await check('Карточка под машину', link.path, {
@@ -156,7 +156,7 @@ try {
   await checkOgImage('Карточка под машину: og:image', link.path, /^\/media\/og\/[^/]+\.jpg$/)
   await check('Карточка под машину без слеша', link.path.slice(0, -1), { status: 301, location: link.path })
 
-  const { results: products } = await getApi('/products/?page_size=50')
+  const { results: products } = await getApi('/products/?with_price=1&page_size=50')
   const product = products.find(item => item.kind === 'product' && item.image)
   if (product) {
     await check('Товар: JSON-LD', product.path, { assertBody: expectJsonLd('Product', 'BreadcrumbList') })

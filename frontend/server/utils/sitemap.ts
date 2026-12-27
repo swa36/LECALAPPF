@@ -59,10 +59,19 @@ export function buildSitemapXml(data: components['schemas']['Sitemap'], siteUrl:
   ].join('\n')
 }
 
+const yandexCleanParams = [
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid', 'gclid',
+  'PAGEN_1', 'PAGEN_2', 'sort', 'order', 'display', 'linerow',
+]
+
 export function buildRobots(siteUrl: string): string {
   return [
     ...blockedBots.map(bot => `User-agent: ${bot}`),
     'Disallow: /',
+    '',
+    'User-agent: Yandex',
+    ...closedPaths.map(path => `Disallow: ${path}`),
+    `Clean-param: ${yandexCleanParams.join('&')} /`,
     '',
     'User-agent: *',
     ...closedPaths.map(path => `Disallow: ${path}`),

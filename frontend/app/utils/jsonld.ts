@@ -12,16 +12,29 @@ export interface BreadcrumbItem {
 
 export const homeBreadcrumb = { name: 'Главная', path: '/' } as const
 
+function returnPolicyJsonLd(siteUrl: string) {
+  return {
+    '@type': 'MerchantReturnPolicy',
+    applicableCountry: ['RU', 'BY', 'KZ'],
+    returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+    merchantReturnDays: 14,
+    returnMethod: 'https://schema.org/ReturnByMail',
+    returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
+    merchantReturnLink: absoluteSiteUrl('/delivery/', siteUrl),
+  }
+}
+
 export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: string) {
   // Главный адрес, а не адрес копии для другого поколения: разметка не должна спорить с canonical.
   const url = absoluteSiteUrl(detail.seo.canonical, siteUrl)
+  // Google не принимает пробелы и пустые значения в sku, а в 1С пробелы встречаются: «GCS821 F».
+  const sku = detail.article.trim().replace(/\s+/gu, '-')
 
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: detail.name,
-    // Google не принимает пробелы в sku, а в 1С они встречаются: «GCS821 F».
-    sku: detail.article.trim().replace(/\s+/gu, '-'),
+    ...(sku && { sku }),
     image: detail.images.map(image => absoluteSiteUrl(image.url, siteUrl)),
     description: detail.description.trim() || detail.seo.description,
     url,
@@ -39,6 +52,7 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
           && { availability: 'https://schema.org/InStock' }),
         url,
         seller: { '@type': 'Organization', name: SITE.name },
+        hasMerchantReturnPolicy: returnPolicyJsonLd(siteUrl),
       },
     }),
   }

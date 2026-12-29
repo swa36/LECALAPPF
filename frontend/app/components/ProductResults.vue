@@ -93,15 +93,33 @@ async function navigatePage(page: number) {
 
 <style scoped>
 .product-grid {
+  --grid-gap: 16px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--grid-gap);
   padding: 0;
   list-style: none;
 }
 
 .product-grid-compact {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Строки карточек делят общие дорожки (фото / описание+цена / поколения / кнопка),
+   чтобы цены стояли на одном уровне независимо от «Выбрать поколение» и высоты мета-строк. */
+@supports (grid-template-rows: subgrid) {
+  .product-grid {
+    row-gap: 0;
+    margin-bottom: calc(var(--grid-gap) * -1);
+  }
+
+  .product-grid > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    margin-bottom: var(--grid-gap);
+  }
 }
 
 .list-empty {
@@ -129,8 +147,8 @@ async function navigatePage(page: number) {
 
 @media (max-width: 660px) {
   .product-grid {
+    --grid-gap: 10px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
   }
 }
 

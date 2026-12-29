@@ -116,12 +116,12 @@ function openLightbox() {
         {{ fit.title }}
       </NuxtLink>
     </details>
-    <AddToCartButton v-if="(card.price ?? 0) > 0" :item="card.cart_item" />
+    <AddToCartButton v-if="(card.price ?? 0) > 0" :item="card.cart_item" class="product-action" />
     <!-- Как на странице товара: без цены — «Узнать цену», форма запроса там. -->
     <v-btn
       v-else
       :to="card.path"
-      class="product-request"
+      class="product-action product-request"
       color="primary"
       variant="tonal"
       block
@@ -258,7 +258,6 @@ function openLightbox() {
 
 .product-link {
   display: flex;
-  flex: 1;
   flex-direction: column;
   color: inherit;
   text-decoration: none;
@@ -281,6 +280,10 @@ function openLightbox() {
   font-size: 0.75rem;
 }
 
+.product-action {
+  margin-top: auto;
+}
+
 /* Кнопка block в Vuetify растягивается по flex (flex: 1 0 auto): в колонке карточки она забирала
    свободную высоту. Размер — как у «В корзину» (AddToCartButton). */
 .product-request {
@@ -293,9 +296,44 @@ function openLightbox() {
 }
 
 .product-price {
-  margin-top: auto;
   padding-top: 10px;
   font-size: clamp(0.9375rem, 2.4vw, 1.125rem);
   font-weight: 800;
+}
+
+@supports (grid-template-rows: subgrid) {
+  .product-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-row: 1 / -1;
+    grid-template-rows: subgrid;
+    gap: 0;
+    height: auto;
+  }
+
+  .product-photo-wrap {
+    grid-row: 1;
+  }
+
+  .product-link {
+    grid-row: 2;
+    margin-top: 10px;
+  }
+
+  .product-price {
+    margin-top: auto;
+  }
+
+  .product-fitments {
+    grid-row: 3;
+    align-self: start;
+    margin-top: 10px;
+  }
+
+  .product-action {
+    grid-row: 4;
+    align-self: start;
+    margin-top: 10px;
+  }
 }
 </style>

@@ -23,7 +23,7 @@ import requests
 from lxml import etree, html
 
 BASE = Path(__file__).resolve().parent
-origin = os.environ.get("SEO_ORIGIN", "https://lpff.ru").rstrip("/")
+origin = os.environ.get("SEO_ORIGIN", "https://lekalappf.ru").rstrip("/")
 auth = (
     (os.environ["SEO_USER"], os.environ["SEO_PASSWORD"])
     if "SEO_USER" in os.environ

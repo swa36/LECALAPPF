@@ -46,11 +46,14 @@ def process_catalog_chunk(chunk):
 
 @shared_task
 def after_catalog_update(results=None):
+    from storefront.tasks import rebuild_site_feeds
+
     purge_archived_images()
     # update_remains_ozon.delay()
     update_remains_wb.delay()
     # sent_stock_ya.delay()
     update_stock_ali.delay()
+    rebuild_site_feeds.delay()
 
 
 @shared_task

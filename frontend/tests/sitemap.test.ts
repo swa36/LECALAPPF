@@ -74,7 +74,7 @@ const bots = [
 ]
 const closed = ['/api/', '/search/', '/cart/', '/checkout/', '/pay/', '/account/', '/login/', '/register/', '/password-reset/', '/blog/editor/']
 
-const yandexCleanParams = 'utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&gclid&PAGEN_1&PAGEN_2&sort&order&display&linerow'
+const yandexCleanParams = 'utm_source&utm_medium&utm_campaign&utm_content&utm_term&yclid&ysclid&ymclid&gclid&fbclid&_openstat&etext&ordering&zone&PAGEN_1&PAGEN_2&sort&order&display&linerow'
 
 test('robots.txt закрывает ботов, служебные разделы, Clean-param для Яндекса и указывает абсолютный адрес карты сайта последней строкой', () => {
   assert.equal(buildRobots(siteUrl).trimEnd(), [

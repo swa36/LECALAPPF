@@ -60,7 +60,9 @@ export function buildSitemapXml(data: components['schemas']['Sitemap'], siteUrl:
 }
 
 const yandexCleanParams = [
-  'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'yclid', 'gclid',
+  'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+  'yclid', 'ysclid', 'ymclid', 'gclid', 'fbclid', '_openstat', 'etext',
+  'ordering', 'zone',
   'PAGEN_1', 'PAGEN_2', 'sort', 'order', 'display', 'linerow',
 ]
 

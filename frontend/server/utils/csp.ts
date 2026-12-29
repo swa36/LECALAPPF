@@ -8,6 +8,14 @@ export const CSP_REPORT_PATH = '/csp-report/'
 
 const YANDEX_MAPS = ['https://api-maps.yandex.ru', 'https://suggest-maps.yandex.ru', 'https://*.maps.yandex.net']
 const METRIKA = ['https://mc.yandex.ru', 'https://mc.yandex.com']
+// Домены Яндекс Метрики для воспроизведения Вебвизора 2.0 и карты кликов во фрейме.
+const METRIKA_FRAME_ANCESTORS = [
+  "'self'",
+  'https://metrika.yandex.ru', 'https://metrika.yandex.by',
+  'https://metrica.yandex.com', 'https://metrica.yandex.com.tr',
+  'https://metrica.yandex.kz', 'https://metrica.yandex.uz', 'https://metrica.ya.ru',
+  'https://webvisor.com', 'https://*.webvisor.com',
+]
 
 export function cspPolicy(nonce: string): string {
   const directives: Record<string, string[]> = {
@@ -28,7 +36,7 @@ export function cspPolicy(nonce: string): string {
     'object-src': ["'none'"],
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
-    'frame-ancestors': ["'none'"],
+    'frame-ancestors': METRIKA_FRAME_ANCESTORS,
     'report-uri': [CSP_REPORT_PATH],
     'report-to': ['csp'],
   }

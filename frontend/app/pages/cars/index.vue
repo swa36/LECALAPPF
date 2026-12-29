@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
 import { usePageSeo } from '~/composables/usePageSeo'
+import { breadcrumbJsonLd, jsonLdScripts } from '~/utils/jsonld'
 import { pageSeo } from '~/utils/seo'
 
 const title = 'Подбор лекал по марке автомобиля'
@@ -15,6 +16,7 @@ const filteredMakes = computed(() => {
 const description = 'Готовые лекала PPF под вашу машину: выберите марку, модель и поколение.'
 const { public: { siteUrl } } = useRuntimeConfig()
 usePageSeo(() => pageSeo({ title, description, canonical: '/cars/' }, siteUrl))
+useHead({ script: jsonLdScripts([breadcrumbJsonLd([{ name: 'Подбор по авто', path: '/cars/' }], siteUrl)]) })
 </script>
 
 <template>

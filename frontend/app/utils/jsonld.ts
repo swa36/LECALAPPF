@@ -24,11 +24,65 @@ function returnPolicyJsonLd(siteUrl: string) {
   }
 }
 
+function shippingDetailsJsonLd() {
+  return {
+    '@type': 'OfferShippingDetails',
+    shippingDestination: {
+      '@type': 'DefinedRegion',
+      addressCountry: ['RU', 'BY', 'KZ'],
+    },
+    deliveryTime: {
+      '@type': 'ShippingDeliveryTime',
+      handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 2, unitCode: 'DAY' },
+      transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 7, unitCode: 'DAY' },
+    },
+  }
+}
+
+function reviewBody(review: components['schemas']['Review']): string {
+  return [
+    review.text.trim(),
+    review.pros.trim() ? `Достоинства: ${review.pros.trim()}` : '',
+    review.cons.trim() ? `Недостатки: ${review.cons.trim()}` : '',
+  ].filter(Boolean).join('\n')
+}
+
+function productReviewsJsonLd(reviews: components['schemas']['Review'][] | undefined) {
+  const valid = (reviews ?? []).filter(review => review.rating >= 1 && review.rating <= 5)
+  if (!valid.length) return {}
+
+  const sum = valid.reduce((total, review) => total + review.rating, 0)
+  return {
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: Number((sum / valid.length).toFixed(1)),
+      reviewCount: valid.length,
+      bestRating: 5,
+      worstRating: 1,
+    },
+    review: valid.slice(0, 10).map((review) => {
+      const body = reviewBody(review)
+      return {
+        '@type': 'Review',
+        author: { '@type': 'Person', name: review.source_name.trim() || 'Покупатель' },
+        ...(review.date && { datePublished: review.date }),
+        reviewRating: {
+          '@type': 'Rating',
+          ratingValue: review.rating,
+          bestRating: 5,
+          worstRating: 1,
+        },
+        ...(body && { reviewBody: body }),
+      }
+    }),
+  }
+}
+
 export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: string) {
   // Главный адрес, а не адрес копии для другого поколения: разметка не должна спорить с canonical.
   const url = absoluteSiteUrl(detail.seo.canonical, siteUrl)
-  // Google не принимает пробелы и пустые значения в sku, а в 1С пробелы встречаются: «GCS821 F».
-  const sku = detail.article.trim().replace(/\s+/gu, '-')
+  // Google не принимает пробелы, пустые значения и sku длиннее 50 символов; в 1С пробелы встречаются: «GCS821 F».
+  const sku = detail.article.trim().replace(/\s+/gu, '-').slice(0, 50)
 
   return {
     '@context': 'https://schema.org',
@@ -42,6 +96,7 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
     ...(detail.attributes.length && {
       additionalProperty: detail.attributes.map(({ name, value }) => ({ '@type': 'PropertyValue', name, value })),
     }),
+    ...productReviewsJsonLd(detail.reviews),
     ...(detail.price !== null && detail.price > 0 && {
       offers: {
         '@type': 'Offer',
@@ -52,6 +107,7 @@ export function productJsonLd(detail: ProductDetail | LinkDetail, siteUrl: strin
           && { availability: 'https://schema.org/InStock' }),
         url,
         seller: { '@type': 'Organization', name: SITE.name },
+        shippingDetails: shippingDetailsJsonLd(),
         hasMerchantReturnPolicy: returnPolicyJsonLd(siteUrl),
       },
     }),
@@ -77,13 +133,19 @@ export function breadcrumbJsonLd(crumbs: BreadcrumbItem[], siteUrl: string) {
 export function organizationJsonLd(siteUrl: string) {
   return {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
+    '@type': 'AutoPartsStore',
     name: SITE.name,
     url: absoluteSiteUrl('/', siteUrl),
     logo: absoluteSiteUrl('/brand/logo.png', siteUrl),
     telephone: SITE.phoneHref.replace('tel:', ''),
     email: SITE.email,
     address: { '@type': 'PostalAddress', ...SITE.postalAddress },
+    openingHoursSpecification: [{
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+      opens: '09:00',
+      closes: '18:00',
+    }],
     sameAs: SITE.socials.map(social => social.href),
   }
 }

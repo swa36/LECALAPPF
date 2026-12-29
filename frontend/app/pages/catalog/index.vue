@@ -3,6 +3,7 @@ import { usePageSeo } from '~/composables/usePageSeo'
 import { useCategoriesRoots } from '~/composables/useCategoriesRoots'
 import { toPageError } from '~/utils/apiError'
 import { formatCount } from '~/utils/format'
+import { breadcrumbJsonLd, jsonLdScripts } from '~/utils/jsonld'
 import { pageSeo } from '~/utils/seo'
 
 const catalog = { name: 'Каталог', path: '/catalog/' }
@@ -10,6 +11,7 @@ const description = 'Каталог готовых лекал PPF для авт�
 const { public: { siteUrl } } = useRuntimeConfig()
 
 usePageSeo(() => pageSeo({ title: catalog.name, description, canonical: catalog.path }, siteUrl))
+useHead({ script: jsonLdScripts([breadcrumbJsonLd([catalog], siteUrl)]) })
 
 const { data: categories, error, execute } = useCategoriesRoots()
 if (!categories.value && (!import.meta.server || !error.value)) await execute()

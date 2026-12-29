@@ -18,21 +18,25 @@ const product: components['schemas']['ProductDetail'] = {
   images: [{ url: '/media/a.webp', alt: 'Лекала для фар' }],
   category: null,
   breadcrumbs: [],
+  analytics_category: '',
   zones: [],
   attributes: [],
   videos: [],
   documents: [],
   vehicles: [],
+  reviews: [],
   vehicle: null,
+  cart_item: { product: 'aito-m5', applicability: null },
   seo: {
     title: 'Лекала для фар AITO M5',
     description: 'Комплект для двух фар',
     canonical: '/product/aito-m5/',
     noindex: false,
+    image: null,
   },
 }
 
-test('Передаёт цену и наличие товара в JSON-LD', () => {
+test('Передаёт цену, наличие, доставку и возврат товара в JSON-LD', () => {
   const url = 'https://lekalappf.ru/product/aito-m5/'
 
   assert.deepEqual(productJsonLd(product, siteUrl), {
@@ -51,6 +55,18 @@ test('Передаёт цену и наличие товара в JSON-LD', () =
       availability: 'https://schema.org/InStock',
       url,
       seller: { '@type': 'Organization', name: 'LEKALA PPF' },
+      shippingDetails: {
+        '@type': 'OfferShippingDetails',
+        shippingDestination: {
+          '@type': 'DefinedRegion',
+          addressCountry: ['RU', 'BY', 'KZ'],
+        },
+        deliveryTime: {
+          '@type': 'ShippingDeliveryTime',
+          handlingTime: { '@type': 'QuantitativeValue', minValue: 0, maxValue: 2, unitCode: 'DAY' },
+          transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 7, unitCode: 'DAY' },
+        },
+      },
       hasMerchantReturnPolicy: {
         '@type': 'MerchantReturnPolicy',
         applicableCountry: ['RU', 'BY', 'KZ'],
@@ -62,6 +78,41 @@ test('Передаёт цену и наличие товара в JSON-LD', () =
       },
     },
   })
+})
+
+test('Добавляет aggregateRating и review в JSON-LD при наличии отзывов', () => {
+  const withReviews = {
+    ...product,
+    reviews: [
+      { id: 1, source_name: 'Wildberries', rating: 5, date: '2026-12-10', text: 'Отличные лекала', pros: 'Точный рез', cons: '', photos: [] },
+      { id: 2, source_name: '', rating: 4, date: '2026-12-12', text: '', pros: '', cons: 'Шло долго', photos: [] },
+    ],
+  }
+  const data = productJsonLd(withReviews, siteUrl)
+  assert.deepEqual(data.aggregateRating, {
+    '@type': 'AggregateRating',
+    ratingValue: 4.5,
+    reviewCount: 2,
+    bestRating: 5,
+    worstRating: 1,
+  })
+  assert.deepEqual(data.review, [
+    {
+      '@type': 'Review',
+      author: { '@type': 'Person', name: 'Wildberries' },
+      datePublished: '2026-12-10',
+      reviewRating: { '@type': 'Rating', ratingValue: 5, bestRating: 5, worstRating: 1 },
+      reviewBody: 'Отличные лекала\nДостоинства: Точный рез',
+    },
+    {
+      '@type': 'Review',
+      author: { '@type': 'Person', name: 'Покупатель' },
+      datePublished: '2026-12-12',
+      reviewRating: { '@type': 'Rating', ratingValue: 4, bestRating: 5, worstRating: 1 },
+      reviewBody: 'Недостатки: Шло долго',
+    },
+  ])
+  assert.equal(Object.hasOwn(productJsonLd(product, siteUrl), 'aggregateRating'), false)
 })
 
 test('Копия товара для другого поколения называет в JSON-LD главный адрес', () => {
@@ -109,10 +160,10 @@ test('Добавляет характеристики товара как Proper
   assert.equal(Object.hasOwn(productJsonLd(product, siteUrl), 'additionalProperty'), false)
 })
 
-test('Описывает организацию с адресом и соцсетями', () => {
+test('Описывает организацию с адресом, часами работы и соцсетями', () => {
   assert.deepEqual(organizationJsonLd(siteUrl), {
     '@context': 'https://schema.org',
-    '@type': 'Organization',
+    '@type': 'AutoPartsStore',
     name: 'LEKALA PPF',
     url: 'https://lekalappf.ru/',
     logo: 'https://lekalappf.ru/brand/logo.png',
@@ -125,6 +176,12 @@ test('Описывает организацию с адресом и соцсе�
       streetAddress: 'ул. Механизаторов, 40',
       addressCountry: 'RU',
     },
+    openingHoursSpecification: [{
+      '@type': 'OpeningHoursSpecification',
+      dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
+      opens: '09:00',
+      closes: '18:00',
+    }],
     sameAs: SITE.socials.map(social => social.href),
   })
 })

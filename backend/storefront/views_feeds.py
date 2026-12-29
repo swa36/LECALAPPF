@@ -6,18 +6,29 @@ from django.core.cache import cache
 from django.http import FileResponse, Http404, HttpResponse
 
 from storefront.feeds import FEED_FILES, build_site_feeds, feed_file, is_fresh
+from storefront.tasks import BUILD_LOCK, BUILD_LOCK_TIMEOUT, rebuild_site_feeds
 
 logger = logging.getLogger(__name__)
 
-BUILD_LOCK = "storefront:site-feeds:build"
-BUILD_LOCK_TIMEOUT = 600
+ENQUEUE_LOCK = "storefront:site-feeds:enqueue"
+ENQUEUE_LOCK_TIMEOUT = 300
 
 
 def _ensure_feed(kind):
     path = feed_file(kind)
     if is_fresh(path):
         return path
-    # Собирает один запрос, остальные тем временем получают прежний файл.
+    # Если файл уже есть на диске, не блокируем воркер Gunicorn и роботов: отдаём прежний
+    # и запускаем пересборку асинхронно в Celery.
+    if path.exists():
+        if cache.add(ENQUEUE_LOCK, 1, ENQUEUE_LOCK_TIMEOUT):
+            try:
+                rebuild_site_feeds.delay()
+            except Exception:
+                logger.warning("Не удалось поставить задачу пересборки фидов в Celery; соберём позже", exc_info=True)
+                cache.delete(ENQUEUE_LOCK)
+        return path
+    # Первая сборка, когда файла ещё нет: строит один запрос под замком.
     if cache.add(BUILD_LOCK, 1, BUILD_LOCK_TIMEOUT):
         try:
             build_site_feeds()

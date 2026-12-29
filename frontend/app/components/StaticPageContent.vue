@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
+import { breadcrumbJsonLd, jsonLdScripts } from '~/utils/jsonld'
 
-defineProps<{ page: components['schemas']['PageDetail'] }>()
+const props = defineProps<{ page: components['schemas']['PageDetail'] }>()
+const { public: { siteUrl } } = useRuntimeConfig()
+useHead(() => ({
+  script: jsonLdScripts([breadcrumbJsonLd([{ name: props.page.title, path: props.page.seo.canonical }], siteUrl)]),
+}))
 </script>
 
 <template>

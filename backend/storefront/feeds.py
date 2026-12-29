@@ -1,14 +1,16 @@
 """Товарные фиды сайта.
 
-- /feeds/yandex.xml — YML для Яндекс Директа (товарная кампания) и Яндекс Бизнеса;
+- /feeds/yandex.xml — YML для Яндекс Товаров, Яндекс Бизнеса и Яндекс Директа;
 - /feeds/google.xml — RSS 2.0 для Google Merchant Center.
 
-Предложение — страница сайта с ценой: связка «товар × машина» (/cars/…/) или товар без связок
-(/product/…/), как в sitemap. Без цены («Узнать цену») и без фото товар в фиды не попадает.
-Наличие — всегда «в наличии» (так решил владелец, на сайте тоже нет «под заказ»).
+Предложение — каноническая страница сайта с ценой: главная связка «товар × машина»
+(/cars/…/, как в sitemap) или товар без связок (/product/…/). Без цены («Узнать цену»)
+и без фото товар в фиды не попадает. Наличие — всегда «в наличии» (так решил владелец,
+на сайте тоже нет «под заказ»).
 
-Фиды собираются вместе, раз в FEED_MAX_AGE, при первом запросе после устаревания
-(manage.py build_site_feeds — вручную). Файлы лежат рядом с фидами маркетплейсов.
+Фиды пересобираются в фоне задачей Celery (storefront.rebuild_site_feeds — по расписанию
+и после обмена с 1С), а также при устаревании файла (> FEED_MAX_AGE) или вручную
+командой manage.py build_site_feeds. Файлы лежат рядом с фидами маркетплейсов.
 """
 
 import html
@@ -25,8 +27,10 @@ from django.db.models import Prefetch
 from django.utils.html import strip_tags
 from lxml import etree
 
-from catalog.models import Category, Images
+from catalog.models import Category, Images, ValueAdditionalAttributes
+from delivery.models import DeliverySettings
 from shop.models import InvoiceSettings
+from storefront.canonical import canonical_link
 from storefront.paths import link_path, product_path
 from storefront.seo_text import truncate_words
 from storefront.serializers import generation_title
@@ -36,6 +40,8 @@ from vehicles.models import Applicability, ApplicabilityImage
 
 SHOP_NAME = "LEKALA PPF"
 BRAND = "LekalaPPF"
+# Vehicles & Parts > Vehicle Parts & Accessories (универсальная категория Google Taxonomy).
+GOOGLE_PRODUCT_CATEGORY = "888"
 IMAGES_LIMIT = 10
 FEED_MAX_AGE = timedelta(hours=1)
 FEED_FILES = {"yandex": "site_yandex.xml", "google": "site_google.xml"}
@@ -54,6 +60,7 @@ class Offer:
     article: str
     images: list[str]
     vehicle: dict[str, str] = field(default_factory=dict)
+    attributes: list[tuple[str, str]] = field(default_factory=list)
 
 
 def feeds_dir() -> Path:
@@ -75,8 +82,23 @@ def plain_text(value: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
+def normalize_mpn(article: str) -> str:
+    """Нормализует артикул для Google MPN (как sku в JSON-LD: без пробелов, до 70 символов)."""
+    return re.sub(r"\s+", "-", article.strip())[:70]
+
+
 def _image_urls(*groups) -> list[str]:
     return [image.image.url for group in groups for image in group][:IMAGES_LIMIT]
+
+
+def _product_attributes(product) -> list[tuple[str, str]]:
+    result = []
+    for row in product.site_attributes:
+        name = (row.attribute_name.name_attribute if row.attribute_name else "").strip()
+        value = row.value_attribute.strip()
+        if name and value:
+            result.append((name, value))
+    return result
 
 
 def collect_offers() -> list[Offer]:
@@ -85,6 +107,16 @@ def collect_offers() -> list[Offer]:
     )
     link_images = Prefetch(
         "images", queryset=ApplicabilityImage.objects.exclude(image="").order_by("order", "pk"), to_attr="site_images",
+    )
+    product_attributes = Prefetch(
+        "additional_attributes",
+        queryset=(
+            ValueAdditionalAttributes.objects
+            .filter(attribute_name__show_on_site=True)
+            .select_related("attribute_name")
+            .order_by("pk")
+        ),
+        to_attr="site_attributes",
     )
     links = Prefetch(
         "applicability",
@@ -100,7 +132,7 @@ def collect_offers() -> list[Offer]:
         visible_products()
         .filter(prices__retail_price__gt=0, category__isnull=False)
         .select_related("prices")
-        .prefetch_related(product_images, links)
+        .prefetch_related(product_images, product_attributes, links)
         .order_by("pk")
     )
     offers = []
@@ -109,6 +141,7 @@ def collect_offers() -> list[Offer]:
             "price": product.prices.retail_price,
             "category_id": product.category_id,
             "article": product.article_1C or "",
+            "attributes": _product_attributes(product),
         }
         if not product.site_links:
             name, description = page_name_and_description(product, [])
@@ -120,6 +153,9 @@ def collect_offers() -> list[Offer]:
                 ))
             continue
         for link in product.site_links:
+            # Как в sitemap и canonical: одно предложение на (товар, модель, название) — самое раннее поколение.
+            if canonical_link(link, product.site_links).pk != link.pk:
+                continue
             name, description = page_name_and_description(product, product.site_links, link)
             images = _image_urls(link.site_images, product.site_images)
             if not images:
@@ -164,8 +200,22 @@ def _company_name() -> str:
     return requisites.company_name if requisites else SHOP_NAME
 
 
+def _delivery_meta() -> tuple[bool, str | None, str | None]:
+    """Самовывоз, вес посылки (кг) и габариты (Д/Ш/В см) из настроек доставки."""
+    cfg = DeliverySettings.objects.filter(pk=1).first()
+    pickup = cfg.pickup_enabled if cfg else True
+    weight_g = cfg.parcel_weight if cfg else 500
+    length = cfg.parcel_length if cfg else 60
+    width = cfg.parcel_width if cfg else 10
+    height = cfg.parcel_height if cfg else 10
+    weight = f"{(Decimal(weight_g) / Decimal(1000)).normalize():f}" if weight_g > 0 else None
+    dimensions = f"{length}/{width}/{height}" if length > 0 and width > 0 and height > 0 else None
+    return pickup, weight, dimensions
+
+
 def build_yandex(offers, categories, now) -> bytes:
     site = _site_url()
+    pickup, weight, dimensions = _delivery_meta()
     root = etree.Element("yml_catalog", date=now.isoformat(timespec="seconds"))
     shop = _sub(root, "shop")
     _sub(shop, "name", SHOP_NAME)
@@ -178,6 +228,8 @@ def build_yandex(offers, categories, now) -> bytes:
         if parent_id is not None:
             attrs["parentId"] = str(parent_id)
         _sub(category_list, "category", name, **attrs)
+    if pickup:
+        _sub(_sub(shop, "pickup-options"), "option", cost="0", days="0-2")
     offer_list = _sub(shop, "offers")
     for offer in offers:
         item = _sub(offer_list, "offer", id=offer.id, available="true")
@@ -188,27 +240,47 @@ def build_yandex(offers, categories, now) -> bytes:
         for image in offer.images:
             _sub(item, "picture", site + image)
         _sub(item, "delivery", "true")
+        _sub(item, "pickup", "true" if pickup else "false")
         _sub(item, "name", offer.name)
         _sub(item, "vendor", BRAND)
         if offer.article:
             _sub(item, "vendorCode", offer.article)
         _sub(item, "description", truncate_words(offer.description, 3000))
+        if weight:
+            _sub(item, "weight", weight)
+        if dimensions:
+            _sub(item, "dimensions", dimensions)
+        emitted_params = set()
         for name, value in offer.vehicle.items():
             if value:
                 _sub(item, "param", value, name=name)
+                emitted_params.add(name.casefold())
+        for name, value in offer.attributes:
+            if name.casefold() not in emitted_params:
+                _sub(item, "param", value, name=name)
+                emitted_params.add(name.casefold())
     return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding="UTF-8")
+
+
+def _google_description(offer: Offer) -> str:
+    text = offer.description
+    if offer.attributes:
+        specs = "; ".join(f"{name}: {value}" for name, value in offer.attributes)
+        if specs and specs.casefold() not in text.casefold():
+            text = f"{text}\n\nХарактеристики: {specs}." if text else f"Характеристики: {specs}."
+    return truncate_words(text, 5000)
 
 
 def build_google(offers, categories) -> bytes:
     site = _site_url()
     names = {pk: (parent_id, name) for pk, parent_id, name in categories}
 
-    def product_type(pk):
+    def category_path_parts(pk):
         parts = []
         while pk is not None and pk in names:
             pk, name = names[pk]
             parts.append(name)
-        return " > ".join(reversed(parts))
+        return list(reversed(parts))
 
     g = f"{{{GOOGLE_NS}}}"
     root = etree.Element("rss", version="2.0", nsmap={"g": GOOGLE_NS})
@@ -216,12 +288,12 @@ def build_google(offers, categories) -> bytes:
     _sub(channel, "title", SHOP_NAME)
     _sub(channel, "link", f"{site}/")
     _sub(channel, "description", "Защитные плёнки и лекала для автомобилей")
-    types = {}
+    cat_parts = {}
     for offer in offers:
         item = _sub(channel, "item")
         _sub(item, g + "id", offer.id)
         _sub(item, g + "title", truncate_words(offer.name, 150))
-        _sub(item, g + "description", truncate_words(offer.description, 5000))
+        _sub(item, g + "description", _google_description(offer))
         _sub(item, g + "link", site + offer.path)
         _sub(item, g + "image_link", site + offer.images[0])
         for image in offer.images[1:]:
@@ -230,13 +302,19 @@ def build_google(offers, categories) -> bytes:
         _sub(item, g + "price", f"{offer.price.quantize(Decimal('0.01'))} RUB")
         _sub(item, g + "condition", "new")
         _sub(item, g + "brand", BRAND)
-        if offer.article:
-            _sub(item, g + "mpn", offer.article)
-        _sub(item, g + "identifier_exists", "no")
-        if offer.category_id not in types:
-            types[offer.category_id] = product_type(offer.category_id)
-        if types[offer.category_id]:
-            _sub(item, g + "product_type", truncate_words(types[offer.category_id], 750))
+        mpn = normalize_mpn(offer.article)
+        if mpn:
+            _sub(item, g + "mpn", mpn)
+        else:
+            # По спецификации GMC identifier_exists=no ставим только когда нет ни GTIN, ни MPN.
+            _sub(item, g + "identifier_exists", "no")
+        _sub(item, g + "google_product_category", GOOGLE_PRODUCT_CATEGORY)
+        if offer.category_id not in cat_parts:
+            cat_parts[offer.category_id] = category_path_parts(offer.category_id)
+        parts = cat_parts[offer.category_id]
+        if parts:
+            _sub(item, g + "product_type", truncate_words(" > ".join(parts), 750))
+            _sub(item, g + "custom_label_0", truncate_words(parts[0], 100))
     return etree.tostring(root, pretty_print=True, xml_declaration=True, encoding="UTF-8")
 
 

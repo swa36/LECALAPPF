@@ -24,7 +24,10 @@ test('Политика: nonce в script-src, без unsafe-inline для скр�
   for (const host of ['https://rutube.ru', 'https://vkvideo.ru', 'https://www.youtube-nocookie.com', 'https://widget.cloudpayments.ru']) {
     assert.ok(directive('frame-src').includes(host), host)
   }
-  assert.equal(directive('frame-ancestors'), "frame-ancestors 'none'")
+  assert.ok(directive('frame-ancestors').includes("'self'"))
+  for (const host of ['https://metrika.yandex.ru', 'https://webvisor.com', 'https://*.webvisor.com']) {
+    assert.ok(directive('frame-ancestors').includes(host), host)
+  }
   assert.equal(directive('object-src'), "object-src 'none'")
   assert.equal(directive('report-uri'), 'report-uri /csp-report/')
 })

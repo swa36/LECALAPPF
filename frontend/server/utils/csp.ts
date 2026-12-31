@@ -8,6 +8,7 @@ export const CSP_REPORT_PATH = '/csp-report/'
 
 const YANDEX_MAPS = ['https://api-maps.yandex.ru', 'https://suggest-maps.yandex.ru', 'https://*.maps.yandex.net']
 const METRIKA = ['https://mc.yandex.ru', 'https://mc.yandex.com']
+const METRIKA_WS = ['wss://mc.yandex.ru', 'wss://mc.yandex.com']
 // Домены Яндекс Метрики для воспроизведения Вебвизора 2.0 и карты кликов во фрейме.
 const METRIKA_FRAME_ANCESTORS = [
   "'self'",
@@ -27,7 +28,7 @@ export function cspPolicy(nonce: string): string {
     'style-src': ["'self'", "'unsafe-inline'"],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
     'font-src': ["'self'", 'data:'],
-    'connect-src': ["'self'", ...METRIKA, ...YANDEX_MAPS, 'https://*.cloudpayments.ru'],
+    'connect-src': ["'self'", ...METRIKA, ...METRIKA_WS, ...YANDEX_MAPS, 'https://*.cloudpayments.ru'],
     // Плееры Rutube, VK Видео и YouTube в карточках, вебвизор Метрики, окно оплаты.
     'frame-src': ['blob:', 'https://widget.cloudpayments.ru', 'https://*.cloudpayments.ru', ...METRIKA,
       'https://api-maps.yandex.ru', 'https://rutube.ru', 'https://vkvideo.ru', 'https://www.youtube-nocookie.com'],

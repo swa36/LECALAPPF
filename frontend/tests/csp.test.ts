@@ -21,6 +21,9 @@ test('Политика: nonce в script-src, без unsafe-inline для скр�
   for (const host of ['https://mc.yandex.ru', 'https://api-maps.yandex.ru', 'https://widget.cloudpayments.ru']) {
     assert.ok(directive('script-src').includes(host), host)
   }
+  for (const host of ['https://mc.yandex.ru', 'https://mc.yandex.com', 'wss://mc.yandex.ru', 'wss://mc.yandex.com']) {
+    assert.ok(directive('connect-src').includes(host), host)
+  }
   for (const host of ['https://rutube.ru', 'https://vkvideo.ru', 'https://www.youtube-nocookie.com', 'https://widget.cloudpayments.ru']) {
     assert.ok(directive('frame-src').includes(host), host)
   }

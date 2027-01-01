@@ -1,5 +1,9 @@
+import hashlib
+import json
 from decimal import ROUND_HALF_UP, Decimal, DecimalException, InvalidOperation
 from typing import TypedDict
+
+from django.core.cache import cache
 
 from .clients import DeliveryUnavailable, apiship_request, response_rows
 from .models import DeliverySettings, allowed_providers
@@ -8,6 +12,7 @@ from .parcel import order_parcel
 
 PROVIDER_NAMES = {"cdek": "СДЭК", "rupost": "Почта России", "dellin": "Деловые линии", "dpd": "DPD"}
 KOPECK = Decimal("0.01")
+TARIFFS_CACHE_TTL = 600
 
 
 class Tariff(TypedDict):
@@ -77,12 +82,28 @@ def _merge(first: Tariff, other: Tariff) -> Tariff | None:
     }
 
 
+def _request_cache_key(
+    sender: dict, destination: dict, pickup_point: bool, parcel: dict, allowed, declared_value: Decimal,
+) -> str:
+    raw = json.dumps(
+        [sender, destination, pickup_point, parcel, sorted(allowed), str(declared_value)],
+        sort_keys=True, ensure_ascii=False, separators=(",", ":"),
+    )
+    return "delivery:tariffs:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
 def _request(destination: dict, pickup_point: bool, item_count: int, declared_value: Decimal, allowed) -> list:
+    sender = DeliverySettings.load().sender()
+    parcel = order_parcel(item_count)
+    cache_key = _request_cache_key(sender, destination, pickup_point, parcel, allowed, declared_value)
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
     data = apiship_request("post", "calculator", json={
-        "from": DeliverySettings.load().sender(),
+        "from": sender,
         "providerKeys": list(allowed),
         "to": destination,
-        "places": [order_parcel(item_count)],
+        "places": [parcel],
         # Оставляем время на получение ответа после расчёта у перевозчиков.
         "timeout": 8000,
         "assessedCost": float(declared_value),
@@ -93,6 +114,7 @@ def _request(destination: dict, pickup_point: bool, item_count: int, declared_va
     providers = data.get("deliveryToPoint" if pickup_point else "deliveryToDoor", [])
     if not isinstance(providers, list):
         raise DeliveryUnavailable
+    cache.set(cache_key, providers, timeout=TARIFFS_CACHE_TTL)
     return providers
 
 

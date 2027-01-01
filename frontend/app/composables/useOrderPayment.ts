@@ -7,6 +7,11 @@ export function useOrderPayment() {
   const pending = ref(false)
   const error = ref('')
 
+  function preload() {
+    if (!import.meta.client) return
+    void loadCloudPaymentsWidget().catch(() => undefined)
+  }
+
   async function pay(paymentDataUrl: string): Promise<WidgetResult | null> {
     if (pending.value) return null
     pending.value = true
@@ -28,7 +33,7 @@ export function useOrderPayment() {
     }
   }
 
-  return { pending, error, pay }
+  return { pending, error, pay, preload }
 }
 
 /**

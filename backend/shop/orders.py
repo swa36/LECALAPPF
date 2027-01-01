@@ -1,4 +1,5 @@
 import logging
+import threading
 
 from django.conf import settings
 from django.core.cache import cache
@@ -32,7 +33,7 @@ from .email_domains import is_allowed_email_domain
 from .emails import send_order_created_emails
 from .models import Customer, SiteOrder, SiteOrderItem
 from .pricing import is_wholesale
-from .tasks import send_site_order_to_1c
+from .tasks import send_order_created_emails_task, send_site_order_to_1c
 
 
 logger = logging.getLogger(__name__)
@@ -255,7 +256,33 @@ def _sign_up_guest(request, order):
     order.save(update_fields=["user", "guest_cart_token"])
     merge_guest_cart(request, user)
     login(request, user)
-    transaction.on_commit(lambda: send_welcome_email(user, password, after_order=True), robust=True)
+    transaction.on_commit(lambda: _queue_welcome_email(user, password), robust=True)
+
+
+def _smtp_enabled():
+    return settings.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend"
+
+
+def _queue_order_created_emails(order):
+    if not _smtp_enabled():
+        send_order_created_emails(order)
+        return
+    try:
+        send_order_created_emails_task.apply_async(args=[order.pk], retry=False)
+    except OperationalError:
+        logger.warning("Не удалось поставить письма о заказе %s в очередь Celery, отправляем синхронно.", order.number)
+        send_order_created_emails(order)
+
+
+def _queue_welcome_email(user, password):
+    if not _smtp_enabled():
+        send_welcome_email(user, password, after_order=True)
+        return
+    # Пароль не кладём в брокер Redis/Celery: отправляем в фоновом потоке, чтобы не задерживать ответ заказа.
+    threading.Thread(
+        target=send_welcome_email, args=(user, password), kwargs={"after_order": True},
+        name=f"welcome-email-{user.pk}",
+    ).start()
 
 
 def _queue_1c_exchange(order_id):
@@ -359,7 +386,7 @@ class SiteOrdersView(SiteOrderView):
         if user is not None:
             _fill_missing_profile(order, user)
         transaction.on_commit(lambda: _queue_1c_exchange(order.pk), robust=True)
-        transaction.on_commit(lambda: send_order_created_emails(order), robust=True)
+        transaction.on_commit(lambda: _queue_order_created_emails(order), robust=True)
         if user is None and is_allowed_email_domain(order.email):
             _sign_up_guest(request, order)
         return Response(SiteOrderCreatedSerializer(order).data, status=status.HTTP_201_CREATED)

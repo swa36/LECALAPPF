@@ -418,18 +418,24 @@ class DeliveryTests(TestCase):
         self.assertEqual(order_parcel(3), {"weight": 700, "length": 60, "width": 10, "height": 10})
 
     def test_find_tariff_recalculates_price_and_returns_none_when_missing(self):
-        from delivery.tariffs import find_tariff
+        from delivery.tariffs import calculate, find_tariff
 
         def result(price):
             return http_response({"deliveryToPoint": [{"providerKey": "cdek", "tariffs": [
                 {"tariffId": 12, "tariffName": "До пункта", "deliveryCost": price},
             ]}]})
 
-        self.apiship.side_effect = [result("342.40"), result("355.75"), result(400)]
+        self.apiship.side_effect = [result("342.40"), result("355.75")]
         args = (CITY_GUID, True, 1, Decimal("200.35"))
+        # Первый расчёт кэширует ответ ApiShip: find_tariff при оформлении заказа не ходит в ApiShip повторно.
+        self.assertEqual(calculate(*args)[0]["price"], Decimal("342.40"))
         self.assertEqual(find_tariff(*args, tariff_id=12)["price"], Decimal("342.40"))
-        self.assertEqual(find_tariff(*args, tariff_id=12)["price"], Decimal("355.75"))
         self.assertIsNone(find_tariff(*args, tariff_id=99))
+        self.assertEqual(self.apiship.call_count, 1)
+        # После сброса кэша пересчитывает цену по свежему ответу ApiShip.
+        cache.clear()
+        self.assertEqual(find_tariff(*args, tariff_id=12)["price"], Decimal("355.75"))
+        self.assertEqual(self.apiship.call_count, 2)
 
     def cdek_point_rows(self):
         # СДЭК отдаёт один тариф несколькими строками — по группам пунктов, с разной ценой и сроком.

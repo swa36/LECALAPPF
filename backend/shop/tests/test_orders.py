@@ -484,6 +484,35 @@ class SiteOrderTests(TestCase):
                 self.assertEqual(self.post_order(execute_callbacks=True).status_code, 200)
                 enqueue.assert_called_once_with(args=[order.pk], retry=False)
 
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend")
+    def test_smtp_order_emails_are_dispatched_off_request_path(self):
+        from kombu.exceptions import OperationalError
+        from shop.tasks import send_order_created_emails_task
+
+        self.add_item()
+        with patch("shop.orders.send_site_order_to_1c.apply_async"), \
+                patch("shop.orders.send_order_created_emails_task.apply_async") as enqueue_emails, \
+                patch("shop.orders.threading.Thread") as thread_cls:
+            order = self.created_order(self.post_order(execute_callbacks=True))
+            enqueue_emails.assert_called_once_with(args=[order.pk], retry=False)
+            thread_cls.assert_called_once()
+            thread_cls.return_value.start.assert_called_once()
+
+        # При недоступном брокере Celery письма о заказе отправляются синхронным фолбэком.
+        self.add_item()
+        self.payload["idempotency_key"] = str(uuid4())
+        with patch("shop.orders.send_site_order_to_1c.apply_async"), \
+                patch("shop.orders.send_order_created_emails_task.apply_async", side_effect=OperationalError("down")), \
+                patch("shop.orders.send_order_created_emails") as sync_send:
+            fallback_order = self.created_order(self.post_order(execute_callbacks=True))
+            sync_send.assert_called_once_with(fallback_order)
+
+        # Сама Celery-задача отправляет письма по order_id и возвращает False для несуществующего заказа.
+        with patch("shop.tasks.send_order_created_emails") as task_send:
+            self.assertTrue(send_order_created_emails_task(order.pk))
+            task_send.assert_called_once_with(order)
+            self.assertFalse(send_order_created_emails_task(9999999))
+
     def test_order_list_and_detail_are_private_and_use_saved_items(self):
         self.add_item()
         guest_order = self.created_order(self.post_order())

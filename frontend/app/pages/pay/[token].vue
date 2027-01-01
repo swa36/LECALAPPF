@@ -10,6 +10,9 @@ const api = useStorefrontApi()
 const token = computed(() => String(route.params.token ?? ''))
 
 useSeoMeta({ title: 'Оплата заказа', robots: 'noindex, nofollow', referrer: 'no-referrer' })
+useHead({
+  link: [{ rel: 'preconnect', href: 'https://widget.cloudpayments.ru', crossorigin: '' }],
+})
 if (import.meta.server) {
   useResponseHeader('Cache-Control').value = 'private, no-store'
   useResponseHeader('X-Robots-Tag').value = 'noindex, nofollow'
@@ -30,6 +33,10 @@ const consent = ref(false)
 const consentError = ref('')
 const payment = useOrderPayment()
 const reportPayment = usePaymentGoal()
+
+onMounted(() => {
+  if (order.value?.status === 'new') payment.preload()
+})
 
 async function pay() {
   consentError.value = consent.value ? '' : 'Подтвердите согласие на получение чека.'

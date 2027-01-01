@@ -3,6 +3,7 @@ from django.core.cache import cache
 
 from src.lekala_class.class_1C.ExchangeOrder1CtoMarket import ORDER_TIMEOUT_SECONDS, OrderMarketplaceTo1C
 
+from .emails import send_order_created_emails
 from .models import SiteOrder
 
 
@@ -20,6 +21,15 @@ def send_site_order_to_1c(order_id):
         return OrderMarketplaceTo1C(order).send_to_1c()
     finally:
         cache.delete(lock)
+
+
+@shared_task(ignore_result=True)
+def send_order_created_emails_task(order_id):
+    order = SiteOrder.objects.filter(pk=order_id).first()
+    if order is None:
+        return False
+    send_order_created_emails(order)
+    return True
 
 
 def send_site_orders_to_1c():

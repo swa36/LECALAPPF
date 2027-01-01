@@ -2,6 +2,7 @@
 import type { components } from '~/types/api'
 import { apiResponseStatus } from '~/utils/apiError'
 import { formatCartPrice } from '~/utils/cart'
+import { csrfHeader } from '~/utils/csrf'
 import { orderSnapshot, pushEcommerce } from '~/utils/ecommerce'
 import { completeOrder, type OrderResult } from '~/utils/orderCompletion'
 import { checkInn, INN_KIND_LABEL, innDigits } from '~/utils/inn'
@@ -48,9 +49,21 @@ const innTouched = ref(false)
 // Форма рисуется только в браузере (<ClientOnly>), поэтому crypto.randomUUID доступен.
 const orderKeys = idempotencyKeys()
 
+useHead({
+  link: [{ rel: 'preconnect', href: 'https://widget.cloudpayments.ru', crossorigin: '' }],
+})
+
 /** Открытый шаг и самый дальний, до которого покупатель уже дошёл. */
 const step = ref<CheckoutStep>(1)
 const reached = ref<CheckoutStep>(1)
+
+// Пока покупатель на шаге оплаты, заранее подгружаем скрипт CloudPayments и CSRF-cookie.
+watch([step, paymentMethod, publicId], ([currentStep, method, id]) => {
+  if (currentStep === 3 && method === 'card' && id) payment.preload()
+  if (currentStep === 3 && !csrfHeader(document.cookie)['X-CSRFToken']) {
+    void api.get<void>('/api/v1/account/csrf/').catch(() => undefined)
+  }
+}, { immediate: true })
 
 function fillFromProfile(user: NonNullable<typeof me.value>) {
   recipient.email = user.email
@@ -301,7 +314,9 @@ async function submit() {
   pending.value = true
   const ordered = orderSnapshot(cart.value?.items ?? [], props.goodsTotal)
   try {
-    await api.get<void>('/api/v1/account/csrf/')
+    if (!csrfHeader(document.cookie)['X-CSRFToken']) {
+      await api.get<void>('/api/v1/account/csrf/')
+    }
     const order = await api.request<Schemas['SiteOrderCreated']>('/api/v1/orders/', { method: 'POST', body: requestBody() })
     orderKeys.rotate()
     // Покупка уходит здесь, а не на странице результата: её обновление не должно задвоить событие.

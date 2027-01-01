@@ -14,6 +14,9 @@ const api = useStorefrontApi()
 const number = computed(() => String(route.params.number ?? ''))
 
 useSeoMeta({ title: () => `Заказ ${number.value}`, robots: 'noindex, follow' })
+useHead({
+  link: [{ rel: 'preconnect', href: 'https://widget.cloudpayments.ru', crossorigin: '' }],
+})
 
 const { data: order, error, refresh } = await useAsyncData(
   () => `account-order-${number.value}`,
@@ -28,6 +31,10 @@ if (error.value) {
 
 const payment = useOrderPayment()
 const paid = ref(false)
+
+onMounted(() => {
+  if (order.value && canPayByCard(order.value)) payment.preload()
+})
 
 async function pay() {
   const result = await payment.pay(`/api/v1/orders/${encodeURIComponent(number.value)}/payment-data/`)

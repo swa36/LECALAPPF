@@ -4,7 +4,10 @@ import { formatPrice } from '~/utils/format'
 import { hoverImageIndex, swipeImageIndex } from '~/utils/imageCarousel'
 import { playableVideos, safeDocuments, type LightboxTab } from '~/utils/productDetail'
 
-const props = defineProps<{ card: components['schemas']['Card'] }>()
+const props = withDefaults(
+  defineProps<{ card: components['schemas']['Card']; eager?: boolean }>(),
+  { eager: false },
+)
 
 const photos = computed(() => props.card.images.length ? props.card.images : props.card.image ? [props.card.image] : [])
 const lightboxImages = computed(() => photos.value.map(url => ({ url, alt: props.card.name })))
@@ -77,7 +80,9 @@ function openLightbox() {
             v-if="(index === 0 || stackReady) && !unavailable.has(url)"
             :src="variants.src(url, 'card')"
             alt=""
-            loading="lazy"
+            :loading="eager && index === 0 ? 'eager' : 'lazy'"
+            :fetchpriority="eager && index === 0 ? 'high' : undefined"
+            :decoding="eager && index === 0 ? 'sync' : 'async'"
             draggable="false"
             class="product-photo-img"
             :class="{ active: index === current }"

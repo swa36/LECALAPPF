@@ -78,6 +78,28 @@ test('Сохраняет порядок фото в JSON-LD, не задаёт o
   }
 })
 
+test('Предзагружает первое фото товара в head с адаптивным imagesrcset при imageProxy', () => {
+  const withProxy = productPageHead(detail, siteUrl, '/thumb')
+  assert.deepEqual(withProxy.link, [{
+    rel: 'preload',
+    as: 'image',
+    imagesrcset: '/thumb/card/aito-m5.webp 640w, /thumb/large/aito-m5.webp 1600w',
+    imagesizes: '(max-width: 767px) 320px, 800px',
+    fetchpriority: 'high',
+  }])
+
+  const withoutProxy = productPageHead(detail, siteUrl)
+  assert.deepEqual(withoutProxy.link, [{
+    rel: 'preload',
+    as: 'image',
+    href: '/media/aito-m5.webp',
+    fetchpriority: 'high',
+  }])
+
+  const withoutImages = productPageHead({ ...detail, images: [] }, siteUrl, '/thumb')
+  assert.equal(Object.hasOwn(withoutImages, 'link'), false)
+})
+
 test('Сохраняет текст описания при безопасной вставке JSON-LD в HTML', () => {
   const description = 'Сравнение: 1 < 2, пример строки </script>'
   const { script } = productPageHead({ ...detail, price: 2490, description }, siteUrl)

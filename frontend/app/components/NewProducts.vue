@@ -36,7 +36,7 @@ async function loadMore() {
 <template>
   <section aria-labelledby="home-new-products-title">
     <h2 id="home-new-products-title">Новинки</h2>
-    <ProductResults :listing="listing" />
+    <ProductResults :listing="listing" :eager-count="0" />
     <p v-if="loadError" class="new-products-error" role="alert">Не удалось загрузить товары</p>
     <div class="new-products-actions">
       <v-btn

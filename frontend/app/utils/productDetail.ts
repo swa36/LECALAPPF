@@ -1,6 +1,6 @@
 import type { components } from '../types/api.d.ts'
+import { imageSrcset, PRODUCT_GALLERY_SIZES } from './imageVariant.ts'
 import { breadcrumbJsonLd, jsonLdScripts, productJsonLd } from './jsonld.ts'
-import { absoluteSiteUrl } from './seo.ts'
 
 type Detail = components['schemas']['ProductDetail'] | components['schemas']['LinkDetail']
 
@@ -13,7 +13,7 @@ export function productBreadcrumbs(detail: Detail) {
   return [...detail.breadcrumbs, { name: detail.name, path: detail.path }]
 }
 
-export function productPageHead(detail: Detail, siteUrl: string) {
+export function productPageHead(detail: Detail, siteUrl: string, imageProxy = '') {
   const documents: { '@type': string }[] = []
   // Без цены Google считает разметку Product без offers/review/aggregateRating критичной ошибкой.
   if (detail.price !== null && detail.price > 0) {
@@ -21,7 +21,26 @@ export function productPageHead(detail: Detail, siteUrl: string) {
   }
   documents.push(breadcrumbJsonLd(productBreadcrumbs(detail), siteUrl))
 
-  return { script: jsonLdScripts(documents) }
+  const firstImage = detail.images[0]?.url
+  const srcset = firstImage ? imageSrcset(firstImage, imageProxy) : undefined
+  const link = firstImage
+    ? [srcset
+        ? {
+            rel: 'preload' as const,
+            as: 'image' as const,
+            imagesrcset: srcset,
+            imagesizes: PRODUCT_GALLERY_SIZES,
+            fetchpriority: 'high' as const,
+          }
+        : {
+            rel: 'preload' as const,
+            as: 'image' as const,
+            href: firstImage,
+            fetchpriority: 'high' as const,
+          }]
+    : []
+
+  return { script: jsonLdScripts(documents), ...(link.length && { link }) }
 }
 
 type Video = components['schemas']['ProductVideo']

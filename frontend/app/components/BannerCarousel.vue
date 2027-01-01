@@ -80,6 +80,8 @@ const activeSlide = ref(0)
               :height="banner.photo.height"
               :style="{ '--banner-photo-offset': banner.photo.offset, '--banner-photo-cut': banner.photo.cut, '--banner-photo-zoom': banner.photo.zoom }"
               :fetchpriority="index === 0 ? 'high' : undefined"
+              :loading="index === 0 ? 'eager' : 'lazy'"
+              :decoding="index === 0 ? 'sync' : 'async'"
               alt=""
             >
           </div>

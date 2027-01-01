@@ -27,7 +27,7 @@ from django.db.models import Prefetch
 from django.utils.html import strip_tags
 from lxml import etree
 
-from catalog.models import Category, Images, ValueAdditionalAttributes
+from catalog.models import Category, Images, ValueAdditionalAttributes, Zone
 from delivery.models import DeliverySettings
 from shop.models import InvoiceSettings
 from storefront.canonical import canonical_link
@@ -61,6 +61,7 @@ class Offer:
     images: list[str]
     vehicle: dict[str, str] = field(default_factory=dict)
     attributes: list[tuple[str, str]] = field(default_factory=list)
+    zones: list[str] = field(default_factory=list)
 
 
 def feeds_dir() -> Path:
@@ -118,6 +119,11 @@ def collect_offers() -> list[Offer]:
         ),
         to_attr="site_attributes",
     )
+    product_zones = Prefetch(
+        "zones",
+        queryset=Zone.objects.order_by("order", "pk"),
+        to_attr="site_zones",
+    )
     links = Prefetch(
         "applicability",
         to_attr="site_links",
@@ -132,7 +138,7 @@ def collect_offers() -> list[Offer]:
         visible_products()
         .filter(prices__retail_price__gt=0, category__isnull=False)
         .select_related("prices")
-        .prefetch_related(product_images, product_attributes, links)
+        .prefetch_related(product_images, product_attributes, product_zones, links)
         .order_by("pk")
     )
     offers = []
@@ -142,6 +148,7 @@ def collect_offers() -> list[Offer]:
             "category_id": product.category_id,
             "article": product.article_1C or "",
             "attributes": _product_attributes(product),
+            "zones": [zone.name.strip() for zone in product.site_zones if zone.name.strip()],
         }
         if not product.site_links:
             name, description = page_name_and_description(product, [])
@@ -264,8 +271,12 @@ def build_yandex(offers, categories, now) -> bytes:
 
 def _google_description(offer: Offer) -> str:
     text = offer.description
-    if offer.attributes:
-        specs = "; ".join(f"{name}: {value}" for name, value in offer.attributes)
+    spec_items: list[tuple[str, str]] = []
+    if offer.zones and "тип запчаст" not in text.casefold():
+        spec_items.append(("Тип запчасти", f"{', '.join(offer.zones)} (защитная плёнка)"))
+    spec_items.extend(offer.attributes)
+    if spec_items:
+        specs = "; ".join(f"{name}: {value}" for name, value in spec_items)
         if specs and specs.casefold() not in text.casefold():
             text = f"{text}\n\nХарактеристики: {specs}." if text else f"Характеристики: {specs}."
     return truncate_words(text, 5000)

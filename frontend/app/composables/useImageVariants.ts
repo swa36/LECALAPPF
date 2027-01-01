@@ -1,4 +1,4 @@
-import { imageVariant, type ImagePreset } from '~/utils/imageVariant'
+import { imageSrcset, imageVariant, type ImagePreset } from '~/utils/imageVariant'
 
 /**
  * Уменьшенные копии фото для витрины. Если копия не загрузилась (imgproxy недоступен),
@@ -12,11 +12,15 @@ export function useImageVariants() {
     return originals.value.has(url) ? url : imageVariant(url, preset, proxy)
   }
 
+  function srcset(url: string): string | undefined {
+    return originals.value.has(url) ? undefined : imageSrcset(url, proxy)
+  }
+
   function retry(url: string, preset: ImagePreset): boolean {
     if (src(url, preset) === url) return false
     originals.value.add(url)
     return true
   }
 
-  return { src, retry }
+  return { src, srcset, retry }
 }

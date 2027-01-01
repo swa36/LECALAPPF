@@ -62,7 +62,13 @@ usePageSeo(() => pageSeo({
   description: firstParagraphText(about.value) || defaultBannerSubtitle,
   canonical: '/',
 }, siteUrl))
-useHead({ script: jsonLdScripts([organizationJsonLd(siteUrl), websiteJsonLd(siteUrl)]) })
+const firstBannerImage = computed(() => home.value?.banners[0]?.image || '/interior-banner.webp')
+useHead(() => ({
+  link: firstBannerImage.value
+    ? [{ rel: 'preload', as: 'image', href: firstBannerImage.value, fetchpriority: 'high' }]
+    : [],
+  script: jsonLdScripts([organizationJsonLd(siteUrl), websiteJsonLd(siteUrl)]),
+}))
 
 function categoryIcon(name: string) {
   const label = name.toLocaleLowerCase('ru-RU')

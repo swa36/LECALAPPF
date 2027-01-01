@@ -11,7 +11,7 @@ const props = defineProps<{
   detail: components['schemas']['ProductDetail'] | components['schemas']['LinkDetail']
 }>()
 
-const { public: { siteUrl } } = useRuntimeConfig()
+const { public: { siteUrl, imageProxy } } = useRuntimeConfig()
 const breadcrumbs = computed(() => productBreadcrumbs(props.detail))
 const currentGeneration = computed(() => props.detail.vehicle?.generation.path)
 const videos = computed(() => playableVideos(props.detail.videos))
@@ -88,7 +88,7 @@ watch(() => props.detail.path, () => {
 // Просмотр карточки: при открытии и при переходе на другой товар (компонент переиспользуется).
 watch(() => props.detail.path, () => pushEcommerce('detail', [ymProductFromDetail(props.detail)]), { immediate: import.meta.client })
 
-useHead(() => productPageHead(props.detail, siteUrl))
+useHead(() => productPageHead(props.detail, siteUrl, String(imageProxy ?? '')))
 </script>
 
 <template>

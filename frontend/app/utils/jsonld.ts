@@ -27,6 +27,12 @@ function returnPolicyJsonLd(siteUrl: string) {
 function shippingDetailsJsonLd() {
   return {
     '@type': 'OfferShippingDetails',
+    // Тариф для стандартной посылки до 5 кг (в GMC настроен единый порог 500 RUB для RU/BY/KZ).
+    shippingRate: {
+      '@type': 'MonetaryAmount',
+      value: 500,
+      currency: 'RUB',
+    },
     shippingDestination: {
       '@type': 'DefinedRegion',
       addressCountry: ['RU', 'BY', 'KZ'],

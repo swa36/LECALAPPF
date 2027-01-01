@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { components } from '~/types/api'
-import type { ImagePreset } from '~/utils/imageVariant'
+import { PRODUCT_GALLERY_SIZES, type ImagePreset } from '~/utils/imageVariant'
 import type { LightboxTab } from '~/utils/productDetail'
 
 type Image = components['schemas']['ProductImage']
@@ -108,7 +108,10 @@ function onImageError(url: string, preset: ImagePreset) {
         v-if="!unavailableImages.has(current.image.url)"
         :key="current.image.url"
         fetchpriority="high"
+        decoding="sync"
         :src="variants.src(current.image.url, 'large')"
+        :srcset="variants.srcset(current.image.url)"
+        :sizes="variants.srcset(current.image.url) ? PRODUCT_GALLERY_SIZES : undefined"
         :alt="current.image.alt"
         @error="onImageError(current.image.url, 'large')"
       >
@@ -168,6 +171,7 @@ function onImageError(url: string, preset: ImagePreset) {
             :src="variants.src(item.image.url, 'thumb')"
             alt=""
             loading="lazy"
+            decoding="async"
             @error="onImageError(item.image.url, 'thumb')"
           >
           <v-icon v-else icon="mdi-image-off-outline" aria-hidden="true" />

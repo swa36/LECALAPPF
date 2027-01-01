@@ -2,11 +2,15 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { components } from '~/types/api'
 
-const props = defineProps<{
-  listing: { results: components['schemas']['Card'][]; page: number; pages: number }
-  pageTo?: (page: number) => RouteLocationRaw
-  compact?: boolean
-}>()
+const props = withDefaults(
+  defineProps<{
+    listing: { results: components['schemas']['Card'][]; page: number; pages: number }
+    pageTo?: (page: number) => RouteLocationRaw
+    compact?: boolean
+    eagerCount?: number
+  }>(),
+  { eagerCount: 2 },
+)
 const emit = defineEmits<{ 'page-navigated': [] }>()
 const router = useRouter()
 const directions = [{ slot: 'prev', offset: -1 }, { slot: 'next', offset: 1 }] as const
@@ -26,8 +30,8 @@ async function navigatePage(page: number) {
 
 <template>
   <ul v-if="listing.results.length" class="product-grid" :class="{ 'product-grid-compact': compact }">
-    <li v-for="card in listing.results" :key="card.path">
-      <ProductCard :card="card" />
+    <li v-for="(card, index) in listing.results" :key="card.path">
+      <ProductCard :card="card" :eager="index < eagerCount" />
     </li>
   </ul>
   <div v-else-if="$slots.empty" class="list-empty">

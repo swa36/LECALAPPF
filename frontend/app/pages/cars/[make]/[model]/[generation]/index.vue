@@ -41,6 +41,7 @@ const variants = useImageVariants()
         <img
           v-if="photo && photo !== unavailableImage"
           :src="variants.src(photo, 'card')"
+          fetchpriority="high"
           alt=""
           @error="variants.retry(photo, 'card') || (unavailableImage = photo)"
         >

@@ -1,3 +1,5 @@
+import re
+
 from django.db.models import Count, F, Q, Value
 from django.db.models.functions import Coalesce, NullIf
 from django.shortcuts import get_object_or_404
@@ -238,6 +240,32 @@ def _attributes_and_videos(product, categories):
     return attributes, product_videos(urls, categories)
 
 
+_LEAD_FILLER = frozenset({"автомобиля", "автомобиле", "автомобилей", "для", "на", "оклейки", "защиты"})
+_WORD_RE = re.compile(r"[a-zа-яё0-9]+")
+
+
+def _significant_words(value: str) -> set[str]:
+    return {
+        word.replace("ё", "е")
+        for word in _WORD_RE.findall(value.casefold())
+        if word.replace("ё", "е") not in _LEAD_FILLER
+    }
+
+
+def _strip_redundant_lead(base: str, text: str) -> str:
+    """Убирает первую строку/предложение описания, если оно дублирует название товара."""
+    match = re.match(r"^([^\n.!?]+[.!?]?)(?:\s*\n+\s*|\s+)(.+)$", text, flags=re.S)
+    if not match:
+        return text
+    lead, rest = match.group(1).strip(), match.group(2).strip()
+    if not rest or len(lead) > len(base) + 40:
+        return text
+    base_words = _significant_words(base)
+    if len(base_words) >= 3 and base_words <= _significant_words(lead):
+        return rest
+    return text
+
+
 def page_name_and_description(product, links, link=None):
     """Название и описание страницы товара или связки (их же берут товарные фиды).
 
@@ -256,7 +284,8 @@ def page_name_and_description(product, links, link=None):
     if not text:
         description = name
     elif text[:len(base)].casefold() != base.casefold():
-        description = f"{name}. {text}"
+        body = _strip_redundant_lead(base, text)
+        description = f"{name}. {body}"
     else:
         description = text if name == base else name + text[len(base):]
     return name, description

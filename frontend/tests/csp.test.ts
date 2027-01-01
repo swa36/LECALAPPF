@@ -18,7 +18,7 @@ test('Политика: nonce в script-src, без unsafe-inline для скр�
   const directive = (name: string) => policy.split('; ').find((part) => part.startsWith(`${name} `)) ?? ''
   assert.match(directive('script-src'), /'nonce-n0nce'/)
   assert.doesNotMatch(directive('script-src'), /unsafe-inline|unsafe-eval|strict-dynamic/)
-  for (const host of ['https://mc.yandex.ru', 'https://api-maps.yandex.ru', 'https://widget.cloudpayments.ru']) {
+  for (const host of ['https://mc.yandex.ru', 'https://mc.yandex.com', 'https://api-maps.yandex.ru', 'https://widget.cloudpayments.ru']) {
     assert.ok(directive('script-src').includes(host), host)
   }
   for (const host of ['https://mc.yandex.ru', 'https://mc.yandex.com', 'wss://mc.yandex.ru', 'wss://mc.yandex.com']) {

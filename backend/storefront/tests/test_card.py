@@ -122,6 +122,21 @@ class ProductDetailTests(MediaMixin, TestCase):
         data = self.detail(f"/api/v1/cars/aito/m5/i/{film.slug}/")
         self.assertEqual(data["seo"]["description"], film.description)
 
+    def test_vehicle_meta_strips_redundant_lead_sentence_with_extra_word(self):
+        film = product("Плёнка для оклейки стоек дверей Volvo XC90 (II)")
+        film.description = (
+            "Плёнка для оклейки стоек дверей автомобиля Volvo XC90 (II).\n"
+            "Комплект вырезанных из полиуретановой плёнки деталей."
+        )
+        film.save(update_fields=["description"])
+        link(film, site_name="Плёнка для оклейки стоек дверей Volvo XC90 (II)")
+        data = self.detail(f"/api/v1/cars/aito/m5/i/{film.slug}/")
+        self.assertEqual(
+            data["seo"]["description"],
+            "Плёнка для оклейки стоек дверей Volvo XC90 (II). "
+            "Комплект вырезанных из полиуретановой плёнки деталей.",
+        )
+
     def test_vehicle_meta_with_long_copy_is_cut_to_160_after_name(self):
         film = product("Film")
         film.description = " ".join(["Слово"] * 60)

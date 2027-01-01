@@ -57,6 +57,11 @@ test('Передаёт цену, наличие, доставку и возвр�
       seller: { '@type': 'Organization', name: 'LEKALA PPF' },
       shippingDetails: {
         '@type': 'OfferShippingDetails',
+        shippingRate: {
+          '@type': 'MonetaryAmount',
+          value: 500,
+          currency: 'RUB',
+        },
         shippingDestination: {
           '@type': 'DefinedRegion',
           addressCountry: ['RU', 'BY', 'KZ'],

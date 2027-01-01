@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from lxml import etree
 
-from catalog.models import NameAdditionalAttributes
+from catalog.models import NameAdditionalAttributes, Zone
 from storefront.feeds import GOOGLE_NS, GOOGLE_PRODUCT_CATEGORY, build_site_feeds, feed_file, normalize_mpn, plain_text
 from storefront.tasks import rebuild_site_feeds
 from storefront.tests.factories import MediaMixin, category, link, product
@@ -44,6 +44,8 @@ class SiteFeedContentTests(FeedTestMixin, TestCase):
         internal = NameAdditionalAttributes.objects.create(uuid_1C=uuid4(), name_attribute="Скрытый", show_on_site=False)
         screen.additional_attributes.create(attribute_name=material, value_attribute="Полиуретан 180 мкм")
         screen.additional_attributes.create(attribute_name=internal, value_attribute="Не показывать")
+        door_pillars = Zone.objects.create(uuid_1C=uuid4(), slug="stoyki-dverey", name="Стойки дверей", order=1)
+        screen.zones.add(door_pillars)
         mirrors = product("Mirrors", lamps, price=1500, images=1)
         mirrors.article_1C = ""
         mirrors.save(update_fields=["article_1C"])
@@ -105,6 +107,7 @@ class SiteFeedContentTests(FeedTestMixin, TestCase):
         self.assertEqual(entry.findtext(G + "google_product_category"), GOOGLE_PRODUCT_CATEGORY)
         self.assertEqual(entry.findtext(G + "product_type"), "Kits > Lamps")
         self.assertEqual(entry.findtext(G + "custom_label_0"), "Kits")
+        self.assertIn("Тип запчасти: Стойки дверей (защитная плёнка)", entry.findtext(G + "description"))
         self.assertIn("Материал: Полиуретан 180 мкм", entry.findtext(G + "description"))
         self.assertNotIn("Не показывать", entry.findtext(G + "description"))
         self.assertEqual(entry.findtext(G + "image_link"), pictures[0])

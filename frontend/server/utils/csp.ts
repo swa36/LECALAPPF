@@ -21,8 +21,8 @@ const METRIKA_FRAME_ANCESTORS = [
 export function cspPolicy(nonce: string): string {
   const directives: Record<string, string[]> = {
     'default-src': ["'self'"],
-    // Метрика (tag.js с mc.yandex.ru и yastatic.net), Яндекс Карты при оформлении, виджет CloudPayments.
-    'script-src': ["'self'", `'nonce-${nonce}'`, 'https://mc.yandex.ru', 'https://yastatic.net', ...YANDEX_MAPS,
+    // Метрика (tag.js с mc.yandex.ru/com и yastatic.net), Яндекс Карты при оформлении, виджет CloudPayments.
+    'script-src': ["'self'", `'nonce-${nonce}'`, ...METRIKA, 'https://yastatic.net', ...YANDEX_MAPS,
       'https://widget.cloudpayments.ru'],
     // Vuetify ставит стили в атрибуты style: без 'unsafe-inline' вёрстка ломается.
     'style-src': ["'self'", "'unsafe-inline'"],
